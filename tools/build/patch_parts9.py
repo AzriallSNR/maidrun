@@ -44,3 +44,7 @@ rep("""      ctx.fillText('← →  Move    |    SPACE / X  Jump    |    Z  Punc
       ctx.fillText('←→ Move   SPACE/X/↑ Jump   Z Punch   C Lightning Shot   P Pause   M Mute', canvas.width / 2, canvas.height - 36);
 """)
 rep("""      ctx.fillText('Made with care by Suki & Sama', canvas.width / 2, canvas.height - 14);""","""      ctx.fillText('Made with care by Suki & Sama', canvas.width / 2, canvas.height - 11);""")
+# copyright notice: comment at the top of the HTML and a small line on the title screen
+rep("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- MAIDRUN \u00a9 2026 AzriallSNR. All rights reserved. -->")
+rep("""      ctx.fillText('Made with care by Suki & Sama', canvas.width / 2, canvas.height - 11);""","""      ctx.fillStyle = '#556678';
+      ctx.fillText('Made with care by Suki & Sama   \\u2022   \\u00a9 2026 AzriallSNR. All rights reserved.', canvas.width / 2, canvas.height - 11);""")
