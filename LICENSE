@@ -4,8 +4,6 @@ Copyright (c) 2026 Master (AzriallSNR), Suki and Homelab Helper. All rights rese
 The game code, artwork and tools in this repository are proprietary unless stated otherwise. You may download and play the released builds for personal use. Redistribution, modification or commercial use requires permission from the copyright holder.
 
 Third-party assets:
-  Kenney Platformer Pack (game/assets/Spritesheets/spritesheet_items.png and spritesheet_hud.png)
-  by Kenney (https://kenney.nl) - Creative Commons Zero v1.0 Universal (CC0 1.0), public domain.
-  https://creativecommons.org/publicdomain/zero/1.0/
+  None. All game artwork and sounds are original to MAIDRUN.
 
 Electron and the other npm dependencies used to package the desktop app are under their own licences (mostly MIT). Packaged builds include the Electron and Chromium licence files.

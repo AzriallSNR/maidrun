@@ -2,9 +2,20 @@
 
 © 2026 AzriallSNR. All rights reserved.
 
-**MAIDRUN — Ring of the System** is a fast side-scrolling platformer. Pick one of twelve maids and run across a circuit-board world. Collect rings and clean the system of computer viruses with punches and lightning shots. Get the highest score you can.
+**MAIDRUN — Bit by Bit** is a fast side-scrolling platformer. Pick one of twelve maids and run across a circuit-board world. Collect bits and clean the system of computer viruses with punches and lightning shots. Get the highest score you can.
 
 It is a single HTML5 canvas game in plain JavaScript, with no frameworks and no build step. It runs in any modern browser, in a small nginx Docker container, or as a desktop app for **Windows** and **Linux** (Electron).
+
+## What's new
+
+### v0.3.0
+
+- **Bits instead of rings.** Collectibles are now glowing bits that flip between 1 and 0 on the spot, and the HUD has a bit counter. Scattered bits fly out when you're hit.
+- **Milestones** at 8, 16, 32, 64, 128, 256, 512 and 1024 bits. Each one shows a banner, plays a short SID-style chiptune jingle, and changes the bit counter's style through the computer eras (C64, Amiga/Mega Drive, PS1, N64, then neon). The counter keeps the highest era reached in a run.
+- **Lightning shot costs 4 bits** (a nibble). With fewer than 4 the game shows "NEED 4 BITS".
+- **New power-ups:** WI-FI (pulls bits in, was the magnet), FIREWALL (blocks one hit, was the shield) and OVERCLOCK (speed boost), each with its own original icon.
+- **No third-party art left.** The last Kenney Platformer Pack sheets were removed and replaced with original art.
+- Collecting 100 bits no longer resets the counter, so the higher milestones can be reached.
 
 ## Controls
 
@@ -13,7 +24,7 @@ It is a single HTML5 canvas game in plain JavaScript, with no frameworks and no 
 | ← / → | Move |
 | Space, X or ↑ | Jump |
 | Z | Punch |
-| C | Lightning shot (costs 5 rings) |
+| C | Lightning shot (costs 4 bits) |
 | P | Pause |
 | M | Mute |
 | R | Restart |
@@ -73,11 +84,11 @@ npm run dist:win     # portable .exe + NSIS installer (on Windows)
 
 GitHub Actions (`.github/workflows/build.yml`) builds the Windows and Linux packages on every push to `main` and uploads them as workflow artefacts. To publish a release:
 
-1. Bump `version` in `package.json` (e.g. `0.2.0`) and commit.
+1. Bump `version` in `package.json` (e.g. `0.3.0`) and commit.
 2. Tag and push:
    ```bash
-   git tag v0.2.0
-   git push origin main v0.2.0
+   git tag v0.3.0
+   git push origin main v0.3.0
    ```
 3. The workflow builds both platforms and attaches the `.exe`, `.AppImage` and `.tar.gz` files to the GitHub Release for that tag, together with `latest.yml`, `latest-linux.yml` and the `.blockmap` files that the self-updater reads. Don't delete those from a release. You can also re-run it from the Actions tab (**Run workflow** on the tag).
 
@@ -103,8 +114,7 @@ The art scripts need Pillow, NumPy and SciPy. The tests need Playwright (`pip in
 
 ## Credits
 
-- Items and HUD sprites: **[Kenney](https://kenney.nl) Platformer Pack**, CC0 1.0 (public domain).
-- Maid, virus and circuit-board sprites, game design and code: **Suki, Master and Homelab Helper**.
+- All sprites (maids, viruses, circuit board, bits, power-ups), sounds, game design and code: **Suki, Master and Homelab Helper**.
 
 See [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE).
 
