@@ -381,6 +381,16 @@
     // --- MAIDRUN cast: one 1152x256 sheet per maid, 9 frames of 128x256 ---
     const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}];
     const MAID_FRAMES = ['stand','run1','run2','run3','run4','jump','attack','hurt','front','cast1','cast2'];
+    const RUN_BOB = true;       // procedural bob + forward lean while running (the sheet's run frames differ by only a few px)
+    const GRACE_FRAMES = 60;    // 1 s of invulnerability after FIREWALL breaks
+    function playerFrameName() {
+      if (player.hurtTimer > 0) return 'hurt';
+      if (castState.timer > 0) return castState.timer > CAST_TOTAL - CAST_WINDUP ? 'cast1' : 'cast2';
+      if (attackState.active) return 'attack';
+      if (!player.onGround) return 'jump';
+      if (Math.abs(player.velX) > 0.5) return 'run' + (1 + Math.floor(player.animPhase) % 4);
+      return 'stand';
+    }
     function maidFrame(name) { const i = MAID_FRAMES.indexOf(name); return [Math.max(0, i) * 128, 0, 128, 256]; }
     const MAID_W = 50, MAID_H = 100;       // on-screen size of the maid sprite
     let selectedMaid = 0;
@@ -402,7 +412,7 @@
 
     // Pre-load all spritesheets
     const IMG = {};
-    const BUILD_VER = '20261211j';
+    const BUILD_VER = '20261211k';
     function loadSpritesheets(callback) {
       const sheets = {
         bits: 'assets/Spritesheets/spritesheet_bits.png',
@@ -497,6 +507,11 @@
       return (speedBoostTimer > 0 && gameState === 'playing' && !deathState.active && !fadeState.active) ? OVERCLOCK_SCALE : 1;
     }
     let ocDir = 1;
+    function updatePlayerAnim() {
+      const v = Math.abs(player.velX);
+      if (v <= 0.5) { player.animPhase = 0; return; }                          // standing: next run starts on run1
+      if (player.onGround) player.animPhase += (1000 / Math.max(60, 160 - v * 9)) / 60;   // frames per second -> per step
+    }
     function resetOcDir() { ocDir = player.facing || 1; }
     // Ease ocDir toward the maid's direction of travel (velocity when moving, facing when standing).
     // 0.13 per frame reaches ~90% of a flip in about 0.25 s, so turning over swaps the colours smoothly instead of snapping.
@@ -540,6 +555,8 @@
       color: '#f5f6fa',
       glowTimer: 0,
       hurtTimer: 0,
+      invulnTimer: 0,   // frames of grace after the FIREWALL breaks (enemy contact is ignored; pits still kill)
+      animPhase: 0,     // run-cycle position in frames (advances with |velX| per simulation step, independent of OVERCLOCK)
     };
 
     // ============================================================
@@ -637,6 +654,7 @@
       shieldActive = 0;
       speedBoostTimer = 0;
       ocDir = 1;
+      player.invulnTimer = 0; player.hurtTimer = 0; player.animPhase = 0;
       genCount = 0;
       lastGenX = Math.max(0, seedX - 200);
     }
@@ -1152,16 +1170,45 @@
     // ============================================================
     // DIE
     // ============================================================
-    function die() {
-      if (deathState.active) return;
-      // Shield blocks one hit
+    // FIREWALL breaks: shieldBlock sound, a pop + ring in the FIREWALL colour, and 1 s of grace so a second enemy
+    // overlapping in the same instant (or the same one next frame) cannot kill her.
+    function breakFirewall() {
+      shieldActive = 0;
+      SFX.shieldBlock();
+      player.glowTimer = 20;
+      player.hurtTimer = 18;
+      player.invulnTimer = GRACE_FRAMES;
+      const cx = player.x + player.width / 2, cy = player.y + player.height / 2 - 6, col = PU_INFO.shield.col;
+      fxBursts.push({ kind: 'pop', x: cx, y: cy, t: 10, max: 10, col });
+      fxBursts.push({ kind: 'shock', x: cx, y: cy, t: 14, max: 14, col });
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2, sp = 2.5 + Math.random() * 2;
+        addFx({ kind: 'spark', x: cx + Math.cos(ang) * 26, y: cy + Math.sin(ang) * 36, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 14 + Math.random() * 8, max: 22, size: 2 + Math.random() * 1.5, col: i % 2 ? '#ffffff' : col, g: 0.03 });
+      }
+    }
+    // The one place an enemy touching the maid is resolved (side or top, any virus type). Returns true if she died.
+    // Grace window: contact is ignored. FIREWALL up: the enemy is destroyed with its normal kill effects and the shield breaks.
+    function enemyContact(kind, arr, i) {
+      if (deathState.active || player.invulnTimer > 0) return false;
       if (shieldActive > 0) {
-        shieldActive = 0;
-        SFX.shieldBlock();
-        // Brief invulnerability flash
-        player.glowTimer = 20;
-        player.hurtTimer = 18;
-        return;
+        const e = arr[i];
+        shatterEnemy(e, kind, PU_INFO.shield.col);                       // sparks, shards, +100 popup, impact sound
+        dropPowerup(e.x + e.width / 2, e.y + e.height / 2);
+        killEnemy(kind, e);
+        arr.splice(i, 1);
+        score += 100;
+        breakFirewall();
+        return false;
+      }
+      die();
+      return true;
+    }
+    // die('pit') = fell out of the world: neither FIREWALL nor the grace window helps. Any other caller still respects both.
+    function die(cause) {
+      if (deathState.active) return;
+      if (cause !== 'pit') {
+        if (player.invulnTimer > 0) return;
+        if (shieldActive > 0) { breakFirewall(); return; }
       }
       SFX.death();
       magnetTimer = 0; speedBoostTimer = 0;
@@ -1208,6 +1255,7 @@
       if (hitStop > 0) { hitStop--; return; }          // brief freeze on impact
       worldClockMs += (1000 / 60) * worldScale();
       updateOcDir();
+      updatePlayerAnim();
       if (castState.timer > 0) {
         castState.timer--;
         if (!castState.fired && castState.timer <= CAST_TOTAL - CAST_WINDUP) { castState.fired = true; if (!deathState.active) releaseShot(); }
@@ -1527,6 +1575,7 @@
       // --- Corpse (dead-frame) timers ---
       for (let i = corpses.length - 1; i >= 0; i--) { corpses[i].timer -= worldScale(); if (corpses[i].timer <= 0) corpses.splice(i, 1); }
       if (player.hurtTimer > 0) player.hurtTimer--;
+      if (player.invulnTimer > 0) player.invulnTimer--;
 
       // --- Attack ---
       if (keys.attackPressed) {
@@ -1581,9 +1630,10 @@
       }
 
       // --- Patroller collision ---
-      for (const p of patrollers) {
+      for (let i = patrollers.length - 1; i >= 0; i--) {
+        const p = patrollers[i];
         if (player.x < p.x + p.width && player.x + player.width > p.x && player.y < p.y + p.height && player.y + player.height > p.y) {
-          die(); break;
+          if (enemyContact('ground', patrollers, i)) break;
         }
       }
 
@@ -1602,9 +1652,7 @@
             brutes.splice(i, 1);
             score += 100;
             SFX.stomp();
-          } else {
-            die(); break;
-          }
+          } else if (enemyContact('brute', brutes, i)) break;
         }
       }
 
@@ -1620,12 +1668,12 @@
             flyers.splice(i, 1);
             score += 100;
             SFX.stomp();
-          } else { die(); break; }
+          } else if (enemyContact('flyer', flyers, i)) break;
         }
       }
 
       // --- Fell off world ---
-      if (player.y > canvas.height + 50) { die(); }
+      if (player.y > canvas.height + 50) { die('pit'); }
 
       // --- Player glow timer ---
       if (player.glowTimer > 0) player.glowTimer--;
@@ -2101,15 +2149,7 @@
           ctx.shadowBlur = 20 + Math.sin(Date.now() / 100) * 10;
         }
         // Select sprite frame based on state (fixes: onGround for jump, velX for running)
-        let frame = 'stand';
-        if (player.hurtTimer > 0) frame = 'hurt';
-        else if (castState.timer > 0) frame = castState.timer > CAST_TOTAL - CAST_WINDUP ? 'cast1' : 'cast2';
-        else if (attackState.active) frame = 'attack';
-        else if (!player.onGround) frame = 'jump';
-        else if (Math.abs(player.velX) > 0.5) {
-          const period = Math.max(60, 160 - Math.abs(player.velX) * 9);   // faster run -> faster legs
-          frame = 'run' + (1 + Math.floor(Date.now() / period) % 4);
-        }
+        const frame = playerFrameName();
         const sx = player.x + player.width / 2 - MAID_W / 2;
         const sy = player.y + player.height - MAID_H;
         if (shieldActive > 0) {
@@ -2123,7 +2163,18 @@
         }
         if (frame === 'cast2' && castState.timer > CAST_TOTAL - CAST_WINDUP - 3) {   // tiny forward lunge on release
           drawSprite(ctx, maidKey, maidFrame(frame), sx + (player.facing < 0 ? -3 : 3), sy, MAID_W, MAID_H, player.facing < 0);
-        } else drawSprite(ctx, maidKey, maidFrame(frame), sx, sy, MAID_W, MAID_H, player.facing < 0);
+        } else {
+          ctx.save();
+          if (player.invulnTimer > 0 && ((player.invulnTimer >> 2) & 1)) ctx.globalAlpha = 0.35;   // grace-window flicker
+          if (RUN_BOB && frame.startsWith('run')) {
+            const spd = Math.min(1, Math.abs(player.velX) / RUN_SPEED);
+            const bob = -(2 + 2.5 * spd) * Math.abs(Math.sin(player.animPhase * Math.PI / 2));    // up on the passing frames, down on the contacts
+            const px = sx + MAID_W / 2, py = sy + MAID_H;                                           // pivot at the feet
+            ctx.translate(px, py + bob); ctx.rotate(player.facing * (0.04 + 0.05 * spd)); ctx.translate(-px, -py);   // lean into the run (2-5 degrees)
+          }
+          drawSprite(ctx, maidKey, maidFrame(frame), sx, sy, MAID_W, MAID_H, player.facing < 0);
+          ctx.restore();
+        }
         if (player.glowTimer > 0) ctx.restore();
       }
       drawShotFx();

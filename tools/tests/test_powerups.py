@@ -32,14 +32,14 @@ async def main():
           // first hit: a patroller on top of the maid
           patrollers.push({x:player.x,y:player.y,width:30,height:30,minX:player.x-5,maxX:player.x+500,speed:0,dir:1});
           update(); out.afterHit1={shield:shieldActive, dying:deathState.active, blocks};
-          patrollers.length=0; for(let i=0;i<40;i++) update(); out.stillAlive=!deathState.active;
+          out.enemyDestroyed=patrollers.length===0; patrollers.length=0; for(let i=0;i<80;i++) update(); out.stillAlive=!deathState.active;   // 80 frames = past the 1 s grace window
           // second hit has no shield left -> real death
           patrollers.push({x:player.x,y:player.y,width:30,height:30,minX:player.x-5,maxX:player.x+500,speed:0,dir:1});
           update(); out.afterHit2={shield:shieldActive, dying:deathState.active, blocks};
           SFX.shieldBlock=orig; return out; }""")
         check('firewall_survives_12s', r['afterPickup']>0 and r['after12s']>0, r)
         check('firewall_no_stacking', r['afterSecondPickup']==r['after12s'], r)
-        check('firewall_blocks_exactly_one_hit', r['afterHit1']=={'shield':0,'dying':False,'blocks':1} and r['stillAlive'] and r['afterHit2']['dying'] and r['afterHit2']['blocks']==1, r)
+        check('firewall_blocks_exactly_one_hit', r['afterHit1']=={'shield':0,'dying':False,'blocks':1} and r['enemyDestroyed'] and r['stillAlive'] and r['afterHit2']['dying'] and r['afterHit2']['blocks']==1, r)
         # death -> fresh run clears everything (restart path)
         await pg.evaluate("() => { restartRun(); }"); await pg.wait_for_function('!fadeState.active && fadeState.alpha === 0', timeout=8000); await pg.wait_for_timeout(300)
         await pg.evaluate(SAFE)
