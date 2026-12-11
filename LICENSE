@@ -1,9 +1,29 @@
-MAIDRUN
-Copyright (c) 2026 Master (AzriallSNR), Suki and Homelab Helper. All rights reserved.
+MIT License
 
-The game code, artwork and tools in this repository are proprietary unless stated otherwise. You may download and play the released builds for personal use. Redistribution, modification or commercial use requires permission from the copyright holder.
+Copyright (c) 2026 AzriallSNR
 
-Third-party assets:
-  None. All game artwork and sounds are original to MAIDRUN.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Electron and the other npm dependencies used to package the desktop app are under their own licences (mostly MIT). Packaged builds include the Electron and Chromium licence files.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Scope: this MIT licence covers the code in this repository (game logic, desktop
+wrapper, Docker files, tools and tests).
+
+The original artwork is licensed separately under Creative Commons Attribution
+4.0 International (CC BY 4.0). See LICENSE-ART.

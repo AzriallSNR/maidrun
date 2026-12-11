@@ -1,6 +1,6 @@
 # MAIDRUN
 
-© 2026 AzriallSNR. All rights reserved.
+© 2026 AzriallSNR • Code: MIT • Art: CC BY 4.0
 
 **MAIDRUN — Bit by Bit** is a fast side-scrolling platformer. Pick one of twelve maids and run across a circuit-board world. Collect bits and clean the system of computer viruses with punches and lightning shots. Get the highest score you can.
 
@@ -118,4 +118,10 @@ The art scripts need Pillow, NumPy and SciPy. The tests need Playwright (`pip in
 
 See [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE).
 
-© 2026 AzriallSNR. All rights reserved.
+© 2026 AzriallSNR • Code: MIT • Art: CC BY 4.0
+
+## Licence
+
+- **Code:** [MIT](LICENSE), © 2026 AzriallSNR.
+- **Original art** (maid sprites, viruses, circuit-board tiles, bits, power-up icons and the app icon): [CC BY 4.0](LICENSE-ART), © 2026 AzriallSNR.
+- **How to credit:** "MAIDRUN art by AzriallSNR (github.com/AzriallSNR/maidrun), CC BY 4.0". Please keep the copyright notice with the code too.

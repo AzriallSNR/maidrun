@@ -9,7 +9,7 @@
     "email": "noreply@users.noreply.github.com"
   },
   "homepage": "https://github.com/AzriallSNR/maidrun",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "start": "electron .",
