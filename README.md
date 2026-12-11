@@ -36,7 +36,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
-### Next release (on main, not tagged yet)
+### v0.3.1
 
 - **FIREWALL stays up until it takes a hit.** No more countdown: the orange bubble blocks exactly one hit and then pops. Picking up a second one while it's armed does nothing extra.
 - **WI-FI lasts 10 seconds** (was 5), pulling in bits within about 150 pixels.
