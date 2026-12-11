@@ -40,7 +40,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 - **FIREWALL stays up until it takes a hit.** No more countdown: the orange bubble blocks exactly one hit and then pops. Picking up a second one while it's armed does nothing extra.
 - **WI-FI lasts 10 seconds** (was 5), pulling in bits within about 150 pixels.
-- **OVERCLOCK now slows the world instead of speeding you up.** For 8 seconds every virus (walkers, brutes and flyers), their animation, their dead-frame animation and falling power-up drops run at half speed, while the maid, her jumps and her own shots stay at normal speed. A faint lime tint, a lime vignette and lime afterimages on the viruses show it's on.
+- **OVERCLOCK now slows the world instead of speeding you up.** For 8 seconds every virus (walkers, brutes and flyers), their animation, their dead-frame animation and falling power-up drops run at half speed, while the maid, her jumps and her own shots stay at normal speed. A Doppler-shift tint shows it's on: the side of the screen the maid is heading towards shifts blue and the side behind her shifts red, swapping smoothly when she turns round, and the viruses get a faint red/blue colour split. The OVERCLOCK bar stays lime.
 - **HUD:** WI-FI and OVERCLOCK show a countdown bar with seconds left; FIREWALL shows ACTIVE with no bar.
 
 ### v0.3.0

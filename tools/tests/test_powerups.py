@@ -96,7 +96,7 @@ async def main():
         # 2) OVERCLOCK with a spread of enemies in view
         await pg.evaluate(SAFE)
         await pg.evaluate("""() => { const x=player.x; 
-          patrollers.push({x:x+200,y:world.groundY-30,width:30,height:30,minX:x+170,maxX:x+330,speed:2,dir:1});
+          patrollers.push({x:x+200,y:world.groundY-30,width:30,height:30,minX:x+170,maxX:x+330,speed:0,dir:1});
           brutes.push({x:x+360,y:world.groundY-40,width:44,height:40,minX:x+330,maxX:x+520,speed:2,dir:-1});
           flyers.push({x:x+260,baseY:world.groundY-120,y:world.groundY-120,width:30,height:26,minX:x+180,maxX:x+420,speed:1.5,dir:1,phase:0});
           speedBoostTimer=0; collectPowerup({type:'speed'}); }""")
@@ -120,6 +120,46 @@ async def main():
         # HUD with all three timers
         await pg.evaluate("() => { shieldActive=1; magnetTimer=450; speedBoostTimer=200; }")
         await pg.wait_for_timeout(100); await c.screenshot(path=f'{OUT}/powerups2_hud.png')
+
+        # ================= round 12: Doppler tint =================
+        await pg.evaluate("() => { closeGameOverChoices(); document.getElementById('scoreOverlay').style.display='none'; restartRun(); }")
+        await pg.wait_for_function('!fadeState.active && fadeState.alpha === 0', timeout=8000); await pg.wait_for_timeout(300)
+        await pg.evaluate(SAFE)
+        # enemies parked well ahead so the maid can run without touching them
+        await pg.evaluate("""() => { const x=player.x; 
+          patrollers.push({x:x+250,y:world.groundY-30,width:30,height:30,minX:x+240,maxX:x+290,speed:0.6,dir:1});
+          brutes.push({x:x+420,y:world.groundY-40,width:44,height:40,minX:x+400,maxX:x+520,speed:0.6,dir:-1});
+          flyers.push({x:x+330,baseY:world.groundY-120,y:world.groundY-120,width:30,height:26,minX:x+300,maxX:x+380,speed:0.6,dir:1,phase:0}); }""")
+        # sample mean colour of the left and right edge strips (middle band, away from HUD)
+        sample = """() => { const cv=document.getElementById('game'); const g=cv.getContext('2d'); const W=cv.width, H=cv.height;
+          const avg=(x0)=>{ const d=g.getImageData(x0, Math.floor(H*0.35), Math.floor(W*0.08), Math.floor(H*0.3)).data; let r=0,gg=0,b=0,n=0; for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2];n++;} return [r/n,gg/n,b/n]; };
+          return {left:avg(2), right:avg(W-2-Math.floor(W*0.08)), ocDir, facing:player.facing, velX:player.velX, oc:speedBoostTimer, dead:deathState.active}; }"""
+        # freeze the world for sampling so the background is pixel-identical between samples
+        await pg.evaluate("gamePaused = true"); await pg.wait_for_timeout(100)
+        base=await pg.evaluate(sample)
+        await pg.evaluate("() => { gamePaused=false; speedBoostTimer=0; player.facing=1; keys.right=true; collectPowerup({type:'speed'}); }")
+        await pg.wait_for_timeout(500)
+        await pg.evaluate("() => { keys.right=false; player.velX=0; player.facing=1; gamePaused=true; }"); await pg.wait_for_timeout(100)
+        right=await pg.evaluate(sample)
+        await pg.evaluate('gamePaused = false'); await pg.wait_for_timeout(40)
+        await c.screenshot(path=f'{OUT}/powerups3_redshift_right.png')
+        await pg.evaluate('gamePaused = true')
+        # turn to face left while standing still
+        await pg.evaluate("() => { gamePaused=false; player.facing=-1; }")
+        await pg.wait_for_timeout(120)
+        mid=await pg.evaluate("ocDir")
+        await pg.wait_for_timeout(600)
+        await pg.evaluate("gamePaused = true"); await pg.wait_for_timeout(100)
+        left=await pg.evaluate(sample)
+        await pg.evaluate('gamePaused = false'); await pg.wait_for_timeout(40)
+        await c.screenshot(path=f'{OUT}/powerups3_redshift_left.png')
+        await pg.evaluate('gamePaused = true')
+        def rb(c): return c[0]-c[2]   # >0 reddish, <0 bluish
+        res['doppler_samples']=[base,right,mid,left]
+        check('doppler_right_blue_ahead_red_behind', right['oc']>0 and not right['dead'] and rb(right['right'])<rb(base['right'])-8 and rb(right['left'])>rb(base['left'])+8 and right['ocDir']>0.95, [base,right])
+        check('doppler_left_flips_sides', left['oc']>0 and not left['dead'] and rb(left['left'])<rb(base['left'])-8 and rb(left['right'])>rb(base['right'])+8 and left['ocDir']<-0.95, [base,left])
+        check('doppler_eases_not_snaps', -0.9<mid<0.9, mid)
+        await pg.evaluate("() => { gamePaused=false; speedBoostTimer=0; player.facing=1; }")
         check('console_clean', not errs, errs)
         await ctx.close(); await b.close()
     finally:
