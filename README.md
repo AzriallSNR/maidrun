@@ -6,6 +6,34 @@
 
 It is a single HTML5 canvas game in plain JavaScript, with no frameworks and no build step. It runs in any modern browser, in a small nginx Docker container, or as a desktop app for **Windows** and **Linux** (Electron).
 
+## Install from terminal
+
+These one-liners fetch the latest release from GitHub and install the build that updates itself (the Linux AppImage or the Windows setup).
+
+**Linux** (x86_64, no sudo; installs for your user in `~/.local/share/maidrun`, adds the `maidrun` command and a menu entry):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AzriallSNR/maidrun/main/install.sh | bash
+```
+
+To uninstall:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AzriallSNR/maidrun/main/install.sh | bash -s -- --uninstall
+```
+
+**Windows** (PowerShell; downloads the setup exe to `%TEMP%` and runs it):
+
+```powershell
+irm https://raw.githubusercontent.com/AzriallSNR/maidrun/main/install.ps1 | iex
+```
+
+To uninstall on Windows, use **Settings → Apps → Installed apps → MAIDRUN**.
+
+If you like, read the script before running it: [install.sh](install.sh) · [install.ps1](install.ps1).
+
+Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
+
 ## What's new
 
 ### v0.3.0
