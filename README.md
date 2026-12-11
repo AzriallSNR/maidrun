@@ -36,12 +36,19 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### Next release (on main, not tagged yet)
+
+- **FIREWALL stays up until it takes a hit.** No more countdown: the orange bubble blocks exactly one hit and then pops. Picking up a second one while it's armed does nothing extra.
+- **WI-FI lasts 10 seconds** (was 5), pulling in bits within about 150 pixels.
+- **OVERCLOCK now slows the world instead of speeding you up.** For 8 seconds every virus (walkers, brutes and flyers), their animation, their dead-frame animation and falling power-up drops run at half speed, while the maid, her jumps and her own shots stay at normal speed. A faint lime tint, a lime vignette and lime afterimages on the viruses show it's on.
+- **HUD:** WI-FI and OVERCLOCK show a countdown bar with seconds left; FIREWALL shows ACTIVE with no bar.
+
 ### v0.3.0
 
 - **Bits instead of rings.** Collectibles are now glowing bits that flip between 1 and 0 on the spot, and the HUD has a bit counter. Scattered bits fly out when you're hit.
 - **Milestones** at 8, 16, 32, 64, 128, 256, 512 and 1024 bits. Each one shows a banner, plays a short SID-style chiptune jingle, and changes the bit counter's style through the computer eras (C64, Amiga/Mega Drive, PS1, N64, then neon). The counter keeps the highest era reached in a run.
 - **Lightning shot costs 4 bits** (a nibble). With fewer than 4 the game shows "NEED 4 BITS".
-- **New power-ups:** WI-FI (pulls bits in, was the magnet), FIREWALL (blocks one hit, was the shield) and OVERCLOCK (speed boost), each with its own original icon.
+- **New power-ups:** WI-FI (pulls bits in, was the magnet), FIREWALL (blocks one hit, was the shield) and OVERCLOCK (was the speed shoes), each with its own original icon.
 - **No third-party art left.** The last Kenney Platformer Pack sheets were removed and replaced with original art.
 - Collecting 100 bits no longer resets the counter, so the higher milestones can be reached.
 
