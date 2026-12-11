@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <link rel="icon" href="data:,">
+  <title>MAIDRUN — Ring of the System</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1a1a2e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: monospace;
+    }
+    canvas {
+      border: 2px solid #e94560;
+      background: #16213e;
+      display: block;
+      max-width: 100vw;
+      max-height: 100vh;
+    }
+    #muteBtn {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      width: 40px;
+      height: 40px;
+      background: rgba(13,17,23,0.8);
+      border: 2px solid #555;
+      border-radius: 8px;
+      color: #ccc;
+      font-size: 22px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      font-family: monospace;
+      user-select: none;
+    }
+    #muteBtn:hover { border-color: #00d4ff; color: #00d4ff; }
+    #touchControls { display:none; position:absolute; left:0; right:0; bottom:8px; z-index:6; pointer-events:none; justify-content:space-between; padding:0 10px; }
+    #touchControls.show { display:flex; }
+    body:has(#touchControls.show) #muteBtn { right:auto; left:50%; transform:translateX(-50%); }
+    #touchControls .grp { display:flex; gap:10px; pointer-events:auto; }
+    #touchControls button { width:56px; height:56px; border-radius:50%; border:2px solid rgba(0,212,255,0.6); background:rgba(13,17,23,0.45); color:#e0f7ff; font:bold 13px monospace; touch-action:none; -webkit-user-select:none; user-select:none; }
+    #touchControls button:active, #touchControls button.on { background:rgba(0,212,255,0.35); }
+  </style>
+</head>
+<body>
+  <div id="gameContainer" style="position:relative; display:inline-block;">
+    <canvas id="game" width="800" height="400"></canvas>
+    <button id="muteBtn">🔊</button>
+    <div id="touchControls">
+      <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+      <div class="grp"><button data-k="homing">★</button><button data-k="attack">PUNCH</button><button data-k="jump">JUMP</button></div>
+    </div>
+    <!-- START OVERLAY BUTTON — covers full canvas, real DOM element -->
+    <button id="startOverlayBtn" style="position:absolute; top:0; left:0; width:100%; height:100%; background:transparent; border:none; cursor:pointer; z-index:3; padding:0; margin:0; -webkit-tap-highlight-color:transparent; outline:none;" aria-label="Start game"></button>
+    <div id="scoreOverlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(13,17,23,0.95); color:#f5f6fa; text-align:center; z-index:10; font-family:monospace;">
+      <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:400px;">
+        <div id="scoreEntrySection">
+          <h2 style="color:#00d4ff; font-size:28px; margin-bottom:8px;">SCORE: <span id="finalScore">0</span></h2>
+          <h3 style="color:#ffd700; font-size:22px; margin-bottom:12px;">⭘ <span id="finalRings">0</span> rings</h3>
+          <p style="color:#888; margin-bottom:12px;">New High Score! Enter your name:</p>
+          <input id="nameInput" type="text" maxlength="12" placeholder="Your name..." style="background:#161b22; border:2px solid #00d4ff; color:#f5f6fa; padding:8px 12px; font-size:18px; width:240px; text-align:center; outline:none;">
+          <button id="submitBtn" style="background:#00d4ff; color:#0d1117; border:none; padding:8px 20px; margin-left:8px; font-size:18px; cursor:pointer; font-family:monospace;">Submit</button>
+        </div>
+        <div id="leaderboardSection" style="display:none;">
+          <h2 style="color:#ff3366; font-size:24px; margin-bottom:12px;">╔══ TOP 10 ══╗</h2>
+          <div id="leaderboardList" style="text-align:left; margin:0 auto; width:280px;"></div>
+          <button id="restartBtn" style="background:#ff3366; color:#fff; border:none; padding:10px 40px; margin-top:15px; font-size:18px; cursor:pointer; font-family:monospace;">Restart</button>
+          <div id="gameOverChoices" style="display:none; margin-top:14px;">
+            <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+              <button id="goRestartBtn" class="goChoice" data-i="0" style="background:#0d1117; color:#00d4ff; border:3px solid #00d4ff; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#8635; Restart<br><span style="font-size:12px; color:#8899aa;">R &middot; same maid</span></button>
+              <button id="goChangeMaidBtn" class="goChoice" data-i="1" style="background:#0d1117; color:#ff66cc; border:3px solid #ff66cc; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#9787; Change Maid<br><span style="font-size:12px; color:#8899aa;">M &middot; maid picker</span></button>
+            </div>
+            <div style="color:#667; font-size:12px; margin-top:8px;">&larr; &rarr; choose &middot; ENTER confirm &middot; R restart &middot; M change maid</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // ============================================================
+    // MAIDRUN — Ring of the System
+    // ============================================================
+    // A sonic-like platformer with procedural sound, speed feel,
+    // and a ring system.
+    // ============================================================
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    // ============================================================
+    // (A) WEB AUDIO — Procedural Sound
+    // ============================================================
+    let audioCtx = null;
+    let muted = false;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, endFreq, duration, type, volume) {
+      if (muted || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (endFreq !== undefined && endFreq !== freq) {
+          osc.frequency.linearRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime((volume || 0.12), audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + duration);
+      } catch(e) { /* audio fail silently */ }
+    }
+
+    function playNoise(duration, volume) {
+      if (muted || !audioCtx) return;
+      try {
+        const bufSize = Math.max(1, Math.floor(audioCtx.sampleRate * duration));
+        const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(volume || 0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        src.connect(gain);
+        gain.connect(audioCtx.destination);
+        src.start(audioCtx.currentTime);
+      } catch(e) { /* audio fail silently */ }
+    }
+
+    // Layered sound: play two tones simultaneously
+    function playLayered(tones) {
+      if (muted || !audioCtx) return;
+      for (const t of tones) playTone(t.freq, t.endFreq, t.dur, t.type, t.vol);
+    }
+
+    const SFX = {
+      jump()        { playTone(200, 500, 0.10, 'sine', 0.10); },
+      collect()     { playTone(800, 800, 0.06, 'sine', 0.08);
+                      setTimeout(() => playTone(1200, 1200, 0.08, 'sine', 0.07), 50); },
+      collectStreak(s) {
+        const base = 800 + Math.min(s, 20) * 50;
+        playTone(base, base, 0.05, 'sine', 0.10);
+        setTimeout(() => playTone(base + 500, base + 500, 0.07, 'sine', 0.08), 40);
+        if (s > 0 && s % 10 === 0) {
+          setTimeout(() => playTone(base + 800, base + 1200, 0.18, 'sine', 0.12), 30);
+        }
+      },
+      streakLost()   { playTone(300, 120, 0.12, 'triangle', 0.08); },
+      punch()       { playNoise(0.05, 0.12); },
+      stomp()       { playLayered([
+                        {freq:80, endFreq:80, dur:0.06, type:'square', vol:0.15},
+                        {freq:440, endFreq:660, dur:0.12, type:'sine', vol:0.10},
+                      ]); },
+      death()       { playTone(400, 60, 0.40, 'sawtooth', 0.12); },
+      menuBlip()    { playTone(440, 440, 0.05, 'sine', 0.06); },
+      ringFull()    { playLayered([
+                        {freq:600, endFreq:900, dur:0.15, type:'sine', vol:0.10},
+                        {freq:900, endFreq:1200, dur:0.20, type:'sine', vol:0.08},
+                      ]); },
+      damage()      { playLayered([
+                        {freq:300, endFreq:80, dur:0.15, type:'square', vol:0.10},
+                        {freq:150, endFreq:60, dur:0.20, type:'sawtooth', vol:0.08},
+                      ]); },
+      homing()      { playTone(1400, 1800, 0.06, 'sine', 0.06); },
+      castCharge()  { playLayered([
+                        {freq:320, endFreq:960, dur:0.09, type:'triangle', vol:0.07},
+                        {freq:640, endFreq:1920, dur:0.09, type:'sine', vol:0.03},
+                      ]); },
+      shoot()       { playLayered([                           // electric zap
+                        {freq:2600, endFreq:220, dur:0.13, type:'sawtooth', vol:0.07},
+                        {freq:90, endFreq:60, dur:0.08, type:'square', vol:0.06},
+                      ]); playNoise(0.09, 0.07);
+                      for (let i = 0; i < 4; i++) setTimeout(() => playTone(1800 + Math.random() * 2400, 600, 0.018, 'square', 0.03), 15 + i * 22); },
+      impact()      { playLayered([                           // crackling discharge + thump
+                        {freq:240, endFreq:45, dur:0.18, type:'square', vol:0.10},
+                        {freq:3200, endFreq:400, dur:0.16, type:'sawtooth', vol:0.05},
+                      ]); playNoise(0.16, 0.12);
+                      for (let i = 0; i < 5; i++) setTimeout(() => playTone(900 + Math.random() * 3000, 300, 0.02, 'square', 0.03), 30 + i * 28);
+                      setTimeout(() => playTone(2600, 2600, 0.025, 'square', 0.035), 40);
+                      setTimeout(() => playTone(1300, 1300, 0.025, 'square', 0.035), 80); },
+      fizzle()      { playNoise(0.08, 0.03); for (let i = 0; i < 3; i++) setTimeout(() => playTone(2000 + Math.random() * 1500, 800, 0.015, 'square', 0.02), i * 30); },
+      denied()      { playTone(190, 150, 0.07, 'square', 0.06); setTimeout(() => playTone(150, 120, 0.09, 'square', 0.06), 85); },
+      powerup()     { playLayered([
+                        {freq:500, endFreq:1200, dur:0.15, type:'sine', vol:0.10},
+                        {freq:700, endFreq:1500, dur:0.18, type:'triangle', vol:0.07},
+                      ]); },
+      shieldBlock() { playTone(900, 300, 0.12, 'square', 0.10); },
+      hit()         { playNoise(0.07, 0.16);
+                      playLayered([
+                        {freq:220, endFreq:70, dur:0.10, type:'square', vol:0.12},
+                        {freq:1200, endFreq:400, dur:0.06, type:'sawtooth', vol:0.05},
+                      ]); },
+    };
+
+    // Ignore game keys while typing in the name box
+    function isTyping(e) {
+      const t = e.target;
+      if (!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return false;
+      // only treat it as typing while the name box is actually on screen (a hidden input must never swallow game keys)
+      const ov = document.getElementById('scoreOverlay');
+      return !!ov && ov.style.display !== 'none' && t.offsetParent !== null;
+    }
+    function releaseAllKeys() {
+      keys.left = keys.right = keys.jump = keys.attack = false;
+      keys.jumpPressed = false; keys.attackPressed = false;
+    }
+    window.addEventListener('blur', releaseAllKeys);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllKeys(); });
+
+    // Mute toggle
+    function toggleMute() {
+      muted = !muted;
+      document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+    }
+    document.getElementById('muteBtn').addEventListener('click', toggleMute);
+    document.addEventListener('keydown', (e) => {
+      if (isTyping(e)) return;
+      if (e.key === 'm' || e.key === 'M') toggleMute();
+    });
+
+    // Autoplay policy: init on first user interaction
+    function ensureAudio() {
+      initAudio();
+      document.removeEventListener('click', ensureAudio);
+      document.removeEventListener('keydown', ensureAudio);
+    }
+    document.addEventListener('click', ensureAudio);
+    document.addEventListener('keydown', ensureAudio);
+
+    // ============================================================
+    // PHYSICS & GAME CONSTANTS
+    // ============================================================
+    const GRAVITY         = 0.60;
+    const GRAVITY_HOLD    = 0.25;
+    const JUMP_VELOCITY   = -7.5;
+    const ACCEL           = 0.35;
+    const FRICTION        = 0.55;
+    const WALK_SPEED      = 5;
+    const RUN_SPEED       = 10;
+
+    // Attack
+    const ATTACK_RANGE    = 38;
+    const ATTACK_HEIGHT   = 28;
+    const ATTACK_DURATION = 10;
+    const ATTACK_COOLDOWN = 18;
+
+    // Ring system
+    const RING_SIZE       = 14;
+    const RING_FLOAT      = 28;    // px above ground
+    const SCATTER_COUNT   = 8;
+    const SCATTER_GRAVITY = 0.40;
+    const SCATTER_BOUNCE  = 0.50;
+    const SCATTER_FADE    = 150;   // frames (2.5s at 60fps)
+    const RING_FULL       = 100;
+    const GLOW_DURATION   = 180;   // 3s
+
+    // Placement
+    const MIN_RINGS_PER_ROW = 3;
+    const MAX_RINGS_PER_ROW = 5;
+    const ROW_SPACING_MIN   = 300;
+    const ROW_SPACING_MAX   = 600;
+
+    // Speed-feel
+    const TRAIL_THRESHOLD    = 5;
+    const SPEEDLINE_THRESHOLD = 7;
+    const MAX_CAMERA_STRETCH = 0.03;
+
+    // ============================================================
+    // SPRITE SYSTEM
+    // ============================================================
+    // Pre-computed sprite coordinates from Kenney Platformer Pack (CC0)
+    // Format: 'name':[sx, sy, sw, sh]
+
+    // --- Items sheet (1024x512) ---
+    const SI = {
+      'coinBronze':[384,0,128,128], 'coinGold':[640,384,128,128],
+      'coinSilver':[256,256,128,128], 'gemBlue':[640,128,128,128],
+      'gemGreen':[640,0,128,128], 'gemRed':[512,384,128,128],
+      'gemYellow':[512,256,128,128], 'star':[384,128,128,128]
+    };
+
+    // --- HUD sheet (1024x1024) ---
+    const SH = {
+      'hud0':[128,768,128,128], 'hud1':[128,640,128,128],
+      'hud2':[128,512,128,128], 'hud3':[128,384,128,128],
+      'hud4':[128,256,128,128], 'hud5':[128,128,128,128],
+      'hud6':[128,0,128,128], 'hud7':[0,896,128,128],
+      'hud8':[0,768,128,128], 'hud9':[0,640,128,128],
+      'hudCoin':[0,512,128,128], 'hudX':[128,896,128,128]
+    };
+
+    // --- MAIDRUN cast: one 1152x256 sheet per maid, 9 frames of 128x256 ---
+    const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}];
+    const MAID_FRAMES = ['stand','run1','run2','run3','run4','jump','attack','hurt','front','cast1','cast2'];
+    function maidFrame(name) { const i = MAID_FRAMES.indexOf(name); return [Math.max(0, i) * 128, 0, 128, 256]; }
+    const MAID_W = 50, MAID_H = 100;       // on-screen size of the maid sprite
+    let selectedMaid = 0;
+    try { const saved = localStorage.getItem('maidrunMaid'); const idx = MAIDS.findIndex(m => m.id === saved); if (idx >= 0) selectedMaid = idx; } catch (e) {}
+    function curMaid() { return MAIDS[selectedMaid]; }
+
+    // --- Virus enemies sheet (512x384, 128x128 frames) ---
+    const SV = {
+      'ground_move1':[0,0,128,128], 'ground_move2':[128,0,128,128], 'ground_hit':[256,0,128,128], 'ground_dead':[384,0,128,128],
+      'brute_move1':[0,128,128,128], 'brute_move2':[128,128,128,128], 'brute_dead':[256,128,128,128],
+      'flyer_fly1':[0,256,128,128], 'flyer_fly2':[128,256,128,128], 'flyer_dead':[256,256,128,128]
+    };
+
+    // --- Circuit-board ground tiles (768x128, 128x128 tiles) ---
+    const SPCB = {
+      'pcbLeft':[0,0,128,128], 'pcbMid':[128,0,128,128], 'pcbMid2':[256,0,128,128],
+      'pcbRight':[384,0,128,128], 'pcbFill':[512,0,128,128], 'pcbFillChip':[640,0,128,128]
+    };
+
+    // Pre-load all spritesheets
+    const IMG = {};
+    const BUILD_VER = '20261211f';
+    function loadSpritesheets(callback) {
+      const sheets = {
+        items: 'assets/Spritesheets/spritesheet_items.png',
+        hud: 'assets/Spritesheets/spritesheet_hud.png',
+        viruses: 'assets/Spritesheets/spritesheet_viruses.png',
+        pcb: 'assets/Spritesheets/spritesheet_pcb.png'
+      };
+      for (const m of MAIDS) sheets['maid_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '.png';
+      let loaded = 0;
+      const total = Object.keys(sheets).length;
+      const onload = () => { if (++loaded === total) callback(); };
+      for (const [key, url] of Object.entries(sheets)) {
+        IMG[key] = new Image();
+        IMG[key].onload = onload;
+        IMG[key].onerror = onload; // continue even on failure
+        IMG[key].src = url + '?v=' + BUILD_VER;
+      }
+    }
+
+    // Draw a sprite from a spritesheet
+    function drawSprite(ctx, imgKey, spriteData, dx, dy, dw, dh, flipX) {
+      if (!spriteData) return;
+      const img = IMG[imgKey];
+      if (!img || !img.complete || img.naturalWidth === 0) return; // broken/missing spritesheet
+      const [sx, sy, sw, sh] = spriteData;
+      ctx.save();
+      try {
+        if (flipX) {
+          ctx.translate(dx + dw, dy);
+          ctx.scale(-1, 1);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+        } else {
+          ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+        }
+      } catch (e) { /* broken image, skip gracefully */ }
+      ctx.restore();
+    }
+
+    // ============================================================
+    // GAME STATE
+    // ============================================================
+    const world = { groundY: 340, groundHeight: 60 };
+    const camera = { x: 0, stretch: 1 };
+    let groundSegments = [];
+    let lastGenX = 0;
+    const SPAWN_X = 60;
+
+    let patrollers = [];
+    let brutes = [];
+    let flyers = [];          // flying viruses
+    let corpses = [];         // brief dead-frame animations
+    const explosions = [];
+
+    // Rings
+    let rings = [];
+    let ringCount = 0;
+    let ringPopTimer = 0;       // for pop animation on counter
+    let ringFullEffect = 0;     // 0 = off, >0 = timer for glow
+    let ringFullFlash = 0;      // screen flash timer
+
+    // Scattered rings (on damage)
+    let scatterRings = [];
+
+    // Speed trail particles
+    let trailParticles = [];
+
+    // Score
+    let score = 0;
+    let pendingScore = 0;
+    let scorePopups = [];
+
+    // Streak system
+    let streak = 0;
+    let bestStreak = 0;
+    let streakPopTimer = 0;
+    let prevOnGround = true;
+    let streakHighFlash = 0;  // for milestone flash effect
+
+    // Power-ups
+    let powerups = [];       // dropped pickups on ground
+    let magnetTimer = 0;     // >0 = attracting rings within radius
+    let shieldActive = 0;    // >0 = blocks one hit
+    let speedBoostTimer = 0; // >0 = faster for a while
+
+    let gamePaused = false;
+    let gameState = 'title'; // 'title' | 'playing' | 'highscores'
+
+    // ============================================================
+    // HIGH SCORES
+    // ============================================================
+    function loadHighScores() {
+      try { return JSON.parse(localStorage.getItem('sonicScores') || '[]'); }
+      catch(e) { return []; }
+    }
+    function saveHighScore(name, pts) {
+      const scores = loadHighScores();
+      scores.push({ name: name.substring(0, 12), score: pts });
+      scores.sort((a, b) => b.score - a.score);
+      while (scores.length > 10) scores.pop();
+      localStorage.setItem('sonicScores', JSON.stringify(scores));
+      return scores;
+    }
+
+    // ============================================================
+    // PLAYER
+    // ============================================================
+    const player = {
+      x: 100,
+      y: world.groundY - 40,
+      width: 24,            // hitbox (sprite is drawn 50x100)
+      height: 56,
+      velX: 0,
+      velY: 0,
+      onGround: true,
+      facing: 1,
+      color: '#f5f6fa',
+      glowTimer: 0,
+      hurtTimer: 0,
+    };
+
+    // ============================================================
+    // INPUT
+    // ============================================================
+    const keys = {
+      left: false, right: false,
+      jump: false, jumpPressed: false,
+      attack: false, attackPressed: false,
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (isTyping(e)) return;
+      // Title -> maid select with Space / Enter
+      if (gameState === 'title' && (e.key === ' ' || e.key === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        startFromTitle('key');
+        return;
+      }
+      if (gameState === 'select') { handleSelectKey(e); return; }
+      if (gameState === 'playing' && (e.key === 'p' || e.key === 'P') && !e.repeat && !deathState.active && document.getElementById('scoreOverlay').style.display !== 'block') {
+        gamePaused = !gamePaused; SFX.menuBlip(); return;
+      }
+      if (gameState === 'playing' && (e.key === 'r' || e.key === 'R') && !e.repeat) { restartRun(); return; }
+      if (e.key === 'ArrowLeft')  keys.left = true;
+      if (e.key === 'ArrowRight') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Space' || e.key === 'x' || e.key === 'X') {
+        if (!keys.jump) keys.jumpPressed = true;
+        keys.jump = true;
+        e.preventDefault();
+      }
+      if (e.key === 'z' || e.key === 'Z') {
+        if (!keys.attack) keys.attackPressed = true;
+        keys.attack = true;
+        e.preventDefault();
+      }
+    });
+    document.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft')  keys.left = false;
+      if (e.key === 'ArrowRight') keys.right = false;
+      if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Space' || e.key === 'x' || e.key === 'X') {
+        keys.jump = false;
+      }
+      if (e.key === 'z' || e.key === 'Z') {
+        keys.attack = false;
+      }
+    });
+
+    // ============================================================
+    // ATTACK STATE
+    // ============================================================
+    let attackState = { active: false, timer: 0, cooldown: 0 };
+
+    // ============================================================
+    // DEATH & FADE
+    // ============================================================
+    const deathState = { active: false, timer: 0, pieces: [] };
+    const fadeState = { active: false, alpha: 0, phase: 'out' };
+
+    // ============================================================
+    // WORLD GENERATION — Rings replace data bits
+    // ============================================================
+    const MIN_SEGMENT = 200;
+    const MAX_SEGMENT = 450;
+    const GAP_CHANCE = 0.35;
+    const MIN_GAP = 80;
+    const MAX_GAP = 200;
+    let genCount = 0;
+
+    function resetWorld(seedX) {
+      groundSegments = [];
+      patrollers = [];
+      brutes = [];
+      flyers = [];
+      corpses = [];
+      rings = [];
+      scatterRings = [];
+      trailParticles = [];
+      scorePopups = [];
+      explosions.length = 0;
+      homingRings = []; fxParticles = []; fxBursts = [];
+      castState.timer = 0; castState.fired = false; ringDenyTimer = 0; hitStop = 0; shakeTimer = 0; shotFlash = 0;
+      ringCount = 0;
+      ringFullEffect = 0;
+      ringFullFlash = 0;
+      ringPopTimer = 0;
+      streak = 0;
+      bestStreak = 0;
+      streakPopTimer = 0;
+      streakHighFlash = 0;
+      prevOnGround = true;
+      powerups = [];
+      magnetTimer = 0;
+      shieldActive = 0;
+      speedBoostTimer = 0;
+      genCount = 0;
+      lastGenX = Math.max(0, seedX - 200);
+    }
+
+    function placeRingRow(segX, segW, gapStart, gapEnd) {
+      // Place rings in 3-5 rows along a segment
+      const count = MIN_RINGS_PER_ROW + Math.floor(Math.random() * (MAX_RINGS_PER_ROW - MIN_RINGS_PER_ROW + 1));
+      const spacing = (segW - 60) / (count + 1);
+      for (let i = 0; i < count; i++) {
+        const rx = segX + 30 + spacing * (i + 1);
+        const ry = world.groundY - RING_FLOAT - RING_SIZE / 2;
+        rings.push({
+          x: rx, y: ry,
+          size: RING_SIZE,
+          collected: false,
+          bobOff: Math.random() * Math.PI * 2,
+          glintOff: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    function placeRingArc(startX, endX, peakY) {
+      // Place rings in an arc over a gap
+      // peakY is the highest point (smallest y) of the arc
+      const count = 3 + Math.floor(Math.random() * 3);
+      // Clamp peak so center rings stay within player jump reach
+      // Player can jump ~113px; head at max jump = groundY-40-height-113 = ~187
+      // With collision margin 30, rings must satisfy: ry < player.y - r.size - margin? No:
+      //   player.y < ry + r.size + margin → ry > player.y - r.size - margin → reachable if ry <= player.y (player body covers it)
+      // Good safe peak: y=190 (player head at max jump ≈187 + margin catches it)
+      const safePeak = Math.min(peakY, world.groundY - 150);
+      const arcBase = world.groundY - 50; // lowest ring in arc (near ground)
+      for (let i = 0; i < count; i++) {
+        const t = (i + 1) / (count + 1);
+        const rx = startX + (endX - startX) * t;
+        const arcT = (t - 0.5) * 2;  // -1 to 1
+        // parabola: ry = base - (1-arcT²)×(base-peak) → edges=base, center=peak
+        const ry = arcBase - (1 - arcT * arcT) * (arcBase - safePeak);
+        rings.push({
+          x: rx, y: ry,
+          size: RING_SIZE,
+          collected: false,
+          bobOff: Math.random() * Math.PI * 2,
+          glintOff: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    function generateWorld() {
+      const viewRight = camera.x + canvas.width + 800;
+      while (lastGenX < viewRight) {
+        let segX = lastGenX;
+        if (groundSegments.length === 0 && lastGenX === 0) segX = 0;
+
+        const segW = Math.floor(MIN_SEGMENT + Math.random() * (MAX_SEGMENT - MIN_SEGMENT));
+        groundSegments.push({ x: segX, width: segW });
+        genCount++;
+        const safeZone = genCount <= 3;
+
+        // --- Ring placement ---
+        // First ring must be within 200px of start
+        if (genCount === 1) {
+          const rx = 30 + Math.random() * 170;
+          rings.push({
+            x: rx, y: world.groundY - RING_FLOAT - RING_SIZE / 2,
+            size: RING_SIZE, collected: false,
+            bobOff: Math.random() * Math.PI * 2, glintOff: Math.random() * Math.PI * 2,
+          });
+        }
+
+        // Place ring rows on this segment (skip first segment to avoid overlap)
+        if (genCount > 1 || segX > 100) {
+          placeRingRow(segX, segW, 0, 0);
+        }
+
+        // Enemies
+        if (!safeZone && segW > 250 && Math.random() < 0.30) {
+          const margin = 30;
+          patrollers.push({
+            x: segX + margin + Math.random() * (segW - margin * 2 - 24),
+            y: world.groundY - 30, width: 30, height: 30,
+            minX: segX + 10, maxX: segX + segW - 30,
+            speed: 1.5 + Math.random() * 2.0,
+            dir: Math.random() < 0.5 ? 1 : -1,
+          });
+        }
+        if (!safeZone && segW > 380 && Math.random() < 0.20) {
+          const margin = 30;
+          brutes.push({
+            x: segX + margin + Math.random() * (segW - margin * 2 - 44),
+            y: world.groundY - 40, width: 44, height: 40,
+            minX: segX + 10, maxX: segX + segW - 44,
+            speed: 1.5 + Math.random() * 2.0,
+            dir: Math.random() < 0.5 ? 1 : -1,
+          });
+        }
+
+        // Flying viruses (new) — hover at head height and drift back and forth
+        if (genCount > 5 && segW > 260 && Math.random() < 0.18) {
+          const fx = segX + 40 + Math.random() * (segW - 110);
+          flyers.push({
+            x: fx, baseY: world.groundY - 120 - Math.random() * 30, y: world.groundY - 120, width: 30, height: 26,
+            minX: fx - 90, maxX: fx + 90, speed: 1.2 + Math.random() * 1.2,
+            dir: Math.random() < 0.5 ? 1 : -1, phase: Math.random() * Math.PI * 2,
+          });
+        }
+
+        // Gap with ring arc
+        if (Math.random() < GAP_CHANCE) {
+          const gap = MIN_GAP + Math.random() * (MAX_GAP - MIN_GAP);
+          const gapStart = segX + segW;
+          const gapEnd = gapStart + gap;
+          // Ring arc over gap
+          placeRingArc(gapStart, gapEnd, world.groundY - 120 - Math.random() * 60);
+          lastGenX = gapEnd;
+        } else {
+          lastGenX = segX + segW;
+        }
+      }
+    }
+
+    function cleanupWorld() {
+      const killX = camera.x - 600;
+      groundSegments = groundSegments.filter(s => s.x + s.width > killX);
+      patrollers = patrollers.filter(p => p.x + p.width > killX);
+      brutes = brutes.filter(b => b.x + b.width > killX);
+      flyers = flyers.filter(f => f.maxX + f.width > killX);
+      rings = rings.filter(r => !r.collected && r.x + r.size > killX);
+      scatterRings = scatterRings.filter(s => s.alpha > 0 && s.x > killX);
+      trailParticles = trailParticles.filter(p => p.alpha > 0);
+    }
+
+    // ============================================================
+    // RING SCATTER (on damage)
+    // ============================================================
+    function scatterPlayerRings() {
+      if (ringCount === 0) { SFX.damage(); return; }
+      SFX.damage();
+      const scatter = Math.min(SCATTER_COUNT, ringCount);
+      ringCount -= scatter;
+      ringPopTimer = 15;
+      // Recompute ringCount without going below 0
+      if (ringCount < 0) ringCount = 0;
+
+      for (let i = 0; i < scatter; i++) {
+        const angle = (Math.PI * 2 * i) / scatter + Math.random() * 0.3;
+        const speed = 3 + Math.random() * 4;
+        scatterRings.push({
+          x: player.x + player.width / 2,
+          y: player.y + player.height / 2,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 3,
+          size: RING_SIZE,
+          alpha: 1,
+          timer: SCATTER_FADE,
+        });
+      }
+    }
+
+    // ============================================================
+    // 100 RINGS — full collection effect
+    // ============================================================
+    function triggerRingFull() {
+      SFX.ringFull();
+      ringCount = 0;
+      ringFullEffect = GLOW_DURATION;
+      ringFullFlash = 20;
+      player.glowTimer = GLOW_DURATION;
+      ringPopTimer = 30;
+      // Gold particle burst
+      for (let i = 0; i < 30; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 6;
+        trailParticles.push({
+          x: player.x + player.width / 2,
+          y: player.y + player.height / 2,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          life: 40 + Math.random() * 30,
+          maxLife: 70,
+          size: 3 + Math.random() * 4,
+          color: '#ffd700',
+        });
+      }
+    }
+
+    // ============================================================
+    // HOMING RING (optional — steer toward nearest enemy)
+    // ============================================================
+    const HOMING_STEER = 0.15;
+    let homingRings = [];
+
+    // ---- Cast / shoot state + shot FX (round 6) ----
+    const CAST_WINDUP = 5, CAST_TOTAL = 15;      // 60 Hz steps: ~83 ms wind-up, ~170 ms release hold
+    const castState = { timer: 0, fired: false };
+    let ringDenyTimer = 0, hitStop = 0, shakeTimer = 0, shakeMag = 0, shotFlash = 0, shotFlashCol = '#ffffff';
+    let fxParticles = [];   // sparks / shards / puffs
+    let fxBursts = [];      // muzzle flashes, shock rings
+    const FX_MAX = 260;
+    function maidTheme() { const m = curMaid(); return (m && m.theme) || '#00e5ff'; }
+    function addFx(p) { if (fxParticles.length >= FX_MAX) fxParticles.shift(); fxParticles.push(p); }
+    function handPos() {
+      const f = player.facing < 0 ? -1 : 1;
+      return { x: player.x + player.width / 2 + f * 23, y: player.y + player.height - 36, f };
+    }
+    function nearestTarget() {
+      let nearest = null, nearDist = 560 * 560;
+      const cx = player.x + player.width / 2, cy = player.y + player.height / 2;
+      const consider = (e, type) => {
+        const dx = e.x + e.width / 2 - cx, dy = e.y + e.height / 2 - cy;
+        if (dx * (player.facing < 0 ? -1 : 1) < -30) return;      // only things in front (or right on top of her)
+        const d = dx * dx + dy * dy;
+        if (d < nearDist) { nearDist = d; nearest = { x: e.x + e.width / 2, y: e.y + e.height / 2, type, ref: e }; }
+      };
+      for (const p of patrollers) consider(p, 'patroller');
+      for (const b of brutes) consider(b, 'brute');
+      for (const f of flyers) consider(f, 'flyer');
+      return nearest;
+    }
+    function fireHomingRing() {
+      if (castState.timer > 0) return;                 // one cast at a time
+      if (ringCount < 5) {                             // not enough rings: small cue, no cast
+        if (ringDenyTimer <= 0) {
+          SFX.denied();
+          ringDenyTimer = 24;
+          scorePopups.push({ x: player.x + player.width / 2, y: player.y - 6, text: 'NEED 5 RINGS', timer: 34, dy: -1.0, color: '#ff4757' });
+        }
+        return;
+      }
+      ringCount -= 5;
+      ringPopTimer = 15;
+      castState.timer = CAST_TOTAL; castState.fired = false;
+      SFX.castCharge();
+      const h = handPos(), col = maidTheme();
+      for (let i = 0; i < 6; i++) {                    // charge motes drawn in toward the hand
+        const ang = Math.random() * Math.PI * 2, r = 18 + Math.random() * 10;
+        addFx({ kind: 'mote', x: h.x - h.f * 10 + Math.cos(ang) * r, y: h.y + Math.sin(ang) * r, tx: h.x - h.f * 10, ty: h.y, life: CAST_WINDUP + 1, max: CAST_WINDUP + 1, size: 2.5, col });
+      }
+    }
+    function releaseShot() {
+      const h = handPos(), col = maidTheme();
+      const target = nearestTarget();
+      let vx, vy;
+      if (target) {
+        const d = Math.hypot(target.x - h.x, target.y - h.y) || 1;
+        vx = (target.x - h.x) / d * 8; vy = (target.y - h.y) / d * 8;
+      } else { vx = h.f * 11; vy = 0; }                  // nothing to aim at: straight shot
+      homingRings.push({ x: h.x, y: h.y, vx, vy, target, size: 12, alpha: 1, life: target ? 60 : 38, trail: [], col, spin: 0, age: 0 });
+      SFX.shoot();
+      fxBursts.push({ kind: 'muzzle', attach: true, ox: h.x - player.x, oy: h.y - player.y, t: 9, max: 9, col, f: h.f });
+      for (let i = 0; i < 12; i++) {
+        const sp = 2 + Math.random() * 4, ang = (h.f > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 1.6;
+        addFx({ kind: 'spark', x: h.x, y: h.y, vx: Math.cos(ang) * sp + player.velX * 0.5, vy: Math.sin(ang) * sp, life: 14 + Math.random() * 8, max: 22, size: 2 + Math.random() * 1.5, col: i % 3 === 0 ? '#ffffff' : col, g: 0.05 });
+      }
+    }
+    function shatterEnemy(e, kind, col) {
+      const cx = e.x + e.width / 2, cy = e.y + e.height / 2;
+      const glitch = ['#00ffe1', '#ff2bd6', '#ffffff', col, '#7cff4d'];
+      const n = kind === 'brute' ? 14 : 10;
+      for (let i = 0; i < 16; i++) {
+        const ang = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 5;
+        addFx({ kind: 'spark', x: cx, y: cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 1, life: 12 + Math.random() * 10, max: 22, size: 2 + Math.random() * 1.5, col: i % 2 ? '#ffffff' : (i % 3 ? col : '#7df9ff'), g: 0.12 });
+      }
+      fxBursts.push({ kind: 'zap', x: cx, y: cy, r: kind === 'brute' ? 46 : 38, n: 6, t: 12, max: 12, col });
+      for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 5;
+        addFx({ kind: 'shard', x: cx + (Math.random() - 0.5) * e.width * 0.6, y: cy + (Math.random() - 0.5) * e.height * 0.6,
+                vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 2, life: 22 + Math.random() * 16, max: 38,
+                size: 3 + Math.floor(Math.random() * 4), col: glitch[i % glitch.length], g: 0.22, rot: Math.random() * 6 });
+      }
+      fxBursts.push({ kind: 'shock', x: cx, y: cy, t: 14, max: 14, col });
+      fxBursts.push({ kind: 'glitch', x: cx, y: cy, w: e.width + 26, h: e.height + 20, t: 8, max: 8 });
+      scorePopups.push({ x: cx, y: cy - 20, text: '+100', timer: 40, dy: -1.4, color: col });
+      hitStop = 3; shakeTimer = 8; shakeMag = kind === 'brute' ? 4 : 3; shotFlash = 5; shotFlashCol = col;
+      SFX.impact();
+    }
+    function fizzleShot(hr) {
+      for (let i = 0; i < 12; i++) {
+        const ang = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.5;
+        addFx({ kind: 'puff', x: hr.x, y: hr.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 0.4, life: 18 + Math.random() * 10, max: 28, size: 2 + Math.random() * 2, col: i % 2 ? '#ffffff' : (hr.col || '#7df9ff'), g: 0.04 });
+      }
+      fxBursts.push({ kind: 'pop', x: hr.x, y: hr.y, t: 8, max: 8, col: hr.col || '#7df9ff' });
+      fxBursts.push({ kind: 'zap', x: hr.x, y: hr.y, r: 16, n: 3, t: 7, max: 7, col: hr.col || '#7df9ff' });
+      SFX.fizzle();
+    }
+    function updateShotFx() {
+      if (ringDenyTimer > 0) ringDenyTimer--;
+      if (shakeTimer > 0) shakeTimer--;
+      if (shotFlash > 0) shotFlash--;
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        if (p.kind === 'mote') { p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35; }
+        else { p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; p.vx *= 0.97; if (p.rot !== undefined) p.rot += 0.3; }
+        if (p.kind === 'shard' && p.y > world.groundY - 2) { p.y = world.groundY - 2; p.vy *= -0.35; p.vx *= 0.7; }
+        if (--p.life <= 0) fxParticles.splice(i, 1);
+      }
+      for (let i = fxBursts.length - 1; i >= 0; i--) { if (--fxBursts[i].t <= 0) fxBursts.splice(i, 1); }
+    }
+    // jagged polyline between two points; re-randomised every call so bolts crackle each frame
+    function jagLine(x1, y1, x2, y2, segs, amp) {
+      const pts = [{ x: x1, y: y1 }], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      for (let i = 1; i < segs; i++) {
+        const t = i / segs, o = (Math.random() - 0.5) * 2 * amp * Math.sin(Math.PI * t);
+        pts.push({ x: x1 + dx * t + nx * o, y: y1 + dy * t + ny * o });
+      }
+      pts.push({ x: x2, y: y2 });
+      return pts;
+    }
+    function strokePts(pts) { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke(); }
+    // glow + colour + white core, additive
+    function drawBolt(pts, col, w, alpha) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.28 * alpha; ctx.strokeStyle = col; ctx.lineWidth = w * 4; strokePts(pts);
+      ctx.globalAlpha = 0.8 * alpha; ctx.lineWidth = w * 1.8; strokePts(pts);
+      ctx.globalAlpha = alpha; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, w * 0.7); strokePts(pts);
+      ctx.restore();
+    }
+    // a few short forks hanging off a bolt
+    function drawForks(pts, col, n, len, alpha) {
+      for (let k = 0; k < n; k++) {
+        const p = pts[1 + Math.floor(Math.random() * Math.max(1, pts.length - 2))]; if (!p) continue;
+        const a = Math.random() * Math.PI * 2, l = len * (0.5 + Math.random() * 0.7);
+        drawBolt(jagLine(p.x, p.y, p.x + Math.cos(a) * l, p.y + Math.sin(a) * l, 3, l * 0.25), col, 1.1, alpha * 0.8);
+      }
+    }
+    function drawZap(x, y, r, n, col, alpha) {
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2, l = r * (0.55 + Math.random() * 0.6);
+        const pts = jagLine(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 5, l * 0.22);
+        drawBolt(pts, col, 1.6, alpha); if (Math.random() < 0.5) drawForks(pts, col, 1, l * 0.4, alpha);
+      }
+    }
+    function drawShotFx() {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const b of fxBursts) {
+        const k = b.t / b.max;
+        const bx = b.attach ? player.x + b.ox : b.x, by = b.attach ? player.y + b.oy : b.y;
+        if (b.kind === 'muzzle') {
+          const r = 6 + (1 - k) * 16;
+          const g = ctx.createRadialGradient(bx, by, 0, bx, by, r * 1.6);
+          g.addColorStop(0, 'rgba(255,255,255,' + (0.95 * k) + ')'); g.addColorStop(0.35, b.col); g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = k; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, r * 1.6, 0, Math.PI * 2); ctx.fill();
+          ctx.restore(); drawZap(bx, by, r * 1.5, 3, b.col, k); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.8 * k; ctx.fillStyle = '#ffffff';            // forward streak
+          ctx.fillRect(b.f > 0 ? bx : bx - r * 2.2, by - 1.5, r * 2.2, 3);
+        } else if (b.kind === 'shock') {
+          ctx.globalAlpha = k; ctx.strokeStyle = b.col; ctx.lineWidth = 3 * k + 1;
+          ctx.beginPath(); ctx.arc(b.x, b.y, 8 + (1 - k) * 38, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 4 + (1 - k) * 24, 0, Math.PI * 2); ctx.stroke();
+        } else if (b.kind === 'zap') {
+          ctx.restore(); drawZap(b.x, b.y, b.r * (0.7 + 0.3 * (1 - k)), b.n, b.col, k); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        } else if (b.kind === 'pop') {
+          ctx.globalAlpha = k * 0.7; ctx.strokeStyle = b.col; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(b.x, b.y, 4 + (1 - k) * 12, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      for (const p of fxParticles) {
+        const k = Math.max(0, p.life / p.max);
+        ctx.globalAlpha = Math.min(1, k * 1.4);
+        ctx.fillStyle = p.col;
+        if (p.kind === 'shard') {
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot || 0); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); ctx.restore();
+        } else if (p.kind === 'spark') {
+          ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+          ctx.globalAlpha *= 0.5; ctx.fillRect(p.x - p.vx * 1.5 - 1, p.y - p.vy * 1.5 - 1, 2, 2);
+        } else {
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (p.kind === 'puff' ? (1.6 - k) : 1), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+      // glitch slices (normal blend) on fresh kills
+      for (const b of fxBursts) {
+        if (b.kind !== 'glitch') continue;
+        ctx.save(); ctx.globalAlpha = 0.55 * (b.t / b.max);
+        for (let j = 0; j < 4; j++) {
+          const yy = b.y - b.h / 2 + Math.random() * b.h, hh = 2 + Math.random() * 4, off = (Math.random() - 0.5) * 16;
+          ctx.fillStyle = j % 2 ? '#00ffe1' : '#ff2bd6';
+          ctx.fillRect(b.x - b.w / 2 + off, yy, b.w, hh);
+        }
+        ctx.restore();
+      }
+    }
+
+    // ============================================================
+    // SPEED TRAIL PARTICLES
+    // ============================================================
+    function emitTrail() {
+      const speed = Math.abs(player.velX);
+      if (speed > TRAIL_THRESHOLD && !deathState.active) {
+        const count = Math.floor((speed - TRAIL_THRESHOLD) * 0.8) + 1;
+        for (let i = 0; i < Math.min(count, 4); i++) {
+          trailParticles.push({
+            x: player.x + (player.velX > 0 ? 0 : player.width),
+            y: player.y + player.height * (0.2 + Math.random() * 0.6),
+            vx: -player.velX * 0.2 + (Math.random() - 0.5) * 1,
+            vy: (Math.random() - 0.5) * 0.5,
+            alpha: 0.5 + Math.random() * 0.3,
+            life: 15 + Math.random() * 10,
+            maxLife: 25,
+            size: 2 + Math.random() * 3,
+            color: player.glowTimer > 0 ? '#ffd700' : '#00d4ff',
+          });
+        }
+      }
+    }
+
+    // ============================================================
+    // DIE
+    // ============================================================
+    function die() {
+      if (deathState.active) return;
+      // Shield blocks one hit
+      if (shieldActive > 0) {
+        shieldActive = 0;
+        SFX.shieldBlock();
+        // Brief invulnerability flash
+        player.glowTimer = 20;
+        player.hurtTimer = 18;
+        return;
+      }
+      SFX.death();
+      // Reset streak
+      if (streak > 0) streak = 0;
+      streakPopTimer = 0;
+      // Scatter rings first
+      scatterPlayerRings();
+      pendingScore = score;
+      score = 0;
+      deathState.active = true;
+      deathState.timer = 30;
+      // One piece: the maid's hurt frame tumbles away and fades
+      deathState.pieces = [
+        { x: player.x + player.width / 2, y: player.y + player.height - MAID_H / 2, vx: -player.facing * 2.5, vy: -7, rot: 0, alpha: 1, facing: player.facing },
+      ];
+    }
+
+    // ============================================================
+    // RESPAWN
+    // ============================================================
+    function respawn() {
+      player.x = SPAWN_X;
+      player.y = world.groundY - player.height;
+      player.velX = 0;
+      player.velY = 0;
+      player.onGround = true;
+      player.facing = 1;
+      player.glowTimer = 0;
+      prevOnGround = true;
+      camera.x = 0;
+      camera.stretch = 1;
+      resetWorld(0);
+      generateWorld();
+    }
+
+    // ============================================================
+    // UPDATE
+    // ============================================================
+    function update() {
+      if (gameState !== 'playing') return;
+      if (gamePaused) return;
+      updateShotFx();
+      if (hitStop > 0) { hitStop--; return; }          // brief freeze on impact
+      if (castState.timer > 0) {
+        castState.timer--;
+        if (!castState.fired && castState.timer <= CAST_TOTAL - CAST_WINDUP) { castState.fired = true; if (!deathState.active) releaseShot(); }
+      }
+
+      // --- Death animation ---
+      if (deathState.active) {
+        deathState.timer--;
+        for (const p of deathState.pieces) {
+          p.vy += 0.50;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += 0.15;
+          p.alpha = Math.max(0, p.alpha - 0.035);
+        }
+        for (const p of patrollers) { p.x += p.speed * p.dir; if (p.x <= p.minX || p.x + p.width >= p.maxX) p.dir *= -1; }
+        for (const b of brutes) { b.x += b.speed * b.dir; if (b.x <= b.minX || b.x + b.width >= b.maxX) b.dir *= -1; }
+        moveFlyers();
+        if (deathState.timer <= 0) {
+          deathState.active = false;
+          deathState.pieces = [];
+          if (pendingScore > 0) {
+            const s = pendingScore;
+            pendingScore = 0;
+            showHighScoreEntry(s);
+            return;
+          }
+          showGameOverChoices(0);
+        }
+        return;
+      }
+
+      // --- Fade transition ---
+      if (fadeState.active) {
+        if (fadeState.phase === 'out') {
+          fadeState.alpha += 0.017;
+          if (fadeState.alpha >= 1) {
+            fadeState.alpha = 1;
+            respawn();
+            fadeState.phase = 'in';
+          }
+        } else if (fadeState.phase === 'in') {
+          fadeState.alpha -= 0.017;
+          if (fadeState.alpha <= 0) { fadeState.alpha = 0; fadeState.active = false; }
+        }
+        return;
+      }
+
+      // --- World generation ---
+      generateWorld();
+      cleanupWorld();
+
+      // --- Horizontal movement ---
+      const speedMult = speedBoostTimer > 0 ? 1.5 : 1;
+      if (keys.left && !keys.right) {
+        player.velX -= ACCEL * speedMult;
+        if (player.velX < -RUN_SPEED * speedMult) player.velX = -RUN_SPEED * speedMult;
+        player.facing = -1;
+      } else if (keys.right && !keys.left) {
+        player.velX += ACCEL * speedMult;
+        if (player.velX > RUN_SPEED * speedMult) player.velX = RUN_SPEED * speedMult;
+        player.facing = 1;
+      } else {
+        if (Math.abs(player.velX) < FRICTION) player.velX = 0;
+        else player.velX -= Math.sign(player.velX) * FRICTION;
+      }
+      player.x += player.velX;
+      if (player.x < 0) player.x = 0;
+
+      // --- Jump ---
+      if (keys.jumpPressed) {
+        if (player.onGround) {
+          player.velY = JUMP_VELOCITY;
+          player.onGround = false;
+          SFX.jump();
+        }
+        keys.jumpPressed = false;
+      }
+
+      // --- Gravity ---
+      if (player.onGround) {
+        player.velY = 0;
+      } else {
+        player.velY += keys.jump ? GRAVITY_HOLD : GRAVITY;
+        if (player.velY > 15) player.velY = 15;
+      }
+      player.y += player.velY;
+
+      // --- Ground collision ---
+      let onSegment = false;
+      for (const seg of groundSegments) {
+        const centerX = player.x + player.width / 2;
+        if (centerX > seg.x && centerX < seg.x + seg.width) {
+          const floor = world.groundY - player.height;
+          if (player.y >= floor && player.velY >= 0) {
+            if (player.y - player.velY < floor + 5) {
+              player.y = floor;
+              player.velY = 0;
+              onSegment = true;
+              break;
+            }
+          }
+        }
+      }
+      player.onGround = onSegment;
+
+      // --- Streak: reset on landing ---
+      if (!prevOnGround && player.onGround && streak > 0) {
+        if (streak >= 5) {
+          // Lost a good streak — play sad sound
+          SFX.streakLost();
+          scorePopups.push({
+            x: player.x + player.width / 2, y: player.y - 10,
+            text: '💔 x' + streak + ' lost!', timer: 50, dy: -2, color: '#ff4466'
+          });
+        }
+        streak = 0;
+        streakPopTimer = 0;
+      }
+      prevOnGround = player.onGround;
+
+      // --- Camera (with speed stretch) ---
+      const targetCamX = player.x - canvas.width * 0.35;
+      camera.x = Math.max(0, targetCamX);
+      // Speed stretch: widen camera slightly at high speed
+      const absSpeed = Math.abs(player.velX);
+      camera.stretch = 1;   // round 7: no speed stretch (it made the field look stretched while running)
+
+      // --- Emit trail particles ---
+      emitTrail();
+
+      // --- Update trail particles ---
+      for (let i = trailParticles.length - 1; i >= 0; i--) {
+        const p = trailParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        p.alpha = Math.max(0, (p.life / p.maxLife) * (p.alpha > 0.3 ? 0.8 : p.alpha));
+        if (p.life <= 0 || p.alpha <= 0) trailParticles.splice(i, 1);
+      }
+
+      // --- Speed lines (drawn in render) — no update needed ---
+
+      // --- Collect rings ---
+      const margin = 4;
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        if (r.collected) continue;
+        if (
+          player.x < r.x + r.size + margin &&
+          player.x + player.width > r.x - margin &&
+          player.y < r.y + r.size + margin &&
+          player.y + player.height > r.y - margin
+        ) {
+          r.collected = true;
+          ringCount++;
+          ringPopTimer = 10;
+
+          // Combo streak: only count when airborne
+          if (!player.onGround) {
+            streak++;
+            if (streak > bestStreak) bestStreak = streak;
+            const bonus = streak * 5;
+            score += 10 + bonus;
+            streakPopTimer = 30;
+            SFX.collectStreak(streak);
+            scorePopups.push({
+              x: r.x + r.size / 2, y: r.y,
+              text: '+' + (10 + bonus) + ' x' + streak, timer: 45, dy: -1.8, color: '#ffd700'
+            });
+            // Milestone flash at 5, 10, 25, 50
+            if (streak === 5 || streak === 10 || streak === 25 || streak === 50) {
+              streakHighFlash = 20;
+            }
+          } else {
+            score += 10;
+            SFX.collect();
+            scorePopups.push({ x: r.x + r.size / 2, y: r.y, text: '+10', timer: 40, dy: -1.5, color: '#00ff88' });
+          }
+
+          // Check for 100 rings
+          if (ringCount >= RING_FULL) {
+            triggerRingFull();
+          }
+        }
+      }
+
+      // --- Collect scattered rings ---
+      for (let i = scatterRings.length - 1; i >= 0; i--) {
+        const s = scatterRings[i];
+        if (s.alpha <= 0) continue;
+        if (
+          player.x < s.x + s.size + margin &&
+          player.x + player.width > s.x - margin &&
+          player.y < s.y + s.size + margin &&
+          player.y + player.height > s.y - margin
+        ) {
+          s.alpha = 0;
+          ringCount++;
+          ringPopTimer = 8;
+
+          // Combo streak: only count when airborne
+          if (!player.onGround) {
+            streak++;
+            if (streak > bestStreak) bestStreak = streak;
+            const bonus = streak * 5;
+            score += 10 + bonus;
+            streakPopTimer = 30;
+            SFX.collectStreak(streak);
+            scorePopups.push({
+              x: s.x, y: s.y,
+              text: '+' + (10 + bonus) + ' x' + streak, timer: 40, dy: -1.8, color: '#ffd700'
+            });
+            if (streak === 5 || streak === 10 || streak === 25 || streak === 50) {
+              streakHighFlash = 20;
+            }
+          } else {
+            score += 10;
+            SFX.collect();
+            scorePopups.push({ x: s.x, y: s.y, text: '+10', timer: 30, dy: -1.5, color: '#00ff88' });
+          }
+
+          if (ringCount >= RING_FULL) {
+            triggerRingFull();
+          }
+        }
+      }
+
+      // --- Update scattered rings physics ---
+      for (let i = scatterRings.length - 1; i >= 0; i--) {
+        const s = scatterRings[i];
+        if (s.alpha <= 0) { scatterRings.splice(i, 1); continue; }
+        s.vy += SCATTER_GRAVITY;
+        s.x += s.vx;
+        s.y += s.vy;
+        s.timer--;
+        // Bounce off ground
+        if (s.y + s.size > world.groundY - RING_FLOAT) {
+          s.y = world.groundY - RING_FLOAT - s.size;
+          s.vy *= -SCATTER_BOUNCE;
+          s.vx *= 0.8;
+          if (Math.abs(s.vy) < 0.5) s.vy = 0;
+        }
+        s.alpha = Math.max(0, s.timer / SCATTER_FADE);
+        if (s.timer <= 0) scatterRings.splice(i, 1);
+      }
+
+      // --- Homing rings update ---
+      for (let i = homingRings.length - 1; i >= 0; i--) {
+        const h = homingRings[i];
+        h.life--; h.age = (h.age || 0) + 1; h.spin = (h.spin || 0) + 0.35;
+        if (h.life <= 0) { fizzleShot(h); homingRings.splice(i, 1); continue; }
+        if (h.y > world.groundY + 40) { homingRings.splice(i, 1); continue; }
+        if (h.age % 2 === 0) addFx({ kind: 'spark', x: h.x, y: h.y, vx: -(h.vx || 0) * 0.15 + (Math.random() - 0.5), vy: (Math.random() - 0.5), life: 12, max: 12, size: 2, col: h.col || '#ffd700', g: 0 });
+        // Steer toward target (follow it while it is still alive)
+        if (h.target && h.target.ref) {
+          const t = h.target.ref;
+          if (patrollers.includes(t) || brutes.includes(t) || flyers.includes(t)) {
+            h.target.x = t.x + t.width / 2; h.target.y = t.y + t.height / 2;
+          }
+        }
+        if (h.target) {
+          const dx = h.target.x - h.x;
+          const dy = h.target.y - h.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist > 1) {
+            h.vx = (h.vx || 0) + (dx / dist) * HOMING_STEER;
+            h.vy = (h.vy || 0) + (dy / dist) * HOMING_STEER;
+            const spd = Math.sqrt(h.vx * h.vx + h.vy * h.vy);
+            if (spd > 10) { h.vx = (h.vx / spd) * 10; h.vy = (h.vy / spd) * 10; }
+          }
+        }
+        h.x += h.vx || 5;
+        h.y += h.vy || 0;
+        h.alpha = Math.min(1, h.life / 15);
+        // Check hit enemy
+        for (let pi = patrollers.length - 1; pi >= 0; pi--) {
+          const p = patrollers[pi];
+          if (h.x > p.x && h.x < p.x + p.width && h.y > p.y && h.y < p.y + p.height) {
+            shatterEnemy(p, 'ground', h.col || maidTheme());
+            dropPowerup(p.x + p.width / 2, p.y + p.height / 2);
+            killEnemy('ground', p);
+            patrollers.splice(pi, 1);
+            score += 100;
+            homingRings.splice(i, 1);
+            h.dead = true;
+            break;
+          }
+        }
+        // Homing rings also take out brutes and flyers (design call: the 5-ring cost earns it)
+        if (!h.dead) {
+          const pools = [['brute', brutes], ['flyer', flyers]];
+          for (const [kind, arr] of pools) {
+            let hitOne = false;
+            for (let k = arr.length - 1; k >= 0; k--) {
+              const e = arr[k];
+              if (h.x > e.x && h.x < e.x + e.width && h.y > e.y && h.y < e.y + e.height) {
+                shatterEnemy(e, kind, h.col || maidTheme());
+                dropPowerup(e.x + e.width / 2, e.y + e.height / 2);
+                killEnemy(kind, e);
+                arr.splice(k, 1);
+                score += 100;
+                homingRings.splice(i, 1);
+                hitOne = true; h.dead = true;
+                break;
+              }
+            }
+            if (hitOne) break;
+          }
+        }
+        if (h.dead) continue;
+        // Store trail
+        if (!h.trail) h.trail = [];
+        h.trail.push({ x: h.x, y: h.y });
+        if (h.trail.length > 7) h.trail.shift();
+      }
+
+      // --- Patrol & Brute movement ---
+      for (const p of patrollers) { p.x += p.speed * p.dir; if (p.x <= p.minX || p.x + p.width >= p.maxX) p.dir *= -1; }
+      for (const b of brutes) { b.x += b.speed * b.dir; if (b.x <= b.minX || b.x + b.width >= b.maxX) b.dir *= -1; }
+      moveFlyers();
+
+      // --- Corpse (dead-frame) timers ---
+      for (let i = corpses.length - 1; i >= 0; i--) { if (--corpses[i].timer <= 0) corpses.splice(i, 1); }
+      if (player.hurtTimer > 0) player.hurtTimer--;
+
+      // --- Attack ---
+      if (keys.attackPressed) {
+        if (attackState.cooldown <= 0) {
+          attackState.active = true;
+          attackState.timer = ATTACK_DURATION;
+          attackState.cooldown = ATTACK_COOLDOWN;
+          SFX.punch();
+        }
+        keys.attackPressed = false;
+      }
+
+      if (attackState.cooldown > 0) attackState.cooldown--;
+      if (attackState.active) {
+        attackState.timer--;
+        if (attackState.timer <= 0) attackState.active = false;
+      }
+
+      // --- Attack hit check ---
+      if (attackState.active) {
+        const punchX = player.facing === 1 ? player.x + player.width : player.x - ATTACK_RANGE;
+        const punchY = player.y + (player.height - ATTACK_HEIGHT) / 2;
+        for (let i = patrollers.length - 1; i >= 0; i--) {
+          const p = patrollers[i];
+          if (punchX < p.x + p.width && punchX + ATTACK_RANGE > p.x && punchY < p.y + p.height && punchY + ATTACK_HEIGHT > p.y) {
+            explosions.push({ x: p.x + p.width / 2, y: p.y + p.height / 2, timer: 18 });
+            dropPowerup(p.x + p.width / 2, p.y + p.height / 2);
+            killEnemy('ground', p);
+            patrollers.splice(i, 1);
+            score += 100;
+            SFX.hit();
+          }
+        }
+        // Punch also swats flyers
+        for (let i = flyers.length - 1; i >= 0; i--) {
+          const f = flyers[i];
+          if (punchX < f.x + f.width && punchX + ATTACK_RANGE > f.x && punchY < f.y + f.height && punchY + ATTACK_HEIGHT > f.y) {
+            explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
+            dropPowerup(f.x + f.width / 2, f.y + f.height / 2);
+            killEnemy('flyer', f);
+            flyers.splice(i, 1);
+            score += 100;
+            SFX.hit();
+          }
+        }
+      }
+
+      // --- Explosion animations ---
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        explosions[i].timer--;
+        if (explosions[i].timer <= 0) explosions.splice(i, 1);
+      }
+
+      // --- Patroller collision ---
+      for (const p of patrollers) {
+        if (player.x < p.x + p.width && player.x + player.width > p.x && player.y < p.y + p.height && player.y + player.height > p.y) {
+          die(); break;
+        }
+      }
+
+      // --- Brute stomp ---
+      for (let i = brutes.length - 1; i >= 0; i--) {
+        const b = brutes[i];
+        if (player.x < b.x + b.width && player.x + player.width > b.x && player.y < b.y + b.height && player.y + player.height > b.y) {
+          const playerBottom = player.y + player.height;
+          const comingFromAbove = player.velY > 0 && (playerBottom - b.y) < 20;
+          if (comingFromAbove) {
+            player.velY = -9;
+            player.y = b.y - player.height;
+            explosions.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, timer: 22 });
+            dropPowerup(b.x + b.width / 2, b.y + b.height / 2);
+            killEnemy('brute', b);
+            brutes.splice(i, 1);
+            score += 100;
+            SFX.stomp();
+          } else {
+            die(); break;
+          }
+        }
+      }
+
+      // --- Flyer collision: stomp from above or get hurt ---
+      for (let i = flyers.length - 1; i >= 0; i--) {
+        const f = flyers[i];
+        if (player.x < f.x + f.width && player.x + player.width > f.x && player.y < f.y + f.height && player.y + player.height > f.y) {
+          if (player.velY > 0 && (player.y + player.height - f.y) < 16) {
+            player.velY = -8;
+            explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
+            dropPowerup(f.x + f.width / 2, f.y + f.height / 2);
+            killEnemy('flyer', f);
+            flyers.splice(i, 1);
+            score += 100;
+            SFX.stomp();
+          } else { die(); break; }
+        }
+      }
+
+      // --- Fell off world ---
+      if (player.y > canvas.height + 50) { die(); }
+
+      // --- Player glow timer ---
+      if (player.glowTimer > 0) player.glowTimer--;
+      if (ringFullEffect > 0) ringFullEffect--;
+      if (ringFullFlash > 0) ringFullFlash--;
+      if (ringPopTimer > 0) ringPopTimer--;
+      if (streakPopTimer > 0) streakPopTimer--;
+      if (streakHighFlash > 0) streakHighFlash--;
+
+      // --- Power-up timers ---
+      if (magnetTimer > 0) magnetTimer--;
+      if (speedBoostTimer > 0) speedBoostTimer--;
+      if (shieldActive > 0) shieldActive--;
+
+      // --- Attract rings with magnet ---
+      if (magnetTimer > 0) {
+        const magnetRange = 150;
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const r = rings[i];
+          if (r.collected) continue;
+          const dx = player.x + player.width / 2 - r.x;
+          const dy = player.y + player.height / 2 - r.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < magnetRange && dist > 0) {
+            const force = 4 + (1 - dist / magnetRange) * 6;
+            r.x += (dx / dist) * force;
+            r.y += (dy / dist) * force;
+          }
+        }
+      }
+
+      // --- Power-up physics ---
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const pu = powerups[i];
+        if (!pu.grounded) {
+          pu.velY += 0.6;
+          pu.y += pu.velY;
+          if (pu.y + pu.height >= world.groundY) {
+            pu.y = world.groundY - pu.height;
+            pu.velY = 0;
+            pu.grounded = true;
+          }
+        }
+        pu.timer--;
+        if (pu.timer <= 0) { powerups.splice(i, 1); continue; }
+        // Collection check
+        const cx = player.x + player.width / 2;
+        const cy = player.y + player.height / 2;
+        const pux = pu.x + pu.width / 2;
+        const puy = pu.y + pu.height / 2;
+        if (Math.abs(cx - pux) < 24 && Math.abs(cy - puy) < 24) {
+          collectPowerup(pu);
+          powerups.splice(i, 1);
+        }
+      }
+
+      // --- Score popups ---
+      for (let i = scorePopups.length - 1; i >= 0; i--) {
+        const p = scorePopups[i];
+        p.y += p.dy;
+        p.timer--;
+        if (p.timer <= 0) scorePopups.splice(i, 1);
+      }
+    }
+
+    // ============================================================
+    // POWER-UP SYSTEM
+    // ============================================================
+    const POWERUP_TYPES = ['magnet', 'shield', 'speed'];
+    const POWERUP_SIZE = 14;
+    const POWERUP_DROP_CHANCE = 0.30; // 30% chance from killed enemies
+
+    function dropPowerup(x, y) {
+      if (Math.random() > POWERUP_DROP_CHANCE) return;
+      const type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+      powerups.push({
+        x, y,
+        width: POWERUP_SIZE,
+        height: POWERUP_SIZE,
+        type: type,
+        velY: -4,
+        bobOff: Math.random() * Math.PI * 2,
+        timer: 480, // 8 seconds before vanishing
+        grounded: false,
+      });
+    }
+
+    function collectPowerup(pu) {
+      switch (pu.type) {
+        case 'magnet':
+          magnetTimer = 300; // 5 seconds
+          break;
+        case 'shield':
+          shieldActive = 240; // blocks 1 hit (timer = visual duration)
+          break;
+        case 'speed':
+          speedBoostTimer = 300; // 5 seconds
+          break;
+      }
+      SFX.powerup();
+    }
+
+    // ============================================================
+    // ENEMY HELPERS
+    // ============================================================
+    function moveFlyers() {
+      const t = Date.now() / 1000;
+      for (const f of flyers) {
+        f.x += f.speed * f.dir;
+        if (f.x <= f.minX || f.x + f.width >= f.maxX) f.dir *= -1;
+        f.y = f.baseY + Math.sin(t * 2.2 + f.phase) * 14;
+      }
+    }
+    // Leave a short dead-frame animation where an enemy was destroyed
+    function killEnemy(kind, e) {
+      corpses.push({ kind, x: e.x, y: e.y, width: e.width, height: e.height, dir: e.dir || 1, timer: 36 });
+    }
+    // Restart the current run (R key / Restart button)
+    function restartRun() {
+      releaseAllKeys();
+      closeGameOverChoices();
+      document.getElementById('scoreOverlay').style.display = 'none';
+      gamePaused = false;
+      deathState.active = false; deathState.pieces = [];
+      pendingScore = 0; score = 0;
+      fadeState.active = true; fadeState.phase = 'out'; fadeState.alpha = 0;
+    }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // --- Add powerup updates into the update() function ---
+    // Inserted before score popups section
+
+    // --- Shield block protection ---
+
+    // Homing ring key (C)
+    document.addEventListener('keydown', function homingKey(e) {
+      if ((e.key === 'c' || e.key === 'C') && gameState === 'playing' && !deathState.active && !gamePaused && !e.repeat) {
+        fireHomingRing();
+      }
+    });
+
+    // ============================================================
+    // DRAW
+    // ============================================================
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // --- Background with starfield ---
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#070720');
+      grad.addColorStop(0.4, '#0d1035');
+      grad.addColorStop(1, '#151530');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Stars (4 layers, slow parallax)
+      const starSeed = 12345;
+      function pseudoRand(n) { return ((n * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; }
+      for (let i = 0; i < 80; i++) {
+        const sX = ((i * 173 + 37) * 7 + 11) % 800;
+        const sY = ((i * 97 + 53) * 13 + 29) % 200;
+        const bright = 0.2 + ((i * 31 + 17) % 5) * 0.15;
+        const starParallax = 0.01 + (i % 3) * 0.01;
+        const scrollX = Math.round(-(camera.x * starParallax) % 800);
+        let sx = (sX + scrollX) % 800;
+        if (sx < 0) sx += 800;
+        const size = 1 + (i % 3);
+        ctx.fillStyle = `rgba(255,255,255,${bright})`;
+        ctx.fillRect(sx, sY, size, size);
+      }
+
+      // Distant moon
+      const moonX = 600 - camera.x * 0.02;
+      ctx.fillStyle = 'rgba(200,210,230,0.06)';
+      ctx.beginPath();
+      ctx.arc((moonX % 800 + 800) % 800, 70, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(220,230,245,0.12)';
+      ctx.beginPath();
+      ctx.arc(((moonX + 5) % 800 + 800) % 800, 68, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Far layer: faint motherboard traces (deep blue, slow parallax)
+      const farX = -(camera.x * 0.08) % 480;
+      ctx.strokeStyle = 'rgba(40,60,140,0.35)';
+      ctx.lineWidth = 2;
+      for (let i = -1; i < 3; i++) {
+        const px = i * 480 + farX;
+        ctx.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const y = 150 + k * 34;
+          ctx.moveTo(px, y); ctx.lineTo(px + 120 + k * 20, y);
+          ctx.lineTo(px + 150 + k * 20, y - 30); ctx.lineTo(px + 480, y - 30);
+        }
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(60,90,180,0.35)';
+        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(px + 120 + k * 20, 150 + k * 34, 3, 0, Math.PI * 2); ctx.fill(); }
+      }
+
+      // Mid layer: chip and capacitor silhouettes
+      const midX = -(camera.x * 0.25) % 320;
+      for (let i = -1; i < 4; i++) {
+        const hx = i * 320 + midX;
+        const h = 90 + (Math.abs(i) % 3) * 30;
+        ctx.fillStyle = '#161a4e';
+        ctx.fillRect(hx + 20, canvas.height - h, 120, h);
+        ctx.fillStyle = '#1d2260';
+        for (let p = 0; p < 8; p++) ctx.fillRect(hx + 26 + p * 14, canvas.height - h - 8, 6, 8);
+        ctx.fillStyle = '#141848';
+        ctx.fillRect(hx + 190, canvas.height - 70, 34, 70);
+        ctx.beginPath(); ctx.ellipse(hx + 207, canvas.height - 70, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0,212,255,0.25)';
+        ctx.fillRect(hx + 30, canvas.height - h + 10, 4, 4);
+      }
+
+      // Near cyberscape (glowing data towers)
+      ctx.fillStyle = '#222255';
+      const nearX = -(camera.x * 0.5) % 200;
+      for (let i = -1; i < 8; i++) {
+        const nx = i * 200 + nearX;
+        ctx.fillRect(nx, canvas.height - 14, 6, 14);
+        ctx.fillRect(nx + 30, canvas.height - 8, 4, 8);
+        ctx.fillRect(nx + 60, canvas.height - 18, 5, 18);
+        // Tiny data glow dots
+        ctx.fillStyle = i % 3 === 0 ? '#00d4ff' : i % 2 === 0 ? '#ff3366' : '#ffd700';
+        ctx.fillRect(nx + 1, canvas.height - 12, 2, 2);
+        ctx.fillRect(nx + 31, canvas.height - 6, 2, 2);
+        ctx.fillRect(nx + 61, canvas.height - 16, 2, 2);
+        ctx.fillStyle = '#222255';
+      }
+
+      // --- Title / select screens ---
+      if (gameState === 'title') {
+        drawTitleContent();
+        return;
+      }
+      if (gameState === 'select') {
+        drawSelectScreen();
+        return;
+      }
+
+      // --- GAME WORLD ---
+      ctx.save();
+      let shX = 0, shY = 0;
+      if (shakeTimer > 0) { const m = shakeMag * (shakeTimer / 8); shX = (Math.random() - 0.5) * 2 * m; shY = (Math.random() - 0.5) * 2 * m; }
+      ctx.translate(-camera.x + shX, shY);
+
+      // Camera speed stretch
+      const speed = Math.abs(player.velX);
+      const stretch = camera.stretch || 1;
+      if (stretch > 1) {
+        ctx.translate(canvas.width / 2, 0);
+        ctx.scale(stretch, 1);
+        ctx.translate(-canvas.width / 2, 0);
+      }
+
+      // --- Speed lines at edges ---
+      if (speed > SPEEDLINE_THRESHOLD && !deathState.active) {
+        const intensity = Math.min(1, (speed - SPEEDLINE_THRESHOLD) / (RUN_SPEED - SPEEDLINE_THRESHOLD));
+        ctx.globalAlpha = intensity * 0.4;
+        ctx.strokeStyle = '#e0f0ff';
+        ctx.lineWidth = 1;
+        const worldCamX = camera.x;
+        // Left edge lines
+        for (let i = 0; i < 6; i++) {
+          const ly = Math.random() * canvas.height * 0.6 + canvas.height * 0.05;
+          const lx = worldCamX + Math.random() * 60;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx - 30, ly + (Math.random() - 0.5) * 8);
+          ctx.stroke();
+        }
+        // Right edge lines
+        for (let i = 0; i < 6; i++) {
+          const ly = Math.random() * canvas.height * 0.6 + canvas.height * 0.05;
+          const lx = worldCamX + canvas.width - Math.random() * 60;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx + 30, ly + (Math.random() - 0.5) * 8);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // --- Ground segments: circuit-board tiles, clipped to the real segment width ---
+      const TILE = world.groundHeight;   // one 60x60 row of PCB tiles
+      for (const seg of groundSegments) {
+        const nTiles = Math.ceil(seg.width / TILE);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(seg.x, world.groundY - 2, seg.width, world.groundHeight + 4);
+        ctx.clip();
+        for (let i = 0; i < nTiles; i++) {
+          let key = (Math.floor(seg.x / TILE) + i) % 3 === 1 ? 'pcbMid2' : 'pcbMid';
+          if (i === 0) key = 'pcbLeft';
+          drawSprite(ctx, 'pcb', SPCB[key], seg.x + i * TILE, world.groundY, TILE, TILE);
+        }
+        // right edge tile aligned to the true end of the segment
+        drawSprite(ctx, 'pcb', SPCB['pcbRight'], seg.x + seg.width - TILE, world.groundY, TILE, TILE);
+        ctx.restore();
+      }
+
+      // --- Trail particles ---
+      for (const p of trailParticles) {
+        ctx.globalAlpha = p.alpha * 0.6;
+        ctx.fillStyle = p.color || '#00d4ff';
+        ctx.fillRect(p.x, p.y, p.size || 3, (p.size || 3) * 0.6);
+      }
+      ctx.globalAlpha = 1;
+
+      // --- Power-up pickups (gem sprites) ---
+      const puTime = Date.now() / 300;
+      const GEM_SIZE = 22;
+      for (const pu of powerups) {
+        const cx = pu.x + pu.width / 2 - GEM_SIZE / 2;
+        const cy = pu.y + pu.height / 2 - GEM_SIZE / 2 + Math.sin(puTime + pu.bobOff) * 3;
+        const glow = 0.5 + Math.sin(puTime * 2 + pu.bobOff) * 0.3;
+
+        let gemKey = 'gemBlue';
+        if (pu.type === 'shield') gemKey = 'gemRed';
+        else if (pu.type === 'speed') gemKey = 'gemYellow';
+
+        // Colored glow ring behind gem
+        const color = pu.type === 'magnet' ? '#ffaa00' : pu.type === 'shield' ? '#00ccff' : '#00ff88';
+        ctx.globalAlpha = glow * 0.25;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(pu.x + pu.width / 2, pu.y + pu.height / 2 + Math.sin(puTime + pu.bobOff) * 3, GEM_SIZE * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gem sprite
+        ctx.globalAlpha = 0.95;
+        drawSprite(ctx, 'items', SI[gemKey], cx, cy, GEM_SIZE, GEM_SIZE);
+      }
+      ctx.globalAlpha = 1;
+
+      // --- Rings (in-world, drawn as gold coins) ---
+      const ringTime = Date.now() / 400;
+      const COIN_SIZE = 28;
+      for (const r of rings) {
+        if (r.collected) continue;
+        const cx = r.x + r.size / 2 - COIN_SIZE / 2;
+        const cy = r.y + r.size / 2 - COIN_SIZE / 2 + Math.sin(ringTime + r.bobOff) * 2;
+        const glint = 0.7 + Math.sin(ringTime * 1.5 + r.glintOff) * 0.3;
+        ctx.globalAlpha = glint;
+        drawSprite(ctx, 'items', SI['coinGold'], cx, cy, COIN_SIZE, COIN_SIZE);
+        ctx.globalAlpha = 1;
+      }
+
+      // --- Scattered rings (with physics, drawn as gold coins) ---
+      for (const s of scatterRings) {
+        if (s.alpha <= 0) continue;
+        ctx.globalAlpha = s.alpha;
+        drawSprite(ctx, 'items', SI['coinGold'], s.x - COIN_SIZE / 2, s.y - COIN_SIZE / 2, COIN_SIZE, COIN_SIZE);
+      }
+      ctx.globalAlpha = 1;
+
+      // --- Lightning bolt shots (round 6b): crackling head, flickering jagged trail, forks ---
+      for (const h of homingRings) {
+        const col = h.col || '#7df9ff', al = h.alpha || 1;
+        const sp = Math.hypot(h.vx || 0, h.vy || 0) || 1, ux = (h.vx || 1) / sp, uy = (h.vy || 0) / sp;
+        // head: short bright jagged segment along the direction of travel
+        const head = jagLine(h.x - ux * 44, h.y - uy * 44, h.x + ux * 8, h.y + uy * 8, 6, 8);
+        drawBolt(head, col, 3.2, al);
+        // trail: jagged line through recent positions, flickering
+        if (h.trail && h.trail.length > 2 && Math.random() < 0.85) {
+          const tr = h.trail, pts = [];
+          for (let t = 0; t < tr.length; t++) pts.push({ x: tr[t].x + (Math.random() - 0.5) * 7, y: tr[t].y + (Math.random() - 0.5) * 7 });
+          drawBolt(pts, col, 1.7, al * 0.75);
+        }
+        if (Math.random() < 0.6) drawForks(head, col, 2, 18, al);
+        // tether from her hand for the first few frames (the bolt "leaving" the hand)
+        if ((h.age || 0) < 6 && !deathState.active) {
+          const hp = handPos();
+          drawBolt(jagLine(hp.x, hp.y, h.x, h.y, 7, 7), col, 1.8, al * (1 - (h.age || 0) / 6));
+        }
+        // hot glow at the tip
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 16);
+        g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.35, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = al * 0.8; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      // --- Viruses (sprites face left; flip when moving right) ---
+      const pAnim = Math.floor(Date.now() / 180) % 2;
+      for (const p of patrollers) {
+        const k = pAnim === 0 ? 'ground_move1' : 'ground_move2';
+        drawSprite(ctx, 'viruses', SV[k], p.x + p.width / 2 - 22, p.y + p.height - 44, 44, 44, p.dir > 0);
+      }
+      for (const b of brutes) {
+        const k = pAnim === 0 ? 'brute_move1' : 'brute_move2';
+        drawSprite(ctx, 'viruses', SV[k], b.x + b.width / 2 - 30, b.y + b.height - 60, 60, 60, b.dir > 0);
+      }
+      const fAnim = Math.floor(Date.now() / 120) % 2;
+      for (const f of flyers) {
+        const k = fAnim === 0 ? 'flyer_fly1' : 'flyer_fly2';
+        drawSprite(ctx, 'viruses', SV[k], f.x + f.width / 2 - 26, f.y + f.height / 2 - 30, 52, 52, f.dir > 0);
+      }
+      // Dead frames (brief, fading)
+      for (const c of corpses) {
+        const size = c.kind === 'brute' ? 60 : c.kind === 'flyer' ? 52 : 44;
+        let k = c.kind + '_dead';
+        if (c.kind === 'ground' && c.timer > 28) k = 'ground_hit';
+        const fall = c.kind === 'flyer' ? (36 - c.timer) * 2.2 : 0;
+        const by = c.kind === 'flyer' ? Math.min(world.groundY, c.y + c.height + fall) : c.y + c.height;
+        ctx.globalAlpha = Math.min(1, c.timer / 12);
+        drawSprite(ctx, 'viruses', SV[k], c.x + c.width / 2 - size / 2, by - size, size, size, c.dir > 0);
+        ctx.globalAlpha = 1;
+      }
+
+      // --- Explosions ---
+      for (const e of explosions) {
+        const progress = e.timer / 18;
+        const radius = (1 - progress) * 26 + 6;
+        ctx.globalAlpha = progress;
+        ctx.fillStyle = '#ff6348';
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffa502';
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, radius * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // --- Score popups ---
+      for (let i = scorePopups.length - 1; i >= 0; i--) {
+        const p = scorePopups[i];
+        const a = Math.min(1, p.timer / 20);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = p.color || '#00ff88';
+        ctx.font = 'bold 18px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.restore();
+      }
+
+      // --- Character ---
+      const maidKey = 'maid_' + curMaid().id;
+      if (deathState.active) {
+        for (const p of deathState.pieces) {
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot * 0.5 * -p.facing);
+          drawSprite(ctx, maidKey, maidFrame('hurt'), -MAID_W / 2, -MAID_H / 2, MAID_W, MAID_H, p.facing < 0);
+          ctx.restore();
+        }
+      } else {
+        if (player.glowTimer > 0) {
+          ctx.save();
+          ctx.shadowColor = '#ffd700';
+          ctx.shadowBlur = 20 + Math.sin(Date.now() / 100) * 10;
+        }
+        // Select sprite frame based on state (fixes: onGround for jump, velX for running)
+        let frame = 'stand';
+        if (player.hurtTimer > 0) frame = 'hurt';
+        else if (castState.timer > 0) frame = castState.timer > CAST_TOTAL - CAST_WINDUP ? 'cast1' : 'cast2';
+        else if (attackState.active) frame = 'attack';
+        else if (!player.onGround) frame = 'jump';
+        else if (Math.abs(player.velX) > 0.5) {
+          const period = Math.max(60, 160 - Math.abs(player.velX) * 9);   // faster run -> faster legs
+          frame = 'run' + (1 + Math.floor(Date.now() / period) % 4);
+        }
+        const sx = player.x + player.width / 2 - MAID_W / 2;
+        const sy = player.y + player.height - MAID_H;
+        if (shieldActive > 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.25 + Math.sin(Date.now() / 120) * 0.08;
+          ctx.strokeStyle = '#00ccff'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(player.x + player.width / 2, player.y + player.height / 2 - 6, 30, 40, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        if (frame === 'cast2' && castState.timer > CAST_TOTAL - CAST_WINDUP - 3) {   // tiny forward lunge on release
+          drawSprite(ctx, maidKey, maidFrame(frame), sx + (player.facing < 0 ? -3 : 3), sy, MAID_W, MAID_H, player.facing < 0);
+        } else drawSprite(ctx, maidKey, maidFrame(frame), sx, sy, MAID_W, MAID_H, player.facing < 0);
+        if (player.glowTimer > 0) ctx.restore();
+      }
+      drawShotFx();
+
+      ctx.restore(); // camera transform
+
+      if (shotFlash > 0) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = shotFlash / 5 * 0.15;
+        ctx.fillStyle = shotFlashCol; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+      }
+      // --- Ring full screen flash ---
+      if (ringFullFlash > 0) {
+        ctx.fillStyle = `rgba(255, 215, 0, ${ringFullFlash / 20 * 0.3})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      // --- Fade overlay ---
+      if (fadeState.active || fadeState.alpha > 0) {
+        ctx.fillStyle = '#000';
+        ctx.globalAlpha = fadeState.alpha;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.globalAlpha = 1;
+      }
+
+      // ============================================================
+      // (C) RING COUNTER HUD — top-right
+      // ============================================================
+      const popScale = ringPopTimer > 0 ? 1 + (ringPopTimer / 15) * 0.3 : 1;
+      ctx.save();
+      ctx.translate(canvas.width - 232, 16);
+      ctx.scale(popScale, popScale);
+      // Coin sprite icon
+      drawSprite(ctx, 'hud', SH['hudCoin'], -20, -9, 18, 18);
+      // Number text (red + shake when a shot is refused for lack of rings)
+      ctx.fillStyle = ringDenyTimer > 0 ? '#ff4757' : '#ffd700';
+      if (ringDenyTimer > 0) ctx.translate(Math.sin(ringDenyTimer * 1.7) * 3, 0);
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      // Gold glow behind counter when full effect active
+      if (ringFullEffect > 0) {
+        ctx.shadowColor = '#ffd700';
+        ctx.shadowBlur = 16;
+      }
+      ctx.fillText(String(ringCount).padStart(3, '0'), 2, 1);
+      if (ringFullEffect > 0) {
+        // Show "FULL" indicator
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('★ FULL ★', -10, -20);
+      }
+      ctx.restore();
+
+      // ============================================================
+      // (D) POWER-UP HUD
+      // ============================================================
+      // Selected maid name chip (top-left)
+      ctx.save();
+      ctx.font = 'bold 14px monospace';
+      const chipLabel = curMaid().name;
+      const chipW = ctx.measureText(chipLabel).width + 42;
+      ctx.fillStyle = 'rgba(13,17,23,0.75)';
+      ctx.fillRect(8, 6, chipW, 24);
+      ctx.strokeStyle = '#ff6bd6'; ctx.lineWidth = 1.5; ctx.strokeRect(8, 6, chipW, 24);
+      const ff = maidFrame('front');
+      const fimg = IMG[maidKey];
+      if (fimg && fimg.complete && fimg.naturalWidth) ctx.drawImage(fimg, ff[0] + 24, ff[1] + 100, 80, 80, 10, 7, 22, 22);
+      ctx.fillStyle = '#ffd6f4'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(chipLabel, 36, 19);
+      ctx.restore();
+
+      let puHudY = 36;
+      if (magnetTimer > 0) {
+        const pct = magnetTimer / 300;
+        ctx.globalAlpha = 0.4 + Math.sin(Date.now() / 100) * 0.15;
+        drawSprite(ctx, 'items', SI['gemBlue'], 12, puHudY, 18, 18);
+        ctx.fillStyle = '#ffaa00';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('MAGNET', 34, puHudY + 2);
+        ctx.fillStyle = '#333';
+        ctx.fillRect(120, puHudY + 4, 100, 8);
+        ctx.fillStyle = '#ffaa00';
+        ctx.fillRect(120, puHudY + 4, 100 * pct, 8);
+        puHudY += 22;
+      }
+      if (shieldActive > 0) {
+        const pct = shieldActive / 240;
+        ctx.globalAlpha = 0.4 + Math.sin(Date.now() / 120) * 0.15;
+        drawSprite(ctx, 'items', SI['gemRed'], 12, puHudY, 18, 18);
+        ctx.fillStyle = '#00ccff';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('SHIELD', 34, puHudY + 2);
+        ctx.fillStyle = '#333';
+        ctx.fillRect(120, puHudY + 4, 100, 8);
+        ctx.fillStyle = '#00ccff';
+        ctx.fillRect(120, puHudY + 4, 100 * pct, 8);
+        puHudY += 22;
+      }
+      if (speedBoostTimer > 0) {
+        const pct = speedBoostTimer / 300;
+        ctx.globalAlpha = 0.4 + Math.sin(Date.now() / 80) * 0.15;
+        drawSprite(ctx, 'items', SI['gemYellow'], 12, puHudY, 18, 18);
+        ctx.fillStyle = '#00ff88';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('SPEED', 34, puHudY + 2);
+        ctx.fillStyle = '#333';
+        ctx.fillRect(120, puHudY + 4, 100, 8);
+        ctx.fillStyle = '#00ff88';
+        ctx.fillRect(120, puHudY + 4, 100 * pct, 8);
+        puHudY += 22;
+      }
+      ctx.globalAlpha = 1;
+
+      // Score HUD
+      ctx.fillStyle = '#f5f6fa';
+      ctx.font = 'bold 18px monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('SCORE: ' + score, canvas.width - 24, 6);
+
+      // --- Streak HUD ---
+      if (streak > 0) {
+        const strFlash = streakHighFlash > 0;
+        const streakScale = streakPopTimer > 0 ? 1 + (streakPopTimer / 15) * 0.25 : 1;
+        const streakAlpha = strFlash ? 0.6 + Math.sin(Date.now() / 50) * 0.4 : 1;
+        ctx.save();
+        ctx.translate(canvas.width - 130 - (strFlash ? 8 : 0), 46);
+        ctx.scale(streakScale, streakScale);
+        ctx.globalAlpha = streakAlpha;
+        // Glow on milestone
+        if (streakHighFlash > 0) {
+          ctx.shadowColor = '#ffd700';
+          ctx.shadowBlur = 20;
+        }
+        ctx.fillStyle = strFlash ? '#ffd700' : '#ffcc00';
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        // Streak indicator: icon + count + bonus arrow
+        const streakLabel = '🔥 x' + streak;
+        ctx.fillText(streakLabel, 0, 0);
+        // Sub-label showing bonus per ring
+        if (streak > 0) {
+          ctx.fillStyle = '#aaa';
+          ctx.font = '10px monospace';
+          ctx.globalAlpha = streakAlpha * 0.7;
+          ctx.fillText('(+' + (streak * 5) + ' bonus/ring)', 0, 15);
+        }
+        ctx.restore();
+      } else if (bestStreak > 0) {
+        // Show best streak faintly when idle
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = '#ffcc00';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText('best: ' + bestStreak, canvas.width - 24, 50);
+        ctx.restore();
+      }
+
+      // Paused overlay
+      if (gamePaused && document.getElementById('scoreOverlay').style.display !== 'block') {
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2 - 10);
+        ctx.fillStyle = '#8899aa'; ctx.font = '14px monospace';
+        ctx.fillText('P to resume  \u2022  R to restart', canvas.width / 2, canvas.height / 2 + 26);
+      }
+    }
+
+    // ============================================================
+    // HIGH SCORE OVERLAY
+    // ============================================================
+    function showHighScoreEntry(pts) {
+      document.getElementById('finalScore').textContent = pts;
+      document.getElementById('finalRings').textContent = ringCount;
+      document.getElementById('scoreEntrySection').style.display = 'block';
+      document.getElementById('leaderboardSection').style.display = 'none';
+      document.getElementById('scoreOverlay').style.display = 'block';
+      const input = document.getElementById('nameInput');
+      input.value = '';
+      input.focus();
+      gamePaused = true;
+    }
+
+    function submitScore() {
+      const input = document.getElementById('nameInput');
+      const name = input.value.trim() || 'Maid';
+      const pts = parseInt(document.getElementById('finalScore').textContent, 10);
+      const scores = saveHighScore(name, pts);
+      document.getElementById('scoreEntrySection').style.display = 'none';
+      const list = document.getElementById('leaderboardList');
+      list.innerHTML = '';
+      for (let i = 0; i < scores.length; i++) {
+        const e = scores[i];
+        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; padding:5px 10px; border-bottom:1px solid #222; font-size:16px;';
+        row.innerHTML = '<span>' + medal + ' ' + escapeHtml(e.name) + '</span><span style="color:#00d4ff;">' + escapeHtml(e.score) + '</span>';
+        list.appendChild(row);
+      }
+      document.getElementById('leaderboardSection').style.display = 'block';
+      document.getElementById('restartBtn').textContent = 'Restart';
+      openGameOverChoices();
+    }
+
+    // ---- Game over: Restart (same maid) or Change Maid (back to the picker) ----
+    let goChoiceIndex = 0, gameOverChoicesOpen = false;
+    function setGoChoice(i) {
+      goChoiceIndex = (i + 2) % 2;
+      const btns = document.querySelectorAll('#gameOverChoices .goChoice');
+      btns.forEach((b, k) => {
+        const on = k === goChoiceIndex;
+        b.style.boxShadow = on ? '0 0 0 3px #fff8, 0 0 18px ' + (k ? '#ff66cc' : '#00d4ff') : 'none';
+        b.style.background = on ? (k ? '#3a1430' : '#0b2a36') : '#0d1117';
+        b.style.transform = on ? 'scale(1.05)' : 'none';
+      });
+    }
+    function showGameOverChoices(pts) {
+      document.getElementById('finalScore').textContent = pts;
+      document.getElementById('scoreEntrySection').style.display = 'none';
+      const list = document.getElementById('leaderboardList');
+      list.innerHTML = '';
+      const head = document.createElement('div');
+      head.style.cssText = 'text-align:center; color:#00d4ff; font-size:18px; padding:4px 0 8px;';
+      head.textContent = 'SCORE: ' + pts;
+      list.appendChild(head);
+      for (const e of loadHighScores().slice(0, 5)) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; padding:4px 10px; border-bottom:1px solid #222; font-size:15px;';
+        row.innerHTML = '<span>' + escapeHtml(e.name) + '</span><span style="color:#00d4ff;">' + escapeHtml(e.score) + '</span>';
+        list.appendChild(row);
+      }
+      document.getElementById('leaderboardSection').style.display = 'block';
+      document.getElementById('scoreOverlay').style.display = 'block';
+      openGameOverChoices();
+    }
+    function openGameOverChoices() {
+      gameOverChoicesOpen = true;
+      document.getElementById('restartBtn').style.display = 'none';
+      document.getElementById('gameOverChoices').style.display = 'block';
+      setGoChoice(0);
+      gamePaused = true;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+    function closeGameOverChoices() {
+      gameOverChoicesOpen = false;
+      document.getElementById('gameOverChoices').style.display = 'none';
+      document.getElementById('restartBtn').style.display = '';
+    }
+    function gameOverRestart() {
+      if (!gameOverChoicesOpen) return;
+      closeGameOverChoices();
+      SFX.menuBlip();
+      restartRun();                       // same maid
+    }
+    function gameOverChangeMaid() {
+      if (!gameOverChoicesOpen) return;
+      closeGameOverChoices();
+      SFX.menuBlip();
+      document.getElementById('scoreOverlay').style.display = 'none';
+      gamePaused = false;
+      deathState.active = false; deathState.pieces = [];
+      pendingScore = 0; score = 0;
+      fadeState.active = false; fadeState.alpha = 0;
+      keys.left = keys.right = keys.jump = keys.attack = false;
+      gameState = 'select';               // picker waits for an explicit choice (no auto-start)
+    }
+    function gameOverConfirm() { if (goChoiceIndex === 0) gameOverRestart(); else gameOverChangeMaid(); }
+    document.addEventListener('keydown', function gameOverKeys(e) {
+      if (!gameOverChoicesOpen || isTyping(e)) return;
+      const k = e.key;
+      if (k === 'ArrowLeft' || k === 'ArrowUp') { setGoChoice(goChoiceIndex - 1); SFX.menuBlip(); }
+      else if (k === 'ArrowRight' || k === 'ArrowDown') { setGoChoice(goChoiceIndex + 1); SFX.menuBlip(); }
+      else if (k === 'Enter' || k === ' ' || k === 'Spacebar') gameOverConfirm();
+      else if (k === 'r' || k === 'R') gameOverRestart();
+      else if (k === 'm' || k === 'M') gameOverChangeMaid();
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+
+    function restartGame() {
+      document.getElementById('scoreOverlay').style.display = 'none';
+      if (gameState === 'playing') restartRun();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      document.getElementById('submitBtn').addEventListener('click', submitScore);
+      document.getElementById('restartBtn').addEventListener('click', restartGame);
+      document.getElementById('goRestartBtn').addEventListener('click', gameOverRestart);
+      document.getElementById('goChangeMaidBtn').addEventListener('click', gameOverChangeMaid);
+      for (const b of document.querySelectorAll('#gameOverChoices .goChoice')) {
+        const pick = () => setGoChoice(parseInt(b.dataset.i, 10));
+        b.addEventListener('mouseenter', pick);
+        b.addEventListener('touchstart', pick, { passive: true });
+      }
+      document.getElementById('nameInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') submitScore();
+      });
+    });
+
+    // ============================================================
+    // TITLE SCREEN
+    // ============================================================
+    const TITLE_BTN_W = 240;
+    const TITLE_BTN_H = 50;
+    const TITLE_BTN_X = (canvas.width - TITLE_BTN_W) / 2;
+    const TITLE_START_Y = 235;
+    const TITLE_SCORES_Y = 300;
+
+    function drawTitleContent() {
+      const t = Date.now() / 1000;
+
+      // Animated radial glow behind title
+      const pulse = 0.6 + Math.sin(t * 0.8) * 0.3;
+      const grd = ctx.createRadialGradient(canvas.width / 2 + 100, 130 + Math.sin(t * 0.5) * 10, 10, canvas.width / 2 + 100, 130, 240);
+      grd.addColorStop(0, `rgba(0, 212, 255, ${0.08 * pulse})`);
+      grd.addColorStop(1, 'rgba(0, 212, 255, 0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, canvas.width, 300);
+
+      // Floating animated rings around title
+      for (let i = 0; i < 6; i++) {
+        const angle = t * 1.2 + i * (Math.PI * 2 / 6);
+        const rx = canvas.width / 2 + Math.cos(angle) * (90 + Math.sin(t * 0.7 + i) * 15);
+        const ry = 130 + Math.sin(angle) * 30 + Math.sin(t * 0.9 + i * 2) * 8;
+        const size = 6 + Math.sin(t * 1.5 + i) * 2;
+        const alpha = 0.2 + Math.sin(t + i) * 0.1;
+        ctx.strokeStyle = `rgba(255, 215, 0, ${alpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rx, ry, size, 0, Math.PI * 2);
+        ctx.stroke();
+        // Glow inner
+        ctx.fillStyle = `rgba(255, 215, 0, ${alpha * 0.15})`;
+        ctx.beginPath();
+        ctx.arc(rx, ry, size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Title text with animated glow shadow
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 76px monospace';
+      ctx.shadowColor = `rgba(0, 212, 255, ${0.1 + Math.sin(t * 1.2) * 0.05})`;
+      ctx.shadowBlur = 20 + Math.sin(t * 1.2) * 8;
+      ctx.fillStyle = 'rgba(0, 212, 255, 0.12)';
+      ctx.fillText('MAIDRUN', canvas.width / 2 + 4, 134);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#00d4ff';
+      ctx.fillText('MAIDRUN', canvas.width / 2, 130);
+
+      ctx.font = '15px monospace';
+      ctx.fillStyle = '#8899aa';
+      ctx.fillText('Collect the rings. Clean the system.', canvas.width / 2, 180);
+      ctx.fillStyle = '#556677';
+      ctx.fillText('\u2014 a maid\u2019s endless run \u2014', canvas.width / 2, 205);
+
+      // Decorative icons
+      drawMaidIcon(150, 150);
+      drawBugIcon(655, 150);
+
+
+      drawTitleButton(TITLE_BTN_X, TITLE_START_Y, TITLE_BTN_W, TITLE_BTN_H, 'START', '#00d4ff');
+      drawTitleButton(TITLE_BTN_X, TITLE_SCORES_Y, TITLE_BTN_W, TITLE_BTN_H, 'HIGH SCORES', '#ff3366');
+
+      // Controls legend
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '13px monospace';
+      ctx.fillStyle = '#445566';
+      ctx.fillStyle = '#7788aa';
+      ctx.fillText('←→ Move   SPACE/X/↑ Jump   Z Punch   C Lightning Shot   P Pause   M Mute', canvas.width / 2, canvas.height - 36);
+
+      ctx.font = '12px monospace';
+      ctx.fillStyle = '#3a4a5a';
+      ctx.fillText('Made with care by Suki & Sama', canvas.width / 2, canvas.height - 11);
+    }
+
+    function drawTitleButton(x, y, w, h, text, color) {
+      ctx.fillStyle = '#0d1117';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = color;
+      ctx.font = 'bold 22px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x + w / 2, y + h / 2 + 1);
+    }
+
+    function drawMaidIcon(cx, cy) {
+      drawSprite(ctx, 'maid_' + curMaid().id, maidFrame('front'), cx - 30, cy - 70, 60, 120);
+    }
+
+    function drawBugIcon(cx, cy) {
+      drawSprite(ctx, 'viruses', SV['ground_move1'], cx - 32, cy - 40, 64, 64, true);
+    }
+
+    // ============================================================
+    // MAID SELECT SCREEN
+    // ============================================================
+    const SEL_COLS = 6, SEL_W = 116, SEL_H = 134, SEL_X0 = (800 - SEL_COLS * SEL_W - (SEL_COLS - 1) * 8) / 2, SEL_Y0 = 48;
+    let selectIdleTimer = null;
+    function selCardRect(i) {
+      const c = i % SEL_COLS, r = Math.floor(i / SEL_COLS);
+      return { x: SEL_X0 + c * (SEL_W + 8), y: SEL_Y0 + r * (SEL_H + 8), w: SEL_W, h: SEL_H };
+    }
+    function drawSelectScreen() {
+      const t = Date.now() / 1000;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 24px monospace';
+      ctx.fillText('CHOOSE YOUR MAID', canvas.width / 2, 24);
+      for (let i = 0; i < MAIDS.length; i++) {
+        const m = MAIDS[i], r = selCardRect(i), sel = i === selectedMaid;
+        ctx.fillStyle = sel ? 'rgba(255,107,214,0.18)' : 'rgba(13,17,23,0.78)';
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = sel ? '#ff6bd6' : '#2a3a5a'; ctx.lineWidth = sel ? 3 : 1.5;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+        const bob = sel ? Math.sin(t * 5) * 2 : 0;
+        // front frame: figure occupies the lower ~60% of the 128x256 cell
+        drawSprite(ctx, 'maid_' + m.id, maidFrame('front'), r.x + r.w / 2 - 30, r.y - 36 + bob, 60, 120);
+        ctx.fillStyle = sel ? '#ffd6f4' : '#e6edf3'; ctx.font = 'bold 14px monospace';
+        ctx.fillText(m.name, r.x + r.w / 2, r.y + r.h - 24);
+        ctx.fillStyle = '#8fa3b8'; ctx.font = '10px monospace';
+        const shortRole = m.role.split('\u2022').pop().trim();
+        ctx.fillText(shortRole.length > 19 ? shortRole.slice(0, 18) + '\u2026' : shortRole, r.x + r.w / 2, r.y + r.h - 9);
+      }
+      const m = curMaid();
+      ctx.fillStyle = '#ffd6f4'; ctx.font = 'bold 16px monospace';
+      ctx.fillText(m.name + '  \u2014  ' + m.role, canvas.width / 2, 348);
+      ctx.fillStyle = '#667788'; ctx.font = '12px monospace';
+      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose  \u2022  ENTER / tap again to start  \u2022  ESC back', canvas.width / 2, 370);
+      ctx.fillStyle = '#7788aa'; ctx.font = '11px monospace';
+      ctx.fillText('In game:  \u2190 \u2192 Move   \u2022   SPACE / X / \u2191 Jump   \u2022   Z Punch   \u2022   C Lightning Shot   \u2022   P Pause', canvas.width / 2, 388);
+    }
+    function chooseMaid(i) {
+      selectedMaid = (i + MAIDS.length) % MAIDS.length;
+      try { localStorage.setItem('maidrunMaid', MAIDS[selectedMaid].id); } catch (e) {}
+      SFX.menuBlip();
+      armSelectIdle();
+    }
+    function handleSelectKey(e) {
+      const k = e.key;
+      if (k === 'ArrowRight') { chooseMaid(selectedMaid + 1); e.preventDefault(); }
+      else if (k === 'ArrowLeft') { chooseMaid(selectedMaid - 1); e.preventDefault(); }
+      else if (k === 'ArrowDown') { chooseMaid(selectedMaid + SEL_COLS); e.preventDefault(); }
+      else if (k === 'ArrowUp') { chooseMaid(selectedMaid - SEL_COLS); e.preventDefault(); }
+      else if (k === 'Enter' || k === ' ' || k === 'Space') { e.preventDefault(); confirmMaid(); }
+      else if (k === 'Escape') { clearTimeout(selectIdleTimer); gameState = 'title'; }
+    }
+    function confirmMaid() {
+      clearTimeout(selectIdleTimer);
+      try { localStorage.setItem('maidrunMaid', curMaid().id); } catch (e) {}
+      SFX.menuBlip();
+      startGame();
+    }
+    function armSelectIdle() {
+      // intentionally empty: the picker waits for an explicit choice (the old 15 s idle auto-start skipped it)
+      clearTimeout(selectIdleTimer);
+    }
+    function selectPointer(mx, my) {
+      for (let i = 0; i < MAIDS.length; i++) {
+        const r = selCardRect(i);
+        if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+          if (i === selectedMaid) confirmMaid(); else chooseMaid(i);
+          return;
+        }
+      }
+    }
+
+    // ============================================================
+    // TITLE SCREEN ACTIONS
+    // ============================================================
+    function startGame() {
+      releaseAllKeys();
+      gameState = 'playing';
+      resetWorld(0);
+      generateWorld();
+      fadeState.active = true;
+      fadeState.phase = 'out';
+      fadeState.alpha = 0;
+    }
+
+    function viewHighScores() {
+      const list = document.getElementById('leaderboardList');
+      list.innerHTML = '';
+      const scores = loadHighScores();
+      if (scores.length === 0) {
+        list.innerHTML = '<div style="color:#8899aa; padding:24px; font-size:16px;">No scores recorded yet. Go clean some bugs!</div>';
+      } else {
+        for (let i = 0; i < scores.length; i++) {
+          const e = scores[i];
+          const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex; justify-content:space-between; padding:5px 10px; border-bottom:1px solid #222; font-size:16px;';
+          row.innerHTML = '<span>' + medal + ' ' + escapeHtml(e.name) + '</span><span style="color:#00d4ff;">' + escapeHtml(e.score) + '</span>';
+          list.appendChild(row);
+        }
+      }
+      document.getElementById('scoreEntrySection').style.display = 'none';
+      document.getElementById('leaderboardSection').style.display = 'block';
+      closeGameOverChoices();
+      document.getElementById('restartBtn').textContent = 'Back';
+      document.getElementById('scoreOverlay').style.display = 'block';
+    }
+
+    // Universal title-screen start helper (avoids duplicate gameState checks)
+    function startFromTitle(src) {
+      if (gameState !== 'title') return;
+      SFX.menuBlip();
+      hideStartOverlay();
+      gameState = 'select';
+      armSelectIdle();
+    }
+
+    // One pointer handler for title + select, in canvas coordinates (the canvas may be CSS-scaled)
+    function canvasPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return { mx: (clientX - rect.left) * canvas.width / rect.width, my: (clientY - rect.top) * canvas.height / rect.height };
+    }
+    function handlePointer(clientX, clientY) {
+      const { mx, my } = canvasPoint(clientX, clientY);
+      if (gameState === 'select') { selectPointer(mx, my); return; }
+      if (gameState === 'title') titlePointer(mx, my);
+    }
+    // Overlay button — real DOM element, most reliable in Telegram WebView. It now forwards the
+    // real position, so the HIGH SCORES button is reachable.
+    const startOverlay = document.getElementById('startOverlayBtn');
+    startOverlay.addEventListener('click', (e) => handlePointer(e.clientX, e.clientY));
+    startOverlay.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; handlePointer(t.clientX, t.clientY); }, {passive: false});
+    canvas.addEventListener('touchstart', (e) => { if (gameState === 'playing') return; e.preventDefault(); const t = e.changedTouches[0]; handlePointer(t.clientX, t.clientY); }, {passive: false});
+    canvas.addEventListener('click', (e) => handlePointer(e.clientX, e.clientY));
+
+    function titlePointer(mx, my) {
+      if (mx >= TITLE_BTN_X && mx <= TITLE_BTN_X + TITLE_BTN_W) {
+        if (my >= TITLE_START_Y && my <= TITLE_START_Y + TITLE_BTN_H) {
+          startFromTitle('click-btn');
+          return;
+        } else if (my >= TITLE_SCORES_Y && my <= TITLE_SCORES_Y + TITLE_BTN_H) {
+          SFX.menuBlip();
+          viewHighScores();
+          return;
+        }
+      }
+      // Click anywhere below the title area goes to maid select
+      if (my > 210) {
+        startFromTitle('click-anywhere');
+      }
+    }
+
+    // Auto-start: if still on title screen after 4 seconds, start automatically
+    // (Telegram WebView may never deliver any user-interaction event)
+    let autoStartTimer = null;
+    function scheduleAutoStart() {
+      // intentionally empty: the title waits for START / Enter / tap (the old 4 s auto-start skipped the menus)
+      clearTimeout(autoStartTimer);
+    }
+    scheduleAutoStart();
+
+    function hideStartOverlay() {
+      clearTimeout(autoStartTimer);
+      const btn = document.getElementById('startOverlayBtn');
+      if (btn) btn.style.display = 'none';
+    }
+
+    // ============================================================
+    // THE LOOP
+    // ============================================================
+    // Fixed 60 Hz simulation step, decoupled from the display refresh rate
+    const STEP_MS = 1000 / 60;
+    const touchEl = document.getElementById('touchControls');
+    let lastTime = null, accMs = 0;
+    function gameLoop(now) {
+      if (now === undefined) now = performance.now();
+      if (lastTime === null) lastTime = now;
+      accMs += Math.min(250, now - lastTime);
+      lastTime = now;
+      let steps = 0;
+      while (accMs >= STEP_MS && steps < 5) { update(); accMs -= STEP_MS; steps++; }
+      if (steps === 5) accMs = 0;
+      draw();
+      if (touchEl) touchEl.style.visibility = (gameState === 'playing') ? 'visible' : 'hidden';
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ============================================================
+    // TOUCH CONTROLS (shown on touch devices)
+    // ============================================================
+    (function setupTouch() {
+      const tc = document.getElementById('touchControls');
+      const showTc = () => tc.classList.add('show');
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) showTc();
+      window.addEventListener('touchstart', showTc, { once: true, passive: true });
+      for (const b of tc.querySelectorAll('button')) {
+        const k = b.dataset.k;
+        const down = (e) => {
+          e.preventDefault(); b.classList.add('on'); initAudio();
+          if (k === 'left') keys.left = true;
+          else if (k === 'right') keys.right = true;
+          else if (k === 'jump') { if (!keys.jump) keys.jumpPressed = true; keys.jump = true; }
+          else if (k === 'attack') { if (!keys.attack) keys.attackPressed = true; keys.attack = true; }
+          else if (k === 'homing' && gameState === 'playing' && !deathState.active && !gamePaused) fireHomingRing();
+        };
+        const up = (e) => {
+          e.preventDefault(); b.classList.remove('on');
+          if (k === 'left') keys.left = false;
+          else if (k === 'right') keys.right = false;
+          else if (k === 'jump') keys.jump = false;
+          else if (k === 'attack') keys.attack = false;
+        };
+        b.addEventListener('touchstart', down, { passive: false });
+        b.addEventListener('touchend', up, { passive: false });
+        b.addEventListener('touchcancel', up, { passive: false });
+        b.addEventListener('mousedown', down);
+        b.addEventListener('mouseup', up);
+        b.addEventListener('mouseleave', up);
+      }
+    })();
+
+    // Load spritesheets, then start the loop
+    loadSpritesheets(() => {
+      scheduleAutoStart();
+      requestAnimationFrame(gameLoop);
+    });
+  </script>
+</body>
+</html>

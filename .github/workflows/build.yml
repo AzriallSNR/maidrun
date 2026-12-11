@@ -1,0 +1,80 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            target: --win
+          - name: linux
+            os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Package desktop app
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: List output
+        shell: bash
+        run: ls -la release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maidrun-${{ matrix.name }}
+          path: |
+            release/*.exe
+            release/*.AppImage
+            release/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la artifacts
+          cat > notes.md <<'EOF'
+          MAIDRUN desktop build.
+
+          - **Windows**: `MAIDRUN-*-portable.exe` runs without installing; `MAIDRUN-*-setup.exe` is an installer. The builds are unsigned, so Windows SmartScreen may warn: click *More info* then *Run anyway*.
+          - **Linux**: `chmod +x MAIDRUN-*.AppImage && ./MAIDRUN-*.AppImage` (some distros need `libfuse2`), or unpack the `.tar.gz` and run `./maidrun`.
+
+          Controls: Left/Right move, Space/X/Up jump, Z punch, C lightning shot (5 rings), P pause, M mute, R restart, F11 fullscreen.
+          EOF
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" artifacts/* -R "$GITHUB_REPOSITORY" --title "MAIDRUN $TAG" --notes-file notes.md
+          fi

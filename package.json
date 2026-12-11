@@ -1,0 +1,65 @@
+{
+  "name": "maidrun",
+  "productName": "MAIDRUN",
+  "version": "0.1.0",
+  "description": "MAIDRUN - a side-scrolling maid platformer against computer viruses",
+  "main": "desktop/main.js",
+  "author": {
+    "name": "Suki, Master & Homelab Helper",
+    "email": "noreply@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/AzriallSNR/maidrun",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux --publish never",
+    "smoke": "electron . --no-sandbox"
+  },
+  "build": {
+    "appId": "com.azriallsnr.maidrun",
+    "productName": "MAIDRUN",
+    "files": [
+      "desktop/**",
+      "game/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop/icons"
+    },
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "icon": "desktop/icons/icon.png"
+    },
+    "portable": {
+      "artifactName": "MAIDRUN-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "MAIDRUN-${version}-setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Game",
+      "artifactName": "MAIDRUN-${version}-linux-${arch}.${ext}",
+      "syncDesktopName": true,
+      "icon": "desktop/icons/icon.png"
+    },
+    "icon": "desktop/icons/icon.png"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "desktopName": "maidrun.desktop"
+}

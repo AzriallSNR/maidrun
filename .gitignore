@@ -1,0 +1,16 @@
+node_modules/
+release/
+dist/
+out/
+work/
+tools/tests/shots/
+__pycache__/
+*.pyc
+.venv*/
+.env
+.env.*
+*.log
+*.tar
+*.tar.gz
+.DS_Store
+Thumbs.db

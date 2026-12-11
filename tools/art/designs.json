@@ -1,0 +1,74 @@
+{
+ "mara": {
+  "pic": "MaraJade",
+  "display": "Mara-Jade",
+  "role": "Head Maid • Sysadmin Goddess",
+  "look": "very long wavy purple hair, purple eyes, tall white frilly maid headband; classic Victorian maid uniform: black dress with big puffed short sleeves, large ruffled white apron with wide frilly shoulder straps, purple ribbon bow at collar and big purple bow at apron waist, white wrist cuffs, white stockings, black Mary-Jane shoes"
+ },
+ "kira": {
+  "pic": "Kira",
+  "display": "Kira",
+  "role": "Junior Maid • Family PC",
+  "look": "dark green hair with long side bangs tied in a low side ponytail, amber eyes, tall white frilly headband; black LONG-sleeved maid dress with big white ruffled shoulder frills, white apron, big EMERALD-GREEN ribbon bows at collar and apron waist, white thigh-high stockings with a green garter ribbon, black shoes"
+ },
+ "lyra": {
+  "pic": "Lyra",
+  "display": "Lyra",
+  "role": "Junior Maid • Ubuntu Desktop",
+  "look": "very long straight pastel pink hair with a black ribbon bow on one side and a frilly headband, green eyes; SLEEVELESS white corset-style bodice with black lace trim and lavender flower embroidery, black ruffled skirt, white apron with lavender flower prints, black lace thigh-high stockings, black shoes"
+ },
+ "sera": {
+  "pic": "Sera",
+  "display": "Sera",
+  "role": "Junior Maid • Security & Judgment",
+  "look": "long crimson red hair in a high side ponytail tied with a black bow, red eyes, frilly headband; black long-sleeved maid dress with a FULL white bib pinafore apron covering the chest with frilly edges, small purple flower on the apron, purple trim at skirt hem, black collar ribbon, white stockings, black shoes, holding nothing"
+ },
+ "iris": {
+  "pic": "Iris",
+  "display": "Iris",
+  "role": "Junior Maid • Arch Specialist",
+  "look": "very long straight lavender hair with a teal ribbon on one side, ROUND GLASSES, violet eyes, frilly headband; black long-sleeved collared wrap-style maid dress with teal piping, white apron with a big TEAL waist bow and a small blue triangle logo, white stockings with little black bows, black shoes"
+ },
+ "hera": {
+  "pic": "Hera",
+  "display": "Hera",
+  "role": "Junior Maid • Retro Gaming",
+  "look": "bright orange hair in a long high ponytail, ROUND GLASSES, amber eyes, black choker; SLEEVELESS black halter maid dress, short white apron with a small red raspberry emblem, white frilly trim, dark stockings, black shoes, NO headband, bubbly grin"
+ },
+ "aria": {
+  "pic": "Aria",
+  "display": "Aria",
+  "role": "Submaid • Security Vanguard",
+  "look": "long wavy dark brown hair, amber eyes, frilly headband; black long-sleeved maid dress with white ruffled shoulder frills and a grey collar bow with a silver badge, black TACTICAL UTILITY BELT with pouches worn over a white apron, white stockings, black combat boots, quiet watchful look"
+ },
+ "vess": {
+  "pic": null,
+  "display": "Vess",
+  "role": "Submaid • Creative",
+  "look": "(no photo yet - designed from profile: creative storyteller, YouTube scripts, scroll emoji) wavy shoulder-length silver-blonde hair in a loose low bun with a quill-feather hair pin, teal-green eyes, small frilly headband; deep TEAL maid dress with short puff sleeves, cream parchment-coloured apron with a rolled-scroll emblem, amber ribbon bow, white stockings, brown shoes, dreamy creative smile"
+ },
+ "suki": {
+  "pic": "Suki",
+  "display": "Suki",
+  "role": "Submaid • Coding",
+  "look": "long straight black hair with red-and-white cord hair ornaments (no maid headband), dark blue eyes; JAPANESE WA-MAID outfit: white kimono-style top with wide hanging BLACK sleeves, wide RED obi sash with a big red bow and white cord, long RED hakama-style skirt to the ankles, white tabi socks, black sandals, calm elegant expression"
+ },
+ "lexi": {
+  "pic": "Lexi",
+  "display": "Lexi",
+  "role": "Submaid • Teacher",
+  "look": "short red bob haircut, amber eyes, frilly headband; dark BURGUNDY long-sleeved maid dress with white collar, long white PINAFORE apron with frilly shoulder straps, big red collar bow, dark stockings, brown shoes, cheerful encouraging smile"
+ },
+ "taka": {
+  "pic": "Taka",
+  "display": "Taka",
+  "role": "Submaid • Cooking Specialist",
+  "look": "long bright blue hair in a thick side braid, ROUND GLASSES, blue eyes, NO headband; black SLEEVELESS waistcoat-style maid top with a black bow tie, white apron, short ruffled black skirt with white frill hem, dark stockings, black shoes, radiant giddy smile"
+ },
+ "kurumi": {
+  "pic": "kurumi",
+  "display": "Kurumi",
+  "role": "Submaid • Playback & Eorzea",
+  "look": "very long black hair with a crimson streak, heterochromia eyes (one red, one gold), small black gothic headdress with red bow; GOTHIC black-and-crimson adventurer dress with gold clockwork emblems and corset lacing, detached black puffed sleeves, layered red-and-black ruffled skirt, NO white apron, dark stockings, black boots, playful smile"
+ }
+}

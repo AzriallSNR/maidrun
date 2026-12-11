@@ -1,0 +1,101 @@
+# MAIDRUN
+
+**MAIDRUN — Ring of the System** is a fast side-scrolling platformer. Pick one of twelve maids and run across a circuit-board world. Collect rings and clean the system of computer viruses with punches and lightning shots. Get the highest score you can.
+
+It is a single HTML5 canvas game in plain JavaScript, with no frameworks and no build step. It runs in any modern browser, in a small nginx Docker container, or as a desktop app for **Windows** and **Linux** (Electron).
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| ← / → | Move |
+| Space, X or ↑ | Jump |
+| Z | Punch |
+| C | Lightning shot (costs 5 rings) |
+| P | Pause |
+| M | Mute |
+| R | Restart |
+| F11 | Fullscreen (desktop app) |
+
+On the game-over screen, press **R** to restart or **M** to change maid. High scores are saved locally: in browser localStorage, or in the app's user-data folder for the desktop build.
+
+## Run it
+
+### Desktop (Windows / Linux)
+
+Download the latest build from the [Releases](../../releases) page.
+
+- **Windows**: `MAIDRUN-x.y.z-portable.exe` runs straight away; `MAIDRUN-x.y.z-setup.exe` installs it. The builds are not code-signed, so SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
+- **Linux**:
+  ```bash
+  chmod +x MAIDRUN-*-linux-x86_64.AppImage
+  ./MAIDRUN-*-linux-x86_64.AppImage
+  ```
+  If it complains about FUSE, install `libfuse2` (Debian/Ubuntu: `sudo apt install libfuse2`, or `libfuse2t64` on Ubuntu 24.04+). Another option is to unpack the `.tar.gz` and run `./maidrun`.
+
+The window opens at 1280×720, and the game scales to fit while keeping its aspect ratio.
+
+### Browser
+
+Open `game/index.html` directly, or serve the folder:
+
+```bash
+python3 -m http.server 8080 -d game
+# then open http://localhost:8080/
+```
+
+### Docker
+
+```bash
+docker build -f docker/Dockerfile -t maidrun .
+docker run -d --name maidrun --restart unless-stopped -p 8090:80 maidrun
+# then open http://localhost:8090/
+```
+
+### From source (desktop)
+
+```bash
+npm ci
+npm start            # run the Electron app
+npm run dist:linux   # AppImage + tar.gz into release/
+npm run dist:win     # portable .exe + NSIS installer (on Windows)
+```
+
+## Making a release
+
+GitHub Actions (`.github/workflows/build.yml`) builds the Windows and Linux packages on every push to `main` and uploads them as workflow artefacts. To publish a release:
+
+1. Bump `version` in `package.json` (e.g. `0.2.0`) and commit.
+2. Tag and push:
+   ```bash
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+3. The workflow builds both platforms and attaches the `.exe`, `.AppImage` and `.tar.gz` files to the GitHub Release for that tag. You can also re-run it from the Actions tab (**Run workflow** on the tag).
+
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| `game/` | The game: `index.html` plus `assets/Spritesheets/*.png` |
+| `desktop/main.js` | Electron wrapper (window, fit-to-window scaling, F11 fullscreen, no menu bar) |
+| `docker/` | nginx Dockerfile and config for the web version |
+| `tools/art/` | Sprite pipeline: maid frame cutter (`make_maid_frames.py`), virus frames, PCB floor tiles, maid designs |
+| `tools/build/` | `patch_build.py` + `patch_parts*.py`: the scripted patches that turned the original game (`tools/base/original_index.html`) into MAIDRUN |
+| `tools/tests/` | Playwright/Chrome smoke tests (key handling, shooting, game-over flow, stretch check, …) |
+
+To regenerate the web build from the patch pipeline (needs Python 3):
+
+```bash
+MAIDRUN_OUT=/tmp/maidrun-web python3 tools/build/patch_build.py
+diff /tmp/maidrun-web/index.html game/index.html && echo identical
+```
+
+The art scripts need Pillow, NumPy and SciPy. The tests need Playwright (`pip install playwright`); set `CHROME=/path/to/chrome` to use a system Chrome. Generated intermediates go to `work/` (git-ignored, overridable with `MAIDRUN_WORK`).
+
+## Credits
+
+- Items and HUD sprites: **[Kenney](https://kenney.nl) Platformer Pack**, CC0 1.0 (public domain).
+- Maid, virus and circuit-board sprites, game design and code: **Suki, Master and Homelab Helper**.
+
+See [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE).
