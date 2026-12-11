@@ -1,5 +1,7 @@
 # MAIDRUN
 
+© 2026 AzriallSNR. All rights reserved.
+
 **MAIDRUN — Ring of the System** is a fast side-scrolling platformer. Pick one of twelve maids and run across a circuit-board world. Collect rings and clean the system of computer viruses with punches and lightning shots. Get the highest score you can.
 
 It is a single HTML5 canvas game in plain JavaScript, with no frameworks and no build step. It runs in any modern browser, in a small nginx Docker container, or as a desktop app for **Windows** and **Linux** (Electron).
@@ -34,6 +36,12 @@ Download the latest build from the [Releases](../../releases) page.
   If it complains about FUSE, install `libfuse2` (Debian/Ubuntu: `sudo apt install libfuse2`, or `libfuse2t64` on Ubuntu 24.04+). Another option is to unpack the `.tar.gz` and run `./maidrun`.
 
 The window opens at 1280×720, and the game scales to fit while keeping its aspect ratio.
+
+#### Automatic updates
+
+The Windows **installer** (`-setup.exe`) and the Linux **AppImage** update themselves. On startup they quietly check this repository's [Releases](../../releases), download a newer version in the background, and then ask whether to restart now or later. If you choose later, the update installs the next time you quit. If you're offline, nothing happens and the game just starts.
+
+The Windows **portable exe** and the Linux **`.tar.gz`** don't update themselves. Download a new copy from Releases when you want a newer version.
 
 ### Browser
 
@@ -71,7 +79,7 @@ GitHub Actions (`.github/workflows/build.yml`) builds the Windows and Linux pack
    git tag v0.2.0
    git push origin main v0.2.0
    ```
-3. The workflow builds both platforms and attaches the `.exe`, `.AppImage` and `.tar.gz` files to the GitHub Release for that tag. You can also re-run it from the Actions tab (**Run workflow** on the tag).
+3. The workflow builds both platforms and attaches the `.exe`, `.AppImage` and `.tar.gz` files to the GitHub Release for that tag, together with `latest.yml`, `latest-linux.yml` and the `.blockmap` files that the self-updater reads. Don't delete those from a release. You can also re-run it from the Actions tab (**Run workflow** on the tag).
 
 ## Repository layout
 
@@ -99,3 +107,5 @@ The art scripts need Pillow, NumPy and SciPy. The tests need Playwright (`pip in
 - Maid, virus and circuit-board sprites, game design and code: **Suki, Master and Homelab Helper**.
 
 See [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE).
+
+© 2026 AzriallSNR. All rights reserved.

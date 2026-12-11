@@ -1,7 +1,7 @@
 {
   "name": "maidrun",
   "productName": "MAIDRUN",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MAIDRUN - a side-scrolling maid platformer against computer viruses",
   "main": "desktop/main.js",
   "author": {
@@ -55,11 +55,22 @@
       "syncDesktopName": true,
       "icon": "desktop/icons/icon.png"
     },
-    "icon": "desktop/icons/icon.png"
+    "icon": "desktop/icons/icon.png",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AzriallSNR",
+        "repo": "maidrun",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
   },
-  "desktopName": "maidrun.desktop"
+  "desktopName": "maidrun.desktop",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
 }
