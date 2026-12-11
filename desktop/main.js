@@ -1,5 +1,5 @@
 // MAIDRUN desktop wrapper (Electron)
-const { app, BrowserWindow, Menu, session } = require('electron');
+const { app, BrowserWindow, Menu, session, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -84,7 +84,51 @@ function createWindow() {
   }
 
   win.loadFile(path.join(__dirname, '..', 'game', 'index.html'));
+  return win;
 }
 
-app.whenReady().then(createWindow);
+// Self-update from GitHub Releases (AzriallSNR/maidrun) for the NSIS installer and the AppImage.
+// The Windows portable exe and the Linux tar.gz cannot update themselves, so they skip the check.
+function canAutoUpdate() {
+  if (SMOKE || !app.isPackaged) return false;
+  if (process.platform === 'win32') return !process.env.PORTABLE_EXECUTABLE_DIR; // portable build: no updates
+  if (process.platform === 'linux') return !!process.env.APPIMAGE; // only the AppImage updates
+  return false;
+}
+
+function setupAutoUpdate(win) {
+  if (!canAutoUpdate()) return;
+  let autoUpdater;
+  try {
+    ({ autoUpdater } = require('electron-updater'));
+  } catch (e) {
+    return;
+  }
+  autoUpdater.logger = null;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true; // choosing "Later" installs on the next quit
+  // Offline, rate-limited or any other failure: stay quiet and just play.
+  autoUpdater.on('error', () => {});
+  autoUpdater.on('update-downloaded', (info) => {
+    const opts = {
+      type: 'info',
+      buttons: ['Restart now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'MAIDRUN update ready',
+      message: 'MAIDRUN ' + (info && info.version ? info.version : 'update') + ' is ready.',
+      detail: 'Restart now to install it, or choose Later and it will install the next time you quit.'
+    };
+    const parent = win && !win.isDestroyed() ? win : undefined;
+    (parent ? dialog.showMessageBox(parent, opts) : dialog.showMessageBox(opts))
+      .then((r) => { if (r.response === 0) autoUpdater.quitAndInstall(); })
+      .catch(() => {});
+  });
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
+app.whenReady().then(() => {
+  const win = createWindow();
+  setTimeout(() => setupAutoUpdate(win), 3000);
+});
 app.on('window-all-closed', () => app.quit());

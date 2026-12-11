@@ -46,6 +46,8 @@ jobs:
             release/*.exe
             release/*.AppImage
             release/*.tar.gz
+            release/latest*.yml
+            release/*.blockmap
           if-no-files-found: error
           retention-days: 14
 
