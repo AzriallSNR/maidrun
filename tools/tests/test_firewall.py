@@ -118,7 +118,7 @@ async def main():
         # ---- end to end in the REAL game loop: FIREWALL up, run into a virus with the keyboard, keep running ----
         for kind in ('ground','brute'):
             await fresh(pg)
-            await pg.evaluate("""(kind) => { const [w,h]=window.__dims(kind); window.__arm(); shieldActive=1; player.x=3000; camera.x=2720; window.__mk(kind, 3140, world.groundY-h); keys.right=true; keys.left=false; }""", kind)
+            await pg.evaluate("""(kind) => { const [w,h]=window.__dims(kind); window.__arm(); dropPowerup=function(){}; /* round 15: a random FIREWALL drop that the running maid picked up made this check flaky */ shieldActive=1; player.x=3000; camera.x=2720; window.__mk(kind, 3140, world.groundY-h); keys.right=true; keys.left=false; }""", kind)
             await pg.wait_for_timeout(2200)
             r=await pg.evaluate("""(kind) => { keys.right=false; return {dead:deathState.active, shield:shieldActive, blocks:window.__blocks, enemies:window.__list(kind).length, x:player.x}; }""", kind)
             check('realtime_run_into_'+kind+'_survives', (not r['dead']) and r['shield']==0 and r['blocks']==1 and r['enemies']==0 and r['x']>3200, r)

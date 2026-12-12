@@ -105,7 +105,7 @@ async def main():
         ctx=await b.new_context(viewport={'width':1280,'height':720}); pg=await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(URL); await pg.wait_for_timeout(300); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
         r=await pg.evaluate("() => { groundSegments.length=0; groundSegments.push({x:-100,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; lastGenX=1e9; player.x=5000; update(); return {groundY: world.groundY, MAID_W, MAID_H, lead: player.x - camera.x, VIEW_W, WORLD_OY, pitLine: WORLD_H + 50}; }")
-        check('world_scale_unchanged', r['groundY']==340 and r['MAID_W']==50 and r['MAID_H']==100 and abs(r['lead']-288)<1 and r['pitLine']==450, r)
+        check('world_scale_unchanged_maid_1_3x', r['groundY']==340 and r['MAID_W']==65 and r['MAID_H']==130 and abs(r['lead']-288)<1 and r['pitLine']==450, r)
         await ctx.close()
         check('no_page_errors', not errs, errs)
         await b.close()

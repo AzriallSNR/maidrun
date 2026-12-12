@@ -34,6 +34,13 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
+## Next release
+
+Not released yet; it is on a local commit only.
+
+- **A living night sky.** The empty sky above the level now has quiet, purely decorative scenery: slow parallax banks of "data clouds" with blinking data pixels, a distant network of glowing nodes joined by faint links with tiny 0/1 packets travelling along them (the packets take the colour of your current bit era), and occasional sky traffic: a shooting star every so often and a slow satellite with a blinking red light. It sits well above the playfield, is drawn very faintly, never collides with anything, and can't hide viruses, bits or the HUD. It slows down with OVERCLOCK (the sky runs at half speed, and the red/blue Doppler tint washes over it too), and freezes when paused.
+- **Bigger maids.** All twelve playable maids are 30% bigger (65×130 instead of 50×100) so they hold their own in the wider view, and the maid-select portraits are a little bigger too. The hitbox grew by the same factor, so it still matches the visible figure. Jump height, jump distance, speeds, gap and obstacle sizes, WI-FI range and power-up times are all unchanged. Flyers hover slightly higher so you can still walk underneath them.
+
 ## What's new
 
 ### v0.3.3

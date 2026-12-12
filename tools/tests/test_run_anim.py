@@ -17,9 +17,10 @@ CAP="""(args) => {
   for (let i = 0; i < nsteps; i++) {
     T += 1000/60; update(); player.x = 3000; camera.x = 2720; trailParticles.length = 0; fxParticles.length = 0; fxBursts.length = 0; draw();
     const sx = Math.round(player.x + player.width/2 - MAID_W/2 - camera.x), sy = Math.round(player.y + player.height - MAID_H);
-    const t = document.createElement('canvas'); t.width = 90; t.height = 116;
+    const CW = MAID_W + 40, CH = MAID_H + 16;   // round 15: crop follows the 1.3x maid (was a fixed 90x116 window for the 50x100 sprite)
+    const t = document.createElement('canvas'); t.width = CW; t.height = CH;
     const rx = (typeof RES_SX === 'number') ? RES_SX : 1, ry = (typeof RES_SY === 'number') ? RES_SY : 1, oy = (typeof WORLD_OY === 'number') ? WORLD_OY : 0;   // round 14: backing store is device px, world drawn WORLD_OY down
-    t.getContext('2d').drawImage(canvas, (sx - 20) * rx, (sy + oy - 8) * ry, 90 * rx, 116 * ry, 0, 0, 90, 116);
+    t.getContext('2d').drawImage(canvas, (sx - 20) * rx, (sy + oy - 8) * ry, CW * rx, CH * ry, 0, 0, CW, CH);
     out.push({ png: t.toDataURL('image/png'), name: (typeof playerFrameName === 'function') ? playerFrameName() : null, vx: player.velX, phase: player.animPhase });
   }
   keys.right = false; speedBoostTimer = 0;
