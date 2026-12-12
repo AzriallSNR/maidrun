@@ -34,15 +34,13 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
-## Next release
+## What's new
 
-Not released yet; it is on a local commit only.
+### v0.3.3
 
 - **Sharp, widescreen picture.** The game now uses a 16:9 view (960×540 game units instead of 800×400) and draws at your screen's real resolution, including high-DPI displays, instead of stretching a small 800×400 image. Text, HUD, effects and the maids are crisp at 1280×720, 1080p and beyond, and the window letterboxes cleanly when it isn't 16:9 (resize and F11 fullscreen both work).
 - **You see more of the level.** The world is the same size as before (same jumps, speeds, power-up times and maids), but the wider view shows about 20% more track, most of it ahead of the maid, plus more sky above her. The title and maid-select screens keep their layout and are scaled up to fill the wider screen.
 - The desktop app no longer scales the page with a CSS transform; the game sizes its own canvas. The web/Docker build fills the browser window the same way.
-
-## What's new
 
 ### v0.3.2
 
