@@ -34,7 +34,9 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
-## Next release
+## What's new
+
+### v0.3.5
 
 - **Floppy disks and USB sticks on the track.** After the opening stretch you'll now and then find pickups lying on the floor, floating over a gap, or as a reward above a trap. A **floppy disk** gives its power-up at once (the stripe and icon on its label are the HUD colour of what you'll get: cyan WI-FI, orange FIREWALL, lime OVERCLOCK). A **USB stick** hovers just off the floor with a gentle bob and glow; grab it and it goes into your inventory (up to 3, shown as slots under the bit counter; a 4th is worth 50 points). WI-FI pulls floppies and USB sticks towards you like bits.
 - **USB port terminals.** Every so often a small server console with a glowing USB port stands beside the track. Run into it while carrying a USB stick and the maid plugs one in automatically (a short plug-in animation and flash), then gets a power-up. No stick? Press **↓ / S** (or the PORT button on touch screens) while touching it to buy one for **30 bits**; the price is shown above the terminal and greys out when you can't afford it. A terminal hands out a power-up you don't already have; if you have all three it tops up whichever timer is lower. One use per terminal. Terminals never block the path or hurt you, and they never appear next to a trap or a virus.
@@ -43,8 +45,6 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
   - **Bit rot:** discoloured, cracked tiles that crack and shake when you step on them and crumble half a second later. Keep moving and you're fine; stand still and you fall.
   - **Packet-loss bridges:** blinking data bridges over pits on a steady rhythm: solid for 1.4 s, flickering as a warning for 0.5 s (still solid), gone for 0.6 s. You can walk across in time or simply jump the gap, which is never wider than a normal jump.
 - OVERCLOCK slows the bit-rot timer and the bridge rhythm to half speed along with the rest of the world. Pits still kill through FIREWALL. The level generator never puts two hazards closer than 300 units, never puts viruses on a trap segment or right after a bridge, and always leaves solid runway before and after every trap.
-
-## What's new
 
 ### v0.3.4
 
