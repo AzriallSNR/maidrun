@@ -34,14 +34,12 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
-## Next release
+## What's new
 
-Not released yet; it is on `main` only.
+### v0.3.2
 
 - **FIREWALL now actually saves you.** Touching any virus (walker, brute or flyer, side or top) with FIREWALL up destroys the virus with its normal kill effects (score, possible power-up drop), pops the FIREWALL and leaves the maid alive with one second of flickering invulnerability. Before, the FIREWALL was used up but the virus stayed put, so the next frame killed her. Stomping a brute or flyer from above is still just a stomp and keeps the FIREWALL. Pits still kill through it.
 - **Visible run animation for every maid.** The run cycle now has its own clock (faster legs at higher speed, never slowed by OVERCLOCK) plus a small bob and forward lean, because the art's four run frames differ by only a few pixels.
-
-## What's new
 
 ### v0.3.1
 
