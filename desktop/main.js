@@ -6,25 +6,17 @@ const fs = require('fs');
 app.setName('MAIDRUN');
 const SMOKE = process.env.MAIDRUN_SMOKE; // optional: path to write a screenshot, then quit
 
-// Scale the 800x400 game (plus its 2px border) to fit the window, keeping the aspect ratio.
+// The game sizes its own canvas: a 16:9 (960x540 logical) view at the window's real pixel size (window size x devicePixelRatio),
+// letterboxed and redrawn on resize / F11 fullscreen. The wrapper only removes page margins and the web border; no CSS scaling
+// (the old transform:scale() stretched a small 800x400 bitmap and made everything soft).
 const FIT_CSS = [
-  'html, body { margin:0 !important; padding:0 !important; width:100vw; height:100vh; overflow:hidden !important; }',
+  'html, body { margin:0 !important; padding:0 !important; width:100vw; height:100vh; overflow:hidden !important; background:#0d1117 !important; }',
   'body { display:flex !important; align-items:center !important; justify-content:center !important; }',
-  '#gameContainer { transform-origin:center center; flex:none; }',
-  'canvas#game { max-width:none !important; max-height:none !important; }'
+  '#gameContainer { flex:none; transform:none !important; }',
+  'canvas#game { border:none !important; }'
 ].join('\n');
-const FIT_JS = '(' + function () {
-  var c = document.getElementById('gameContainer');
-  if (!c || window.__maidrunFit) return;
-  window.__maidrunFit = true;
-  function fit() {
-    var w = c.offsetWidth || 804, h = c.offsetHeight || 404;
-    var s = Math.min(window.innerWidth / w, window.innerHeight / h);
-    c.style.transform = 'scale(' + s + ')';
-  }
-  window.addEventListener('resize', fit);
-  fit();
-}.toString() + ')();';
+// Tell the game to refit now that the border is gone (it also re-checks every frame).
+const FIT_JS = 'window.dispatchEvent(new Event(\'resize\'));';
 
 function createWindow() {
   Menu.setApplicationMenu(null);
@@ -68,7 +60,7 @@ function createWindow() {
       setTimeout(async () => {
         try {
           const info = await win.webContents.executeJavaScript(
-            'JSON.stringify({title: document.title, w: innerWidth, h: innerHeight, transform: (document.getElementById("gameContainer")||{}).style ? document.getElementById("gameContainer").style.transform : null, resources: performance.getEntriesByType("resource").map(function(r){return r.name.split("/").pop()})})');
+            'JSON.stringify({title: document.title, w: innerWidth, h: innerHeight, canvas: (function(){var c=document.getElementById("game"); return c ? [c.width, c.height, c.clientWidth, c.clientHeight] : null})(), dpr: devicePixelRatio, resources: performance.getEntriesByType("resource").map(function(r){return r.name.split("/").pop()})})');
           console.log('[smoke] page', info);
           console.log('[smoke] failed requests', JSON.stringify(failed));
           const img = await win.webContents.capturePage();

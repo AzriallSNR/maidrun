@@ -15,8 +15,8 @@ def rep(old,new,n=1):
 D=json.load(open(os.path.join(REPO,'tools','art','designs.json')))
 THEME={'mara':'#b46bff','kira':'#2ee59d','lyra':'#c9a2ff','sera':'#ff3b5c','iris':'#2fd3d3','hera':'#ff8a1f','aria':'#d9a45b','vess':'#3fd0b5','suki':'#ff3344','lexi':'#ff4d6d','taka':'#3aa8ff','kurumi':'#ff1f4b'}
 maids=[{'id':k,'name':v['display'],'role':v['role'],'theme':v.get('theme',THEME.get(k,'#00e5ff'))} for k,v in D.items()]
-exec(''.join(open(os.path.join(HERE,f'patch_parts{i}.py'),encoding='utf-8').read() for i in range(1,14)))
-s=s.replace('@@MAIDS_JSON@@', json.dumps(maids, ensure_ascii=False)).replace('@@BUILD_VER@@','20261211k')
+exec(''.join(open(os.path.join(HERE,f'patch_parts{i}.py'),encoding='utf-8').read() for i in range(1,15)))
+s=s.replace('@@MAIDS_JSON@@', json.dumps(maids, ensure_ascii=False)).replace('@@BUILD_VER@@','20261212a')
 if os.path.exists(DST_DIR): shutil.rmtree(DST_DIR)
 os.makedirs(DST_DIR+'/assets/Spritesheets')
 for f in (glob.glob(os.path.join(WORK,'build_assets','*.png')) or glob.glob(os.path.join(REPO,'game','assets','Spritesheets','*.png'))): shutil.copy(f, DST_DIR+'/assets/Spritesheets/')

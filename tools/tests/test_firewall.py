@@ -106,10 +106,10 @@ async def main():
             check('no_shield_contact_kills_'+kind, r is True, r)
         # ---- pits: FIREWALL and the grace window do not stop a fall ----
         await pg.evaluate(SAFE)
-        r=await pg.evaluate("""() => { shieldActive=1; player.invulnTimer=0; player.y=canvas.height+80; player.onGround=false; update(); return {dead:deathState.active, shield:shieldActive}; }""")
+        r=await pg.evaluate("""() => { shieldActive=1; player.invulnTimer=0; player.y=WORLD_H+80; player.onGround=false; update(); return {dead:deathState.active, shield:shieldActive}; }""")
         check('pit_kills_through_firewall', r['dead'], r)
         await fresh(pg)
-        r=await pg.evaluate("""() => { shieldActive=0; player.invulnTimer=50; player.y=canvas.height+80; player.onGround=false; update(); return deathState.active; }""")
+        r=await pg.evaluate("""() => { shieldActive=0; player.invulnTimer=50; player.y=WORLD_H+80; player.onGround=false; update(); return deathState.active; }""")
         check('pit_kills_during_grace', r is True, r)
         # ---- dying/restarting clears the grace window ----
         await fresh(pg)

@@ -72,10 +72,9 @@ async def main():
         # die noscore -> change maid click -> hera by click card
         await die(pg, 0)
         await pg.click('#goChangeMaidBtn'); await pg.wait_for_timeout(400)
-        r=await pg.evaluate("selCardRect(MAIDS.findIndex(m=>m.id==='hera'))")
-        box=await pg.locator('#game').bounding_box()
+        pt=await pg.evaluate("(() => { const r=selCardRect(MAIDS.findIndex(m=>m.id==='hera')); return menuToClient(r.x+r.w/2, r.y+r.h/2); })()")  # round 14: menu coords -> client px via menuToClient (canvas is now fitted/scaled)
         for _ in range(2):
-            await pg.mouse.click(box['x']+r['x']+r['w']/2, box['y']+r['y']+r['h']/2); await pg.wait_for_timeout(250)
+            await pg.mouse.click(pt['x'], pt['y']); await pg.wait_for_timeout(250)
         await pg.wait_for_timeout(2500)
         out['E_after_click_changemaid_hera']=await probe(pg,K)
         out['E_maid']=await pg.evaluate('curMaid().id')

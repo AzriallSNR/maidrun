@@ -22,9 +22,9 @@
       border: 2px solid #e94560;
       background: #16213e;
       display: block;
-      max-width: 100vw;
-      max-height: 100vh;
+      image-rendering: auto;
     }
+    #gameContainer { flex: none; }
     #muteBtn {
       position: absolute;
       bottom: 12px;
@@ -55,7 +55,7 @@
 </head>
 <body>
   <div id="gameContainer" style="position:relative; display:inline-block;">
-    <canvas id="game" width="800" height="400"></canvas>
+    <canvas id="game" width="960" height="540"></canvas>
     <button id="muteBtn">🔊</button>
     <div id="touchControls">
       <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button></div>
@@ -64,7 +64,7 @@
     <!-- START OVERLAY BUTTON — covers full canvas, real DOM element -->
     <button id="startOverlayBtn" style="position:absolute; top:0; left:0; width:100%; height:100%; background:transparent; border:none; cursor:pointer; z-index:3; padding:0; margin:0; -webkit-tap-highlight-color:transparent; outline:none;" aria-label="Start game"></button>
     <div id="scoreOverlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(13,17,23,0.95); color:#f5f6fa; text-align:center; z-index:10; font-family:monospace;">
-      <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:400px;">
+      <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(var(--ui-scale,1)); width:400px;">
         <div id="scoreEntrySection">
           <h2 style="color:#00d4ff; font-size:28px; margin-bottom:8px;">SCORE: <span id="finalScore">0</span></h2>
           <h3 style="color:#ffc23a; font-size:22px; margin-bottom:12px;">BITS: <span id="finalRings">0</span> <span id="finalEra" style="color:#a59dff; font-size:14px;"></span></h3>
@@ -97,6 +97,34 @@
 
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
+    const VIEW_W = 960, VIEW_H = 540;              // logical 16:9 view (was 800x400); same world scale, so more level is visible
+    const WORLD_H = 400;                           // the level itself is still 400 units tall (ground 340..400)
+    const WORLD_OY = VIEW_H - WORLD_H;             // level drawn 140 units down: the extra height is sky, the ground stays on the bottom edge
+    const MENU_W = 800, MENU_H = 400;              // title + maid select keep their 800x400 layout ...
+    const MENU_S = VIEW_W / MENU_W, MENU_OY = (VIEW_H - MENU_H * MENU_S) / 2;   // ... scaled 1.2x to fill the width, centred
+    const gameContainerEl = document.getElementById('gameContainer');
+    let RES_SX = 1, RES_SY = 1, fitKey = '';
+    function fitKeyNow() { return window.innerWidth + 'x' + window.innerHeight + '@' + (window.devicePixelRatio || 1) + 'b' + canvas.clientLeft + ',' + canvas.clientTop; }
+    // Size the canvas: largest 16:9 box that fits the window (letterboxed by the centred body), backing store in device pixels.
+    function fitCanvas() {
+      const cs = getComputedStyle(canvas);
+      const bx = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+      const by = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      const aw = Math.max(16, window.innerWidth - bx), ah = Math.max(9, window.innerHeight - by);
+      const cssW = Math.min(aw, ah * VIEW_W / VIEW_H), cssH = cssW * VIEW_H / VIEW_W;
+      const dpr = window.devicePixelRatio || 1;
+      const bw = Math.max(1, Math.round(cssW * dpr)), bh = Math.max(1, Math.round(cssH * dpr));
+      canvas.style.width = (cssW + bx) + 'px'; canvas.style.height = (cssH + by) + 'px';   // box-sizing: border-box
+      if (canvas.width !== bw) canvas.width = bw;
+      if (canvas.height !== bh) canvas.height = bh;
+      RES_SX = bw / VIEW_W; RES_SY = bh / VIEW_H;
+      if (gameContainerEl) gameContainerEl.style.setProperty('--ui-scale', Math.max(0.6, cssH / 480).toFixed(3));
+      fitKey = fitKeyNow();
+    }
+    function fitIfNeeded() { if (fitKeyNow() !== fitKey) fitCanvas(); }
+    window.addEventListener('resize', fitCanvas);
+    document.addEventListener('fullscreenchange', fitCanvas);
+    fitCanvas();
 
     // ============================================================
     // (A) WEB AUDIO — Procedural Sound
@@ -412,7 +440,7 @@
 
     // Pre-load all spritesheets
     const IMG = {};
-    const BUILD_VER = '20261211k';
+    const BUILD_VER = '20261212a';
     function loadSpritesheets(callback) {
       const sheets = {
         bits: 'assets/Spritesheets/spritesheet_bits.png',
@@ -704,7 +732,7 @@
     }
 
     function generateWorld() {
-      const viewRight = camera.x + canvas.width + 800;
+      const viewRight = camera.x + VIEW_W + 800;
       while (lastGenX < viewRight) {
         let segX = lastGenX;
         if (groundSegments.length === 0 && lastGenX === 0) segX = 0;
@@ -910,7 +938,7 @@
       const popScale = ringPopTimer > 0 ? 1 + (ringPopTimer / 15) * 0.25 : 1;
       const deny = ringDenyTimer > 0, e = bitEra;
       const digits = String(ringCount).padStart(3, '0');
-      const x = canvas.width - 262, y = 5, w = 104, h = 24;
+      const x = VIEW_W - 262, y = 5, w = 104, h = 24;
       ctx.save();
       ctx.translate(x + w / 2, y + h / 2); ctx.scale(popScale, popScale); ctx.translate(-(x + w / 2), -(y + h / 2));
       if (deny) ctx.translate(Math.sin(ringDenyTimer * 1.7) * 3, 0);
@@ -933,7 +961,7 @@
       const age = b.max - b.timer;
       const a = Math.max(0, Math.min(1, age / 6, b.timer / 18));
       const sc = age < 10 ? 0.7 + 0.3 * (age / 10) + Math.sin(age / 10 * Math.PI) * 0.12 : 1;
-      const e = b.era, w = 210, h = 44, cx = canvas.width / 2, cy = 96;
+      const e = b.era, w = 210, h = 44, cx = VIEW_W / 2, cy = 96;
       ctx.save();
       ctx.globalAlpha = a * 0.92;
       ctx.translate(cx, cy); ctx.scale(sc, sc);
@@ -1377,7 +1405,7 @@
       prevOnGround = player.onGround;
 
       // --- Camera (with speed stretch) ---
-      const targetCamX = player.x - canvas.width * 0.35;
+      const targetCamX = player.x - VIEW_W * 0.30;   // maid at 30% (288 units in); the extra width goes ahead of her
       camera.x = Math.max(0, targetCamX);
       // Speed stretch: widen camera slightly at high speed
       const absSpeed = Math.abs(player.velX);
@@ -1673,7 +1701,7 @@
       }
 
       // --- Fell off world ---
-      if (player.y > canvas.height + 50) { die('pit'); }
+      if (player.y > WORLD_H + 50) { die('pit'); }
 
       // --- Player glow timer ---
       if (player.glowTimer > 0) player.glowTimer--;
@@ -1823,41 +1851,44 @@
     // DRAW
     // ============================================================
     function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      fitIfNeeded();
+      ctx.setTransform(RES_SX, 0, 0, RES_SY, 0, 0);          // logical 960x540 -> device pixels (crisp at any window size / DPR)
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   // hi-res sprite sheets drawn smaller: smooth, not aliased
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);
 
       // --- Background with starfield ---
-      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
       grad.addColorStop(0, '#070720');
       grad.addColorStop(0.4, '#0d1035');
       grad.addColorStop(1, '#151530');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
       // Stars (4 layers, slow parallax)
       const starSeed = 12345;
       function pseudoRand(n) { return ((n * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; }
       for (let i = 0; i < 80; i++) {
-        const sX = ((i * 173 + 37) * 7 + 11) % 800;
-        const sY = ((i * 97 + 53) * 13 + 29) % 200;
+        const sX = ((i * 173 + 37) * 7 + 11) % VIEW_W;
+        const sY = ((i * 97 + 53) * 13 + 29) % (200 + WORLD_OY);
         const bright = 0.2 + ((i * 31 + 17) % 5) * 0.15;
         const starParallax = 0.01 + (i % 3) * 0.01;
-        const scrollX = Math.round(-(camera.x * starParallax) % 800);
-        let sx = (sX + scrollX) % 800;
-        if (sx < 0) sx += 800;
+        const scrollX = Math.round(-(camera.x * starParallax) % VIEW_W);
+        let sx = (sX + scrollX) % VIEW_W;
+        if (sx < 0) sx += VIEW_W;
         const size = 1 + (i % 3);
         ctx.fillStyle = `rgba(255,255,255,${bright})`;
         ctx.fillRect(sx, sY, size, size);
       }
 
       // Distant moon
-      const moonX = 600 - camera.x * 0.02;
+      const moonX = VIEW_W * 0.75 - camera.x * 0.02;
       ctx.fillStyle = 'rgba(200,210,230,0.06)';
       ctx.beginPath();
-      ctx.arc((moonX % 800 + 800) % 800, 70, 40, 0, Math.PI * 2);
+      ctx.arc((moonX % VIEW_W + VIEW_W) % VIEW_W, 70, 40, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = 'rgba(220,230,245,0.12)';
       ctx.beginPath();
-      ctx.arc(((moonX + 5) % 800 + 800) % 800, 68, 28, 0, Math.PI * 2);
+      ctx.arc(((moonX + 5) % VIEW_W + VIEW_W) % VIEW_W, 68, 28, 0, Math.PI * 2);
       ctx.fill();
 
       // Far layer: faint motherboard traces (deep blue, slow parallax)
@@ -1868,13 +1899,13 @@
         const px = i * 480 + farX;
         ctx.beginPath();
         for (let k = 0; k < 5; k++) {
-          const y = 150 + k * 34;
+          const y = 150 + WORLD_OY + k * 34;
           ctx.moveTo(px, y); ctx.lineTo(px + 120 + k * 20, y);
           ctx.lineTo(px + 150 + k * 20, y - 30); ctx.lineTo(px + 480, y - 30);
         }
         ctx.stroke();
         ctx.fillStyle = 'rgba(60,90,180,0.35)';
-        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(px + 120 + k * 20, 150 + k * 34, 3, 0, Math.PI * 2); ctx.fill(); }
+        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(px + 120 + k * 20, 150 + WORLD_OY + k * 34, 3, 0, Math.PI * 2); ctx.fill(); }
       }
 
       // Mid layer: chip and capacitor silhouettes
@@ -1883,14 +1914,14 @@
         const hx = i * 320 + midX;
         const h = 90 + (Math.abs(i) % 3) * 30;
         ctx.fillStyle = '#161a4e';
-        ctx.fillRect(hx + 20, canvas.height - h, 120, h);
+        ctx.fillRect(hx + 20, VIEW_H - h, 120, h);
         ctx.fillStyle = '#1d2260';
-        for (let p = 0; p < 8; p++) ctx.fillRect(hx + 26 + p * 14, canvas.height - h - 8, 6, 8);
+        for (let p = 0; p < 8; p++) ctx.fillRect(hx + 26 + p * 14, VIEW_H - h - 8, 6, 8);
         ctx.fillStyle = '#141848';
-        ctx.fillRect(hx + 190, canvas.height - 70, 34, 70);
-        ctx.beginPath(); ctx.ellipse(hx + 207, canvas.height - 70, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(hx + 190, VIEW_H - 70, 34, 70);
+        ctx.beginPath(); ctx.ellipse(hx + 207, VIEW_H - 70, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = 'rgba(0,212,255,0.25)';
-        ctx.fillRect(hx + 30, canvas.height - h + 10, 4, 4);
+        ctx.fillRect(hx + 30, VIEW_H - h + 10, 4, 4);
       }
 
       // Near cyberscape (glowing data towers)
@@ -1898,24 +1929,28 @@
       const nearX = -(camera.x * 0.5) % 200;
       for (let i = -1; i < 8; i++) {
         const nx = i * 200 + nearX;
-        ctx.fillRect(nx, canvas.height - 14, 6, 14);
-        ctx.fillRect(nx + 30, canvas.height - 8, 4, 8);
-        ctx.fillRect(nx + 60, canvas.height - 18, 5, 18);
+        ctx.fillRect(nx, VIEW_H - 14, 6, 14);
+        ctx.fillRect(nx + 30, VIEW_H - 8, 4, 8);
+        ctx.fillRect(nx + 60, VIEW_H - 18, 5, 18);
         // Tiny data glow dots
         ctx.fillStyle = i % 3 === 0 ? '#00d4ff' : i % 2 === 0 ? '#ff3366' : '#ffd700';
-        ctx.fillRect(nx + 1, canvas.height - 12, 2, 2);
-        ctx.fillRect(nx + 31, canvas.height - 6, 2, 2);
-        ctx.fillRect(nx + 61, canvas.height - 16, 2, 2);
+        ctx.fillRect(nx + 1, VIEW_H - 12, 2, 2);
+        ctx.fillRect(nx + 31, VIEW_H - 6, 2, 2);
+        ctx.fillRect(nx + 61, VIEW_H - 16, 2, 2);
         ctx.fillStyle = '#222255';
       }
 
       // --- Title / select screens ---
       if (gameState === 'title') {
+        ctx.save(); ctx.translate(0, MENU_OY); ctx.scale(MENU_S, MENU_S);
         drawTitleContent();
+        ctx.restore();
         return;
       }
       if (gameState === 'select') {
+        ctx.save(); ctx.translate(0, MENU_OY); ctx.scale(MENU_S, MENU_S);
         drawSelectScreen();
+        ctx.restore();
         return;
       }
 
@@ -1923,15 +1958,15 @@
       ctx.save();
       let shX = 0, shY = 0;
       if (shakeTimer > 0) { const m = shakeMag * (shakeTimer / 8); shX = (Math.random() - 0.5) * 2 * m; shY = (Math.random() - 0.5) * 2 * m; }
-      ctx.translate(-camera.x + shX, shY);
+      ctx.translate(-camera.x + shX, shY + WORLD_OY);
 
       // Camera speed stretch
       const speed = Math.abs(player.velX);
       const stretch = camera.stretch || 1;
       if (stretch > 1) {
-        ctx.translate(canvas.width / 2, 0);
+        ctx.translate(VIEW_W / 2, 0);
         ctx.scale(stretch, 1);
-        ctx.translate(-canvas.width / 2, 0);
+        ctx.translate(-VIEW_W / 2, 0);
       }
 
       // --- Speed lines at edges ---
@@ -1943,7 +1978,7 @@
         const worldCamX = camera.x;
         // Left edge lines
         for (let i = 0; i < 6; i++) {
-          const ly = Math.random() * canvas.height * 0.6 + canvas.height * 0.05;
+          const ly = Math.random() * VIEW_H * 0.6 + VIEW_H * 0.05 - WORLD_OY;
           const lx = worldCamX + Math.random() * 60;
           ctx.beginPath();
           ctx.moveTo(lx, ly);
@@ -1952,8 +1987,8 @@
         }
         // Right edge lines
         for (let i = 0; i < 6; i++) {
-          const ly = Math.random() * canvas.height * 0.6 + canvas.height * 0.05;
-          const lx = worldCamX + canvas.width - Math.random() * 60;
+          const ly = Math.random() * VIEW_H * 0.6 + VIEW_H * 0.05 - WORLD_OY;
+          const lx = worldCamX + VIEW_W - Math.random() * 60;
           ctx.beginPath();
           ctx.moveTo(lx, ly);
           ctx.lineTo(lx + 30, ly + (Math.random() - 0.5) * 8);
@@ -2183,18 +2218,18 @@
 
       if (shotFlash > 0) {
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = shotFlash / 5 * 0.15;
-        ctx.fillStyle = shotFlashCol; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+        ctx.fillStyle = shotFlashCol; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
       }
       // --- Ring full screen flash ---
       if (ringFullFlash > 0) {
         ctx.globalAlpha = ringFullFlash / 20 * 0.3; ctx.fillStyle = ERA_COL[Math.min(bitEra, ERA_COL.length - 1)];
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
         ctx.globalAlpha = 1;
       }
 
       // --- OVERCLOCK Doppler tint: the side the maid runs towards shifts blue, the side behind her shifts red ---
       if (worldScale() < 1) {
-        const W = canvas.width, H = canvas.height;
+        const W = VIEW_W, H = VIEW_H;
         const ocFade = Math.min(1, speedBoostTimer / 30);                                  // fades out over the last half second
         const spd = Math.min(1, Math.abs(player.velX) / RUN_SPEED);
         const strength = (0.26 + 0.12 * spd) * ocFade;                                     // visible even standing still, a bit stronger at speed
@@ -2217,7 +2252,7 @@
       if (fadeState.active || fadeState.alpha > 0) {
         ctx.fillStyle = '#000';
         ctx.globalAlpha = fadeState.alpha;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
         ctx.globalAlpha = 1;
       }
 
@@ -2274,7 +2309,7 @@
       ctx.font = 'bold 18px monospace';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
-      ctx.fillText('SCORE: ' + score, canvas.width - 24, 6);
+      ctx.fillText('SCORE: ' + score, VIEW_W - 24, 6);
 
       // --- Streak HUD ---
       if (streak > 0) {
@@ -2282,7 +2317,7 @@
         const streakScale = streakPopTimer > 0 ? 1 + (streakPopTimer / 15) * 0.25 : 1;
         const streakAlpha = strFlash ? 0.6 + Math.sin(Date.now() / 50) * 0.4 : 1;
         ctx.save();
-        ctx.translate(canvas.width - 130 - (strFlash ? 8 : 0), 46);
+        ctx.translate(VIEW_W - 130 - (strFlash ? 8 : 0), 46);
         ctx.scale(streakScale, streakScale);
         ctx.globalAlpha = streakAlpha;
         // Glow on milestone
@@ -2313,7 +2348,7 @@
         ctx.font = '10px monospace';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
-        ctx.fillText('best: ' + bestStreak, canvas.width - 24, 50);
+        ctx.fillText('best: ' + bestStreak, VIEW_W - 24, 50);
         ctx.restore();
       }
 
@@ -2322,11 +2357,11 @@
       // Paused overlay
       if (gamePaused && document.getElementById('scoreOverlay').style.display !== 'block') {
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
         ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2 - 10);
+        ctx.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2 - 10);
         ctx.fillStyle = '#8899aa'; ctx.font = '14px monospace';
-        ctx.fillText('P to resume  \u2022  R to restart', canvas.width / 2, canvas.height / 2 + 26);
+        ctx.fillText('P to resume  \u2022  R to restart', VIEW_W / 2, VIEW_H / 2 + 26);
       }
     }
 
@@ -2467,7 +2502,7 @@
     // ============================================================
     const TITLE_BTN_W = 240;
     const TITLE_BTN_H = 50;
-    const TITLE_BTN_X = (canvas.width - TITLE_BTN_W) / 2;
+    const TITLE_BTN_X = (MENU_W - TITLE_BTN_W) / 2;
     const TITLE_START_Y = 235;
     const TITLE_SCORES_Y = 300;
 
@@ -2476,16 +2511,16 @@
 
       // Animated radial glow behind title
       const pulse = 0.6 + Math.sin(t * 0.8) * 0.3;
-      const grd = ctx.createRadialGradient(canvas.width / 2 + 100, 130 + Math.sin(t * 0.5) * 10, 10, canvas.width / 2 + 100, 130, 240);
+      const grd = ctx.createRadialGradient(MENU_W / 2 + 100, 130 + Math.sin(t * 0.5) * 10, 10, MENU_W / 2 + 100, 130, 240);
       grd.addColorStop(0, `rgba(0, 212, 255, ${0.08 * pulse})`);
       grd.addColorStop(1, 'rgba(0, 212, 255, 0)');
       ctx.fillStyle = grd;
-      ctx.fillRect(0, 0, canvas.width, 300);
+      ctx.fillRect(-MENU_OY, -MENU_OY, MENU_W + 2 * MENU_OY, MENU_H + 2 * MENU_OY);   // whole view (the glow fades out anyway)
 
       // Floating flipping bits around the title
       for (let i = 0; i < 6; i++) {
         const angle = t * 1.2 + i * (Math.PI * 2 / 6);
-        const rx = canvas.width / 2 + Math.cos(angle) * (90 + Math.sin(t * 0.7 + i) * 15);
+        const rx = MENU_W / 2 + Math.cos(angle) * (90 + Math.sin(t * 0.7 + i) * 15);
         const ry = 130 + Math.sin(angle) * 30 + Math.sin(t * 0.9 + i * 2) * 8;
         const size = 16 + Math.sin(t * 1.5 + i) * 3;
         ctx.globalAlpha = 0.35 + Math.sin(t + i) * 0.12;
@@ -2500,16 +2535,16 @@
       ctx.shadowColor = `rgba(0, 212, 255, ${0.1 + Math.sin(t * 1.2) * 0.05})`;
       ctx.shadowBlur = 20 + Math.sin(t * 1.2) * 8;
       ctx.fillStyle = 'rgba(0, 212, 255, 0.12)';
-      ctx.fillText('MAIDRUN', canvas.width / 2 + 4, 134);
+      ctx.fillText('MAIDRUN', MENU_W / 2 + 4, 134);
       ctx.shadowBlur = 0;
       ctx.fillStyle = '#00d4ff';
-      ctx.fillText('MAIDRUN', canvas.width / 2, 130);
+      ctx.fillText('MAIDRUN', MENU_W / 2, 130);
 
       ctx.font = '15px monospace';
       ctx.fillStyle = '#8899aa';
-      ctx.fillText('Collect the bits. Clean the system.', canvas.width / 2, 180);
+      ctx.fillText('Collect the bits. Clean the system.', MENU_W / 2, 180);
       ctx.fillStyle = '#556677';
-      ctx.fillText('\u2014 a maid\u2019s endless run \u2014', canvas.width / 2, 205);
+      ctx.fillText('\u2014 a maid\u2019s endless run \u2014', MENU_W / 2, 205);
 
       // Decorative icons
       drawMaidIcon(150, 150);
@@ -2525,12 +2560,12 @@
       ctx.font = '13px monospace';
       ctx.fillStyle = '#445566';
       ctx.fillStyle = '#7788aa';
-      ctx.fillText('←→ Move   SPACE/X/↑ Jump   Z Punch   C Lightning Shot   P Pause   M Mute', canvas.width / 2, canvas.height - 36);
+      ctx.fillText('←→ Move   SPACE/X/↑ Jump   Z Punch   C Lightning Shot   P Pause   M Mute', MENU_W / 2, MENU_H - 36);
 
       ctx.font = '12px monospace';
       ctx.fillStyle = '#3a4a5a';
       ctx.fillStyle = '#556678';
-      ctx.fillText('Made with care by Suki & Sama   \u2022   \u00a9 2026 AzriallSNR. MIT / CC BY 4.0', canvas.width / 2, canvas.height - 11);
+      ctx.fillText('Made with care by Suki & Sama   \u2022   \u00a9 2026 AzriallSNR. MIT / CC BY 4.0', MENU_W / 2, MENU_H - 11);
     }
 
     function drawTitleButton(x, y, w, h, text, color) {
@@ -2567,7 +2602,7 @@
       const t = Date.now() / 1000;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 24px monospace';
-      ctx.fillText('CHOOSE YOUR MAID', canvas.width / 2, 24);
+      ctx.fillText('CHOOSE YOUR MAID', MENU_W / 2, 24);
       for (let i = 0; i < MAIDS.length; i++) {
         const m = MAIDS[i], r = selCardRect(i), sel = i === selectedMaid;
         ctx.fillStyle = sel ? 'rgba(255,107,214,0.18)' : 'rgba(13,17,23,0.78)';
@@ -2585,11 +2620,11 @@
       }
       const m = curMaid();
       ctx.fillStyle = '#ffd6f4'; ctx.font = 'bold 16px monospace';
-      ctx.fillText(m.name + '  \u2014  ' + m.role, canvas.width / 2, 348);
+      ctx.fillText(m.name + '  \u2014  ' + m.role, MENU_W / 2, 348);
       ctx.fillStyle = '#667788'; ctx.font = '12px monospace';
-      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose  \u2022  ENTER / tap again to start  \u2022  ESC back', canvas.width / 2, 370);
+      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose  \u2022  ENTER / tap again to start  \u2022  ESC back', MENU_W / 2, 370);
       ctx.fillStyle = '#7788aa'; ctx.font = '11px monospace';
-      ctx.fillText('In game:  \u2190 \u2192 Move   \u2022   SPACE / X / \u2191 Jump   \u2022   Z Punch   \u2022   C Lightning Shot   \u2022   P Pause', canvas.width / 2, 388);
+      ctx.fillText('In game:  \u2190 \u2192 Move   \u2022   SPACE / X / \u2191 Jump   \u2022   Z Punch   \u2022   C Lightning Shot   \u2022   P Pause', MENU_W / 2, 388);
     }
     function chooseMaid(i) {
       selectedMaid = (i + MAIDS.length) % MAIDS.length;
@@ -2673,13 +2708,21 @@
 
     // One pointer handler for title + select, in canvas coordinates (the canvas may be CSS-scaled)
     function canvasPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();     // includes the border; clientWidth/Height is the drawn area
+      const cw = canvas.clientWidth || rect.width, ch = canvas.clientHeight || rect.height;
+      return { mx: (clientX - rect.left - canvas.clientLeft) * VIEW_W / cw, my: (clientY - rect.top - canvas.clientTop) * VIEW_H / ch };
+    }
+    function viewToMenu(mx, my) { return { ux: mx / MENU_S, uy: (my - MENU_OY) / MENU_S }; }
+    function menuToClient(x, y) {                      // menu (800x400) coords -> client px (used by tests)
       const rect = canvas.getBoundingClientRect();
-      return { mx: (clientX - rect.left) * canvas.width / rect.width, my: (clientY - rect.top) * canvas.height / rect.height };
+      const cw = canvas.clientWidth || rect.width, ch = canvas.clientHeight || rect.height;
+      return { x: rect.left + canvas.clientLeft + x * MENU_S * cw / VIEW_W, y: rect.top + canvas.clientTop + (y * MENU_S + MENU_OY) * ch / VIEW_H };
     }
     function handlePointer(clientX, clientY) {
       const { mx, my } = canvasPoint(clientX, clientY);
-      if (gameState === 'select') { selectPointer(mx, my); return; }
-      if (gameState === 'title') titlePointer(mx, my);
+      const { ux, uy } = viewToMenu(mx, my);
+      if (gameState === 'select') { selectPointer(ux, uy); return; }
+      if (gameState === 'title') titlePointer(ux, uy);
     }
     // Overlay button — real DOM element, most reliable in Telegram WebView. It now forwards the
     // real position, so the HIGH SCORES button is reachable.

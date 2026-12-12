@@ -33,9 +33,9 @@ async def main():
         await fresh(); await die(pg, 70)
         await pg.keyboard.type('Master'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
         await pg.click('#goChangeMaidBtn'); await pg.wait_for_timeout(400)
-        r=await pg.evaluate("selCardRect(MAIDS.findIndex(m=>m.id==='hera'))"); box=await pg.locator('#game').bounding_box()
+        pt=await pg.evaluate("(() => { const r=selCardRect(MAIDS.findIndex(m=>m.id==='hera')); return menuToClient(r.x+r.w/2, r.y+r.h/2); })()")  # round 14: menu coords -> client px via menuToClient (canvas is now fitted/scaled)
         for _ in range(2):
-            await pg.mouse.click(box['x']+r['x']+r['w']/2, box['y']+r['y']+r['h']/2); await pg.wait_for_timeout(250)
+            await pg.mouse.click(pt['x'], pt['y']); await pg.wait_for_timeout(250)
         await pg.wait_for_timeout(2500)
         out['2_state']=await st(pg); out['2_probe']=await probe(pg,K)
         # 3 name entry: type name containing x and c, submit with Enter, restart with R key, then X C

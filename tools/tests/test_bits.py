@@ -87,7 +87,7 @@ async def main():
         for era in range(0,6):
             await pg.evaluate(f"() => {{ bitEra={era}; ringCount={[5,12,24,48,100,300][era]}; milestoneBanner = {era} ? {{ text: BIT_MILESTONES[{era}-1]+'-BIT!', timer: 60, max: 100, era: {era} }} : null; }}")
             await pg.wait_for_timeout(60)
-            img=Image.open(io.BytesIO(await c.screenshot())).convert('RGB'); shots.append(img.crop((300,0,800,130)))
+            img=Image.open(io.BytesIO(await c.screenshot())).convert('RGB'); shots.append(img.crop((img.width-500,0,img.width,130)))
         g=Image.new('RGB',(500,130*6),(0,0,0))
         for i,im in enumerate(shots): g.paste(im,(0,130*i))
         g.save(f'{OUT}/bits_eras.png')

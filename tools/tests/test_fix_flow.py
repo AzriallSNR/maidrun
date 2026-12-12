@@ -28,10 +28,10 @@ async def main():
             await at('3s',3); await at('6s',6); await at('20s',20); await at('30s',30)
             await pg.screenshot(path=f'{OUT}/{PFX}_{name}_title_30s.png')
             box=await pg.locator('#game').bounding_box()
-            sx=box['width']/800; sy=box['height']/400
-            async def click(x,y):
-                if touch: await pg.touchscreen.tap(box['x']+x*sx, box['y']+y*sy)
-                else: await pg.mouse.click(box['x']+x*sx, box['y']+y*sy)
+            async def click(x,y):  # round 14: menu coords -> client px via menuToClient (canvas is now fitted/scaled)
+                pt=await pg.evaluate('([x,y]) => menuToClient(x,y)', [x,y])
+                if touch: await pg.touchscreen.tap(pt['x'], pt['y'])
+                else: await pg.mouse.click(pt['x'], pt['y'])
             # HIGH SCORES
             await click(400,330); await pg.wait_for_timeout(400)
             r['after_highscores_click']=await pg.evaluate("[gameState, document.getElementById('scoreOverlay').style.display]")

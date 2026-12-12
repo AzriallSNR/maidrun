@@ -85,13 +85,12 @@ async def main():
             # second maid: Suki
             await pg.evaluate("localStorage.setItem('maidrunMaid','suki'); localStorage.removeItem('sonicScores')")
             await pg.goto(URL); await pg.wait_for_timeout(800)
-            await pg.mouse.click(400+10, 260+10)  # click START area (title)
+            p0=await pg.evaluate('menuToClient(400,260)'); await pg.mouse.click(p0['x'], p0['y'])  # click START area (title)  # round 14: menu coords -> client px via menuToClient (canvas is now fitted/scaled)
             await pg.wait_for_timeout(300); report['state_click']=await pg.evaluate('gameState'); report['maid2']=await pg.evaluate('curMaid().name')
             await c.screenshot(path=f'{OUT}/09_select_suki.png')
             # tap selected card -> start
-            r=await pg.evaluate('selCardRect(selectedMaid)')
-            box=await c.bounding_box()
-            await pg.mouse.click(box['x']+r['x']+r['w']/2, box['y']+r['y']+r['h']/2); await pg.wait_for_timeout(2600)
+            pt=await pg.evaluate('(() => { const r=selCardRect(selectedMaid); return menuToClient(r.x+r.w/2, r.y+r.h/2); })()')  # round 14: menu coords -> client px via menuToClient (canvas is now fitted/scaled)
+            await pg.mouse.click(pt['x'], pt['y']); await pg.wait_for_timeout(2600)
             report['state_after_card']=await pg.evaluate('gameState')
             await pg.keyboard.down('ArrowRight'); await pg.wait_for_timeout(1500)
             await pg.evaluate('''() => { const gx=player.x; brutes.push({x: gx+200, y: world.groundY-40, width:44, height:40, minX: gx+150, maxX: gx+400, speed:1, dir:-1}); flyers.push({x: gx+300, baseY: world.groundY-140, y: world.groundY-140, width:30, height:26, minX: gx+250, maxX: gx+450, speed:1, dir:-1, phase:1}); groundSegments.push({x: gx-100, width: 800}); }''')
