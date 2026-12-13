@@ -129,7 +129,7 @@ async def main():
         async def frame():
             d=await pg.evaluate("() => { window.requestAnimationFrame=()=>0; draw(); return canvas.toDataURL('image/png'); }")
             return Image.open(io.BytesIO(base64.b64decode(d.split(',')[1]))).convert('RGB')
-        await pg.evaluate("() => { Date.now=()=>5e6; Math.random=()=>0.5; skyMs=33000; groundSegments.length=0; groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; player.x=3000; camera.x=2712; player.velX=0; player.y=world.groundY-player.height; keys.left=keys.right=false; milestoneBanner=null; window.__sky=drawSkyScenery; }")
+        await pg.evaluate("() => { Date.now=()=>5e6; Math.random=()=>0.5; skyMs=33000; groundSegments.length=0; groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; player.x=3000; camera.x=2712; player.velX=0; player.y=world.groundY-player.height; keys.left=keys.right=false; milestoneBanner=null; window.__sky=drawSkyScenery; if (typeof pcbAdvance === 'function') pcbAdvance=function(){}; }")   # round 21: freeze the animated floor so the two frames differ only by the sky
         for oc in (False, True):
             await pg.evaluate(f"() => {{ speedBoostTimer={480 if oc else 0}; if (!{str(oc).lower()}) speedBoostTimer=0; ringFullFlash=0; shotFlash=0; }}")
             on=await frame()

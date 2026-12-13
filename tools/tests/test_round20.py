@@ -41,7 +41,7 @@ def req(method, port, path, body=None, headers=None, host='127.0.0.1', raw=False
     except Exception: j = None
     return r.status, hd, j
 def rec(id, name='Tester', score=1000, **kw):
-    r = {'v': 2, 'id': id, 'name': name, 'score': score, 'bits': 10, 'dist': 100, 'mode': 'endless', 'level': 0, 'retries': 0, 'build': '20261213d', 'ts': int(time.time() * 1000)}
+    r = {'v': 2, 'id': id, 'name': name, 'score': score, 'bits': 10, 'dist': 100, 'mode': 'endless', 'level': 0, 'retries': 0, 'build': '20261213e', 'ts': int(time.time() * 1000)}
     r.update(kw); return r
 def top(port, **q):
     qs = '&'.join(f'{k}={v}' for k, v in q.items()); return req('GET', port, '/api/scores' + ('?' + qs if qs else ''))[2]
@@ -401,7 +401,7 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
-            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261213d', await pg.evaluate("BUILD_VER") == '20261213d'); await ctx.close()
+            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261213e', await pg.evaluate("BUILD_VER") == '20261213e'); await ctx.close()
             for t in (test_settings_ui, test_two_players, test_real_runs, test_offline_queue, test_never_stalls):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])
