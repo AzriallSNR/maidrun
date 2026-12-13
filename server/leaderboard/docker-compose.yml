@@ -1,0 +1,20 @@
+# docker compose up -d --build
+# The port is published on the server's LAN address only (LB_BIND), never on 0.0.0.0, so it cannot be reached from other networks.
+# Scores live in ./data/scores.json (a bind mount, so backups are just a file copy). The container runs as uid 1000:
+#   mkdir -p data && sudo chown 1000:1000 data
+services:
+  leaderboard:
+    build: .
+    image: maidrun-leaderboard:1
+    container_name: maidrun-leaderboard
+    restart: unless-stopped
+    ports:
+      - "${LB_BIND:-192.168.50.11}:${LB_PORT:-8787}:8787"
+    environment:
+      LAN_ALLOW: "${LAN_ALLOW:-private}"
+    volumes:
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

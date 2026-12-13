@@ -1,0 +1,14 @@
+{
+  "name": "maidrun-leaderboard",
+  "version": "1.0.0",
+  "description": "MAIDRUN shared home-LAN leaderboard (Node built-ins only)",
+  "private": true,
+  "license": "MIT",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

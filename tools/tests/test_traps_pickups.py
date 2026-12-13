@@ -206,8 +206,8 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
         await pg.evaluate('() => {' + COMMON + '}')
-        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261213c'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
-        check('build_20261213c_and_title_legend', info['ver'] and info['legend'], info)
+        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261213d'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
+        check('build_20261213d_and_title_legend', info['ver'] and info['legend'], info)
         check('opening_stretch_has_no_traps_terminals_or_pickups', info['start']==[0,0,0,0], info)
         # ---------- live game loop: real Down key and the touch PORT button ----------
         r=await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x); return true; }"); await pg.wait_for_timeout(150)

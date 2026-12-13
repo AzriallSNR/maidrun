@@ -1,0 +1,30 @@
+# Alternative to Docker. Install: see README.md ("Option B: systemd").
+[Unit]
+Description=MAIDRUN shared LAN leaderboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Scores are kept in /var/lib/maidrun-leaderboard/scores.json (created by StateDirectory, owned by a throw-away system user).
+DynamicUser=yes
+StateDirectory=maidrun-leaderboard
+Environment=PORT=8787 HOST=0.0.0.0 DATA_DIR=/var/lib/maidrun-leaderboard
+EnvironmentFile=-/etc/default/maidrun-leaderboard
+ExecStart=/usr/bin/node /opt/maidrun-leaderboard/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

@@ -165,7 +165,7 @@ async def test_cards(b):
     check('first death: asks for the name once', r[0] == 'block' and r[1] == '' and r[2] == 2, r)
     await pg.fill('#nameInput', 'Tester'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
     rec = await pg.evaluate("Leaderboard.all().find(r=>r.name==='Tester')")
-    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213c' and rec['ts'] > 0, rec)
+    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213d' and rec['ts'] > 0, rec)
     check('name stored locally', await pg.evaluate("localStorage.getItem('maidrunPlayer')") == 'Tester')
     rows = await pg.evaluate("[...document.querySelectorAll('#leaderboardList .lbRow')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
     check('leaderboard rows show score, bits and distance (header + 3 rows, legacy row has dashes)', len(rows) == 4 and '900' in rows[2] and '61' in rows[2] and '555m' in rows[2] and '\u2014' in rows[1], rows)
@@ -268,7 +268,7 @@ async def main():
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
             if ONLY_RESTART: await test_restart(b)
             else:
-                ctx, pg, _ = await new_page(b); check('build version 20261213c', await pg.evaluate("BUILD_VER") == '20261213c'); await ctx.close()
+                ctx, pg, _ = await new_page(b); check('build version 20261213d', await pg.evaluate("BUILD_VER") == '20261213d'); await ctx.close()
                 for t in (test_burst, test_corruption, test_glitch, test_death, test_cards, test_queue, test_restart):
                     try: await t(b)
                     except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])

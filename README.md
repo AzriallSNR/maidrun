@@ -36,6 +36,10 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## Next release
 
+- **A shared home leaderboard.** Everyone at home can now play against the same high-score table. A small server (`server/leaderboard/`, Node built-ins only, no `npm install`) keeps the scores in one JSON file on a machine on your network, and each copy of the game sends its runs there and shows the shared list. It is for the home LAN only: it answers private addresses only by default and must never be port-forwarded. Default port 8787. See `server/leaderboard/README.md` for Docker Compose and systemd installs, backup and reset.
+- **Set the server on the title screen.** Press **S** (or click the SCORES chip, top left) and enter the server address, e.g. `http://192.168.50.11:8787`. **Test** checks it, **use the home server** fills in the usual address, and **local only (clear)** switches sharing off. The default is empty, so a fresh install sends nothing anywhere; the address is kept on this device.
+- **A status chip.** SCORES: **ONLINE**, **OFFLINE (queued N)** or **LOCAL** shows on the title screen and on every leaderboard card. Online, the table is the shared list; offline, it is the last shared list plus this device's own runs. Requests have short timeouts and run in the background, so the game never waits for the network.
+- **Runs are never lost offline.** If the server is down or you are away from home, runs wait in a queue on the device and are sent automatically when the server answers again (retried every 20 seconds, on every new run, and when the network comes back). A Retry folder run updates its single shared row to the best score, and renaming yourself renames your shared rows. The server checks every record (name up to 16 characters, sane numbers, known mode), ignores duplicates by id and rate-limits each address lightly.
 - **Five folders, five bosses: the new main mode.** The run is no longer one endless stretch. FOLDERS mode takes the maid through Desktop, Downloads, Documents, Program Files and System32, each a fixed stretch (8,000 to 12,000 units) with its own colours for the sky, floor and accents. A title card types the folder's path on entry (`C:\Users\<your name>\Downloads`, `C:\Windows\System32`), and the HUD shows the folder and a progress bar to the boss. Each folder is harder than the last: more and faster viruses, wider and more frequent gaps, and traps that start earlier and come more often. The existing fairness rules (hazard spacing, reachable pickups and jumpable bridges) still apply, and the last stretch before each boss has no traps.
 - **Boss fights.** Each folder ends in a locked one-screen arena with a big virus guarding the exit folder: ADWARE.EXE, TROJAN.EXE, MACRO.DOCM, ROOTKIT.DLL and the final boss, MEGAVIRUS.SYS. Bosses have an HP bar and telegraphed attacks: a dash along a marked lane, lobbed malware packets with marked landing spots, a jump-and-slam shockwave you hop over, and spawned bugs. Each folder adds or sharpens attacks, and the final boss uses all four and gets faster below half HP. Stomps take 2 HP, punches 1 and lightning shots 2. Touching a boss with the FIREWALL up breaks the shield and takes 3 HP. OVERCLOCK slows a boss to 25%. Every attack can be dodged without power-ups. A beaten boss glitches apart into a big burst of bits, and the exit opens.
 - **Between folders.** Clearing a folder shows its time, bits collected, bugs squashed and skipped, peak corruption and score, then continues to the next folder. Score, bits and power-ups carry over, and corruption starts from zero in each folder. Beating System32 shows a victory screen, adds a 25,000-point bonus and ends the run with a SYSTEM CLEAN score card.
@@ -114,6 +118,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | M | Mute |
 | R | Restart |
 | ← / → on the title screen | Choose FOLDERS or ENDLESS |
+| S on the title screen | Score server settings (shared home leaderboard) |
 | F11 | Fullscreen (desktop app) |
 
 On the game-over screen, press **R** to restart, **M** to change maid or, in FOLDERS mode from Downloads onwards, **F** to retry the folder. High scores are saved locally: in browser localStorage, or in the app's user-data folder for the desktop build.
@@ -183,6 +188,7 @@ GitHub Actions (`.github/workflows/build.yml`) builds the Windows and Linux pack
 | Path | What |
 | --- | --- |
 | `game/` | The game: `index.html` plus `assets/Spritesheets/*.png` |
+| `server/leaderboard/` | The shared home-LAN leaderboard server (Node built-ins only) with Dockerfile, docker-compose.yml, systemd unit and its own README |
 | `desktop/main.js` | Electron wrapper (window, fit-to-window scaling, F11 fullscreen, no menu bar) |
 | `docker/` | nginx Dockerfile and config for the web version |
 | `tools/art/` | Sprite pipeline: maid frame cutter (`make_maid_frames.py`), virus frames, PCB floor tiles, maid designs |
