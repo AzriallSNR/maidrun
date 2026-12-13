@@ -1,6 +1,7 @@
 
 import asyncio, base64, io, json, os, subprocess, sys, time
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 from PIL import Image, ImageChops, ImageDraw
 BUILD=os.environ.get('MAIDRUN_BUILD','/workspace/sonic/maidrun-build'); OUT='/workspace/sonic/test-shots'; URL='http://127.0.0.1:8779/'
 TAG=os.environ.get('MAIDRUN_SHOT_TAG','after')

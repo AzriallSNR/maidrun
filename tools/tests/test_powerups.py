@@ -1,6 +1,7 @@
 
 import asyncio, json, subprocess, time
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 OUT='/workspace/sonic/test-shots'; URL='http://127.0.0.1:8777/'
 SAFE="() => { groundSegments.length=0; groundSegments.push({x:-100,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; lastGenX=1e9; keys.left=keys.right=false; player.velX=0; magnetTimer=0; shieldActive=0; speedBoostTimer=0; }"
 async def start(b, maid='mara'):

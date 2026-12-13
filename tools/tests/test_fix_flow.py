@@ -5,6 +5,7 @@ _os.makedirs(SHOTS_DIR, exist_ok=True)
 
 import asyncio, json, subprocess, time, sys
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 URL=sys.argv[1]; PFX=sys.argv[2]; SERVE=len(sys.argv)<=3
 OUT=SHOTS_DIR
 async def main():

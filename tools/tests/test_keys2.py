@@ -5,6 +5,7 @@ _os.makedirs(SHOTS_DIR, exist_ok=True)
 
 import asyncio, json, subprocess, time
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 PORT='8778'
 exec(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'test_keys.py')).read().split('async def main')[0])
 async def st(pg):

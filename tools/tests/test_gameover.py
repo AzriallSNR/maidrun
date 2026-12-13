@@ -5,6 +5,7 @@ _os.makedirs(SHOTS_DIR, exist_ok=True)
 
 import asyncio, json, subprocess, time
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 OUT=SHOTS_DIR
 async def state(pg):
     return await pg.evaluate("[gameState, gameOverChoicesOpen, goChoiceIndex, curMaid().id, document.getElementById('scoreOverlay').style.display, document.getElementById('scoreEntrySection').style.display, document.getElementById('gameOverChoices').style.display, score]")

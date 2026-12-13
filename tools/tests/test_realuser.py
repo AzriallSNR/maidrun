@@ -5,6 +5,7 @@ _os.makedirs(SHOTS_DIR, exist_ok=True)
 
 import asyncio, json, subprocess, time, sys
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 PORT=sys.argv[1] if len(sys.argv)>1 else '8771'
 PFX=sys.argv[2] if len(sys.argv)>2 else 'repro'
 URL=sys.argv[3] if len(sys.argv)>3 else f'http://127.0.0.1:{PORT}/'

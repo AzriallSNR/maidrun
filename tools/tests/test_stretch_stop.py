@@ -5,6 +5,7 @@ _os.makedirs(SHOTS_DIR, exist_ok=True)
 
 import asyncio, json, subprocess, time, sys, io
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 from PIL import Image
 import numpy as np
 TAG=sys.argv[1]; OUT=SHOTS_DIR

@@ -1,5 +1,6 @@
 import asyncio, json, subprocess, sys, time
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 # round 16 (20261212c): floppy / USB pickups, USB port terminals (inventory, auto-plug, buy with bits), corrupted-data traps,
 # bit-rot tiles, packet-loss bridges, OVERCLOCK timer scaling, and a 320-seed generator fairness sweep + an autopilot run.
 PORT='8783'; URL=f'http://127.0.0.1:{PORT}/'
@@ -206,8 +207,8 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
         await pg.evaluate('() => {' + COMMON + '}')
-        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261213e'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
-        check('build_20261213e_and_title_legend', info['ver'] and info['legend'], info)
+        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261213f'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
+        check('build_20261213f_and_title_legend', info['ver'] and info['legend'], info)
         check('opening_stretch_has_no_traps_terminals_or_pickups', info['start']==[0,0,0,0], info)
         # ---------- live game loop: real Down key and the touch PORT button ----------
         r=await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x); return true; }"); await pg.wait_for_timeout(150)

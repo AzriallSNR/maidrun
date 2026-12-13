@@ -3,6 +3,7 @@
 # usage: test_round18.py [port] [build_dir] [only_restart]   (build_dir/only_restart: run against another build, e.g. the rollback, to show the flash test catches the old bug)
 import asyncio, json, subprocess, sys, time
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8861'
 BUILD = sys.argv[2] if len(sys.argv) > 2 else '/workspace/sonic/maidrun-build'
 ONLY_RESTART = len(sys.argv) > 3
@@ -165,7 +166,7 @@ async def test_cards(b):
     check('first death: asks for the name once', r[0] == 'block' and r[1] == '' and r[2] == 2, r)
     await pg.fill('#nameInput', 'Tester'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
     rec = await pg.evaluate("Leaderboard.all().find(r=>r.name==='Tester')")
-    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213e' and rec['ts'] > 0, rec)
+    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213f' and rec['ts'] > 0, rec)
     check('name stored locally', await pg.evaluate("localStorage.getItem('maidrunPlayer')") == 'Tester')
     rows = await pg.evaluate("[...document.querySelectorAll('#leaderboardList .lbRow')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
     check('leaderboard rows show score, bits and distance (header + 3 rows, legacy row has dashes)', len(rows) == 4 and '900' in rows[2] and '61' in rows[2] and '555m' in rows[2] and '\u2014' in rows[1], rows)
@@ -268,7 +269,7 @@ async def main():
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
             if ONLY_RESTART: await test_restart(b)
             else:
-                ctx, pg, _ = await new_page(b); check('build version 20261213e', await pg.evaluate("BUILD_VER") == '20261213e'); await ctx.close()
+                ctx, pg, _ = await new_page(b); check('build version 20261213f', await pg.evaluate("BUILD_VER") == '20261213f'); await ctx.close()
                 for t in (test_burst, test_corruption, test_glitch, test_death, test_cards, test_queue, test_restart):
                     try: await t(b)
                     except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])

@@ -1,5 +1,6 @@
 import asyncio, json, subprocess, sys, time, io, base64
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 from PIL import Image, ImageChops
 # round 15: 1.3x playable maids (sprite + hitbox) and the animated sky scenery.
 # Baselines (apex / airtime / max gap) were measured on the v0.3.3 build with the same SIM helper: physics must be unchanged.

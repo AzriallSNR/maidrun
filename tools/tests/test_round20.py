@@ -41,7 +41,7 @@ def req(method, port, path, body=None, headers=None, host='127.0.0.1', raw=False
     except Exception: j = None
     return r.status, hd, j
 def rec(id, name='Tester', score=1000, **kw):
-    r = {'v': 2, 'id': id, 'name': name, 'score': score, 'bits': 10, 'dist': 100, 'mode': 'endless', 'level': 0, 'retries': 0, 'build': '20261213e', 'ts': int(time.time() * 1000)}
+    r = {'v': 2, 'id': id, 'name': name, 'score': score, 'bits': 10, 'dist': 100, 'mode': 'endless', 'level': 0, 'retries': 0, 'build': '20261213f', 'ts': int(time.time() * 1000)}
     r.update(kw); return r
 def top(port, **q):
     qs = '&'.join(f'{k}={v}' for k, v in q.items()); return req('GET', port, '/api/scores' + ('?' + qs if qs else ''))[2]
@@ -173,6 +173,7 @@ def test_server_limits():
 
 # ---------------------------------------------------------------- browser
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 STATIC = BASE + 5; LB = BASE + 6; LB2 = BASE + 7
 def url(port, host='127.0.0.1'): return f'http://{host}:{port}'
 async def new_player(b, name, server=None, mode='endless', extra='', seed=None, origin=None):
@@ -401,7 +402,7 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
-            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261213e', await pg.evaluate("BUILD_VER") == '20261213e'); await ctx.close()
+            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261213f', await pg.evaluate("BUILD_VER") == '20261213f'); await ctx.close()
             for t in (test_settings_ui, test_two_players, test_real_runs, test_offline_queue, test_never_stalls):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])

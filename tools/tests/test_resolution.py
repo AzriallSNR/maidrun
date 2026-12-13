@@ -1,5 +1,6 @@
 import asyncio, json, subprocess, sys, time, io
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 from PIL import Image
 # round 14: 16:9 logical view (960x540), canvas backing store = CSS size x devicePixelRatio, letterboxing, pointer mapping, no empty bands.
 OUT='/workspace/sonic/test-shots'; PORT='8781'; URL=f'http://127.0.0.1:{PORT}/'

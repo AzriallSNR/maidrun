@@ -1,5 +1,6 @@
 import asyncio, subprocess, sys, time
 from playwright.async_api import async_playwright
+import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 # round 17 (20261213a): viruses no longer drop power-ups, OVERCLOCK slows every virus to 25%
 # (eased over 0.25 s) while the maid, sky/drop/bit-rot/bridge timing keep their old behaviour.
 PORT='8787'; URL=f'http://127.0.0.1:{PORT}/'
@@ -190,7 +191,7 @@ async def main():
         await pg.add_init_script("localStorage.setItem('maidrunMaid','suki'); localStorage.setItem('maidrunMode','endless');")
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
-        check('build_20261213e', await pg.evaluate("document.documentElement.innerHTML.includes('20261213e')"))
+        check('build_20261213f', await pg.evaluate("document.documentElement.innerHTML.includes('20261213f')"))
         await pg.evaluate('() => {' + COMMON + '}')
         k=await pg.evaluate(KILLS)
         print('  kills', k, flush=True)
