@@ -70,7 +70,7 @@ async def main():
             await pg.keyboard.press('p'); await pg.wait_for_timeout(200)
             report['paused']=await pg.evaluate('gamePaused'); await c.screenshot(path=f'{OUT}/07_paused.png')
             await pg.keyboard.press('p'); await pg.wait_for_timeout(100); report['unpaused']=not await pg.evaluate('gamePaused')
-            await pg.keyboard.press('r'); await pg.wait_for_timeout(200); report['restart_fade']=await pg.evaluate('fadeState.active')
+            await pg.keyboard.press('r'); await pg.wait_for_timeout(30); report['restart_fade']=await pg.evaluate('fadeState.active')   # round 18: the fade-in after a restart lasts 10 frames
             await pg.wait_for_timeout(2500)
             # die test: collide with patroller
             await pg.evaluate('''() => { patrollers.push({x: player.x+4, y: world.groundY-30, width:30, height:30, minX: player.x-50, maxX: player.x+100, speed:0, dir:1}); }''')

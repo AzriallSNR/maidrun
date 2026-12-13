@@ -34,6 +34,14 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
+## Next release
+
+- **Squashed viruses burst into bits.** Every virus you stomp, punch, shoot or burn with the FIREWALL pops into 5–6 bits (7–8 for brutes and flyers). The bits scatter for a moment, then fly to the maid and are collected automatically within a second, so none can be missed.
+- **Corruption meter.** A virus that slips off the screen behind you adds 20% corruption; squashing one takes 10% off. It also fades very slowly by itself (0.5% a second) but not while it is full. A meter beside the bit counter shows it, and the screen gets progressively glitchier as it rises: scanline tears, an RGB split and flicker, kept subtle enough that pits and traps stay readable. At 100% your bits drain at one per quarter of a second until you squash a virus. It starts again from zero every run.
+- **Score cards show score, bits and distance.** The game-over screen and the high-score table list name, score, bits collected and distance for every run, with your latest run highlighted. The game asks for your name once, remembers it, and you can change it from the title screen (**N** or tap the name) or from the game-over screen. Scores are still stored on this device; the score records and leaderboard code are laid out so a shared home-network leaderboard can be added next, with scores queued while it is unreachable.
+- **A proper death animation.** Instead of an instant game over, the maid glitches, tears into sliced pixels and breaks apart into 0s and 1s over about a second, with a short burst of screen corruption, before the score card appears. Keys pressed during it are ignored.
+- **Restart no longer flashes the old screen.** Pressing restart used to start a one-second fade over the frozen last frame of your previous run before the new run was set up, so you saw the old screen again. The new run is now set up at the instant you press restart and fades in from black in a fraction of a second.
+
 ## What's new
 
 ### v0.3.6

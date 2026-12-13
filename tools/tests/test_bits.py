@@ -58,7 +58,7 @@ async def main():
         await pg.evaluate("ringCount=3"); await pg.keyboard.press('c'); await pg.wait_for_timeout(80)
         st=await pg.evaluate("[ringCount, ringDenyTimer>0, castState.timer, scorePopups.map(s=>s.text).filter(t=>/NEED/.test(t))]")
         check('denied_under_4', st[0]==3 and st[1] and st[2]==0 and st[3]==['NEED 4 BITS'], st)
-        await pg.evaluate("ringCount=4"); await pg.wait_for_timeout(600); await pg.keyboard.press('c'); await pg.wait_for_timeout(80)
+        await pg.evaluate("ringCount=4; burstBits.length=0; patrollers.length=0; brutes.length=0; flyers.length=0;"); await pg.wait_for_timeout(600); await pg.keyboard.press('c'); await pg.wait_for_timeout(80)
         check('exactly_4_fires', await pg.evaluate("ringCount")==0, await pg.evaluate("ringCount"))
         # 100 no longer resets to 0; higher milestones chain
         await pg.wait_for_timeout(400)

@@ -30,9 +30,10 @@ async def pick(pg, maid_id):
     await pg.evaluate(f"chooseMaid({idx})")
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2500)
 async def die(pg, score):
+    await pg.evaluate("localStorage.removeItem('maidrunPlayer')")   # round 18: the name is asked once; each test death plays a new player
     await pg.evaluate(f"score={score}")
     await pg.evaluate("() => { player.hurtTimer=0; shieldActive=0; patrollers.push({x: player.x+2, y: world.groundY-30, width:30, height:30, minX: player.x-50, maxX: player.x+100, speed:0, dir:1}); }")
-    await pg.wait_for_timeout(1000)
+    await pg.wait_for_timeout(1800)
 async def main():
     srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd=GAME_DIR,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     out={}
