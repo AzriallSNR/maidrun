@@ -77,9 +77,9 @@ UNIT = r'''
     out.bridgeGoneFalls = !cross(BRIDGE_SOLID+BRIDGE_WARN, false, WALK_SPEED);
   }
   // ---- USB port terminals ----
-  { SAFE(); usbCount=2; const t=TERM(player.x); STEP(1); const a={usb:usbCount, used:t.used, via:t.via, plug:t.plug}; STEP(PLUG_FRAMES); a.granted=t.granted; a.active=t.granted && ACTIVE(t.granted);
+  { SAFE(); usbCount=2; const t=TERM(player.x); STEP(1); const a={usb:usbCount, used:t.used, via:t.via, plug:t.plug}; STEP(PLUG_FRAMES); a.chooser=!!portChoice; STEP(PORT_CHOICE_FRAMES + 1); a.granted=t.granted; a.active=t.granted && ACTIVE(t.granted);
     STEP(30); a.usbAfter=usbCount; out.autoPlug=a; }
-  { SAFE(); ringCount=42; const t=TERM(player.x); keys.buyPressed=true; STEP(1); const a={bits:ringCount, used:t.used, via:t.via}; STEP(PLUG_FRAMES); a.granted=t.granted; a.active=t.granted && ACTIVE(t.granted);
+  { SAFE(); ringCount=42; const t=TERM(player.x); keys.buyPressed=true; STEP(1); const a={bits:ringCount, used:t.used, via:t.via}; STEP(PLUG_FRAMES); a.chooser=!!portChoice; a.bitsWhileChoosing=ringCount; STEP(PORT_CHOICE_FRAMES + 1); a.bits=ringCount; a.granted=t.granted; a.active=t.granted && ACTIVE(t.granted);
     keys.buyPressed=true; STEP(1); a.bitsAfterSecondPress=ringCount; out.buyEnough=a; }
   { SAFE(); ringCount=12; const t=TERM(player.x); keys.buyPressed=true; STEP(1); out.buyNotEnough={bits:ringCount, used:t.used, deny:t.deny, pu:!!(magnetTimer||shieldActive||speedBoostTimer)}; }
   { SAFE(); ringCount=42; const t=TERM(player.x+400); keys.buyPressed=true; STEP(1); out.buyAway={bits:ringCount, used:t.used, cleared:!keys.buyPressed}; }
@@ -206,26 +206,33 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
         await pg.evaluate('() => {' + COMMON + '}')
-        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261212c'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
-        check('build_20261212c_and_title_legend', info['ver'] and info['legend'], info)
+        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261213a'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
+        check('build_20261213a_and_title_legend', info['ver'] and info['legend'], info)
         check('opening_stretch_has_no_traps_terminals_or_pickups', info['start']==[0,0,0,0], info)
         # ---------- live game loop: real Down key and the touch PORT button ----------
         r=await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x); return true; }"); await pg.wait_for_timeout(150)
         await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(700)
-        r=await pg.evaluate("() => ({bits:ringCount, used:terminals[0]&&terminals[0].used, via:terminals[0]&&terminals[0].via, granted:terminals[0]&&terminals[0].granted, state:gameState})")
-        check('down_key_buys_from_terminal_live', r['bits']==12 and r['used'] and r['via']=='bits' and r['granted'] in ('magnet','shield','speed') and r['state']=='playing', r)
+        mid=await pg.evaluate("() => ({open: !!portChoice, via: portChoice && portChoice.via, bits: ringCount})")
+        await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+        r=await pg.evaluate("() => ({bits:ringCount, used:terminals[0]&&terminals[0].used, via:terminals[0]&&terminals[0].via, granted:terminals[0]&&terminals[0].granted, state:gameState, open: !!portChoice})")
+        check('down_key_buys_from_terminal_live', mid['open'] and mid['via']=='bits' and mid['bits']==42 and r['bits']==12 and r['used'] and r['via']=='bits' and r['granted'] in ('magnet','shield','speed') and r['state']=='playing' and not r['open'], [mid, r])
         await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x+600); }"); await pg.wait_for_timeout(150)
         hidden_away=await pg.evaluate("() => document.querySelector('#touchControls [data-k=buy]').style.display")
         await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x); }"); await pg.wait_for_timeout(150)
         shown=await pg.evaluate("() => document.querySelector('#touchControls [data-k=buy]').style.display")
         await pg.evaluate("() => { const b=document.querySelector('#touchControls [data-k=buy]'); b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); b.dispatchEvent(new MouseEvent('mouseup',{bubbles:true})); }")
         await pg.wait_for_timeout(700)
+        opened=await pg.evaluate("() => !!portChoice")
+        await pg.keyboard.press('2'); await pg.wait_for_timeout(200)
         r=await pg.evaluate("() => ({bits:ringCount, used:terminals[0].used, via:terminals[0].via, granted:terminals[0].granted, btn: document.querySelector('#touchControls [data-k=buy]').style.display})")
+        r['opened']=opened
         check('touch_port_button_shown_only_at_terminal', hidden_away=='none' and shown=='', [hidden_away, shown])
-        check('touch_port_button_buys', r['bits']==12 and r['used'] and r['via']=='bits' and r['granted'] and r['btn']=='none', r)
+        check('touch_port_button_buys', r['opened'] and r['bits']==12 and r['used'] and r['via']=='bits' and r['granted'] and r['btn']=='none', r)
         await pg.evaluate("() => { SAFE(); usbCount=1; TERM(player.x+20); }"); await pg.wait_for_timeout(120)
-        r=await pg.evaluate("() => ({btn: document.querySelector('#touchControls [data-k=buy]').style.display, usb: usbCount, used: terminals[0].used})")
-        check('auto_plug_live_no_button_needed', r['usb']==0 and r['used'], r)
+        await pg.wait_for_timeout(600)
+        r=await pg.evaluate("() => ({btn: document.querySelector('#touchControls [data-k=buy]').style.display, usb: usbCount, used: terminals[0].used, open: !!portChoice, via: portChoice && portChoice.via})")
+        check('auto_plug_live_no_button_needed', r['usb']==0 and r['used'] and r['open'] and r['via']=='usb', r)
+        await pg.keyboard.press('Escape'); await pg.keyboard.press('1'); await pg.wait_for_timeout(150)
         # ---------- frozen loop: deterministic unit checks ----------
         await pg.evaluate("() => { window.requestAnimationFrame = () => 0; }"); await pg.wait_for_timeout(100)
         u=await pg.evaluate(UNIT)
@@ -248,9 +255,9 @@ async def main():
         check('bridge_crossable_on_foot_in_window', u['bridgeWalkFromSolidStart'] and u['bridgeWalkWindow']['ok'] and u['bridgeWalkWindow']['lastSafe']>=60, [u['bridgeWalkFromSolidStart'], u['bridgeWalkWindow']])
         check('bridge_gap_jumpable_at_any_phase', u['bridgeJumpAnyPhase'] and u['bridgeJumpAnyPhaseSlow'] and u['bridgeGoneFalls'], [u['bridgeJumpAnyPhase'], u['bridgeJumpAnyPhaseSlow'], u['bridgeGoneFalls']])
         a=u['autoPlug']
-        check('usb_auto_plug_at_terminal', a['usb']==1 and a['used'] and a['via']=='usb' and a['plug']>0 and a['granted'] and a['active'] and a['usbAfter']==1, a)
+        check('usb_auto_plug_at_terminal', a['usb']==1 and a['used'] and a['via']=='usb' and a['plug']>0 and a['chooser'] and a['granted'] and a['active'] and a['usbAfter']==1, a)
         a=u['buyEnough']
-        check('buy_with_enough_bits', a['bits']==12 and a['used'] and a['via']=='bits' and a['granted'] and a['active'] and a['bitsAfterSecondPress']==12, a)
+        check('buy_with_enough_bits', a['chooser'] and a['bitsWhileChoosing']==42 and a['bits']==12 and a['used'] and a['via']=='bits' and a['granted'] and a['active'] and a['bitsAfterSecondPress']==12, a)
         a=u['buyNotEnough']
         check('buy_without_enough_bits_denied', a['bits']==12 and not a['used'] and a['deny']>0 and not a['pu'], a)
         check('buy_needs_terminal_and_never_automatic', u['buyAway']=={'bits':42,'used':False,'cleared':True} and u['noAutoBuy'], [u['buyAway'], u['noAutoBuy']])

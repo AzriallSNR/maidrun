@@ -34,6 +34,14 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
+## Next release
+
+- **Viruses no longer drop power-ups.** Power-ups dropped by killed viruses couldn't be picked up (since the maids grew bigger, a drop lying on the floor was out of reach of the old pickup check), and there are now enough floppies and USB sticks on the track to get power-ups anyway. Floppies, USB sticks and bits are collected normally when you run past them.
+- **OVERCLOCK slows viruses to a quarter of their normal speed** (75% slower, was half speed), so the slow-down is easy to see. It eases in and out over a quarter of a second. The maid, her jumps and her shots are unchanged, and the sky, bit-rot and bridge timing still slow to half speed as before.
+- **FIREWALL looks like fire.** The orange bubble is replaced by a subtle fire around the maid: small flickering flames and rising embers in orange, red and yellow that hug her outline, so she stays clearly visible. When the FIREWALL breaks on a hit, it bursts into flames and embers instead of popping. Gameplay is unchanged.
+- **Pickups stay clear of hazards.** Floppies and USB sticks are never placed over a gap and always keep at least 160 units from corrupted data, bit-rot tiles, packet-loss bridges and their gaps, pits, and viruses (including the stretch a virus patrols). The old "reward" pickup floating over corrupted patches and the pickups over gaps are gone.
+- **Choose your power-up at a USB port.** Plugging in a USB stick, or pressing ↓ / S to buy for 30 bits, now opens a small chooser above the terminal with WI-FI, FIREWALL and OVERCLOCK. Pick with **1**, **2** or **3**, with **←/→** and **Enter/Space**, or by tapping an icon on touch screens. If you don't choose within 3 seconds, it picks a power-up you don't already have. Choosing a power-up you already have tops up its time; FIREWALL is greyed out while it's already armed. The game pauses while the chooser is open. When buying, the 30 bits are only charged when you confirm, and **Esc** cancels the purchase.
+
 ## What's new
 
 ### v0.3.5
@@ -87,6 +95,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | Z | Punch |
 | C | Lightning shot (costs 4 bits) |
 | ↓ or S | Use a USB port terminal: buy a power-up for 30 bits (carried USB sticks plug in automatically) |
+| 1 / 2 / 3, ← → + Enter / Space, Esc | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK, move and confirm, cancel a purchase |
 | P | Pause |
 | M | Mute |
 | R | Restart |

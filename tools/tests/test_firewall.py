@@ -76,10 +76,10 @@ async def main():
                     check('fw_'+tag, (not r['enemyAlive']) and not r['dead'] and r['shield']==1 and r['blocks']==0 and r['invuln']==0 and r['scoreGain']>=100, r)
                 else:
                     check('fw_'+tag, (not r['enemyAlive']) and not r['dead'] and r['shield']==0 and r['blocks']==1 and r['invuln']>=58 and r['scoreGain']>=100 and r['corpses']>=1 and r['fx']>5, r)
-        # ---- kill effects include the normal 30 % power-up drop (forced roll here) ----
+        # ---- round 17: viruses no longer drop power-ups (forced roll here) ----
         await fresh(pg)
         r=await pg.evaluate("""() => { window.__dropRoll=0.0; const out=window.__contact('ground','side',false); window.__dropRoll=undefined; return {out, drops:powerups.length}; }""")
-        check('fw_kill_can_drop_powerup', r['drops']>=1 and not r['out']['dead'], r)
+        check('fw_kill_never_drops_powerup', r['drops']==0 and not r['out']['dead'], r)
         await fresh(pg)
         # ---- grace window: same spot, a fresh overlapping enemy of each type is ignored for 1 s, then kills ----
         for kind in ('ground','brute','flyer'):

@@ -60,21 +60,21 @@ async def main():
           const jump=(oc)=>{ player.velX=0; player.y=world.groundY-player.height; player.onGround=true; speedBoostTimer=oc?480:0; keys.jumpPressed=true; keys.jump=true; let top=1e9; for(let i=0;i<50;i++){ update(); top=Math.min(top,player.y); if(i==20) keys.jump=false; } keys.jump=false; speedBoostTimer=0; for(let i=0;i<60;i++) update(); return top; };
           return [jump(false), jump(true)]; }""")
         check('maid_jump_same_during_overclock', r[0]==r[1], r)
-        # ---- every enemy type moves half as far per frame ----
+        # ---- every enemy type moves a quarter as far per frame (round 17: OVERCLOCK viruses at 25%, was 50%) ----
         r=await pg.evaluate("""() => {
           const mk=()=>{ patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; const x=player.x+300;
             patrollers.push({x,y:world.groundY-30,width:30,height:30,minX:x-1,maxX:x+9000,speed:2,dir:1});
             brutes.push({x,y:world.groundY-40,width:44,height:40,minX:x-1,maxX:x+9000,speed:3,dir:1});
             flyers.push({x,baseY:world.groundY-120,y:world.groundY-120,width:30,height:26,minX:x-1,maxX:x+9000,speed:2,dir:1,phase:0});
             powerups.push({x:player.x+100,y:world.groundY-300,width:14,height:14,type:'magnet',velY:0,bobOff:0,timer:480,grounded:false}); };
-          const sim=(oc)=>{ mk(); speedBoostTimer=oc?480:0; const p0=patrollers[0].x,b0=brutes[0].x,f0=flyers[0].x,c0=worldClockMs,u0=powerups[0].y; const ys=[];
-            for(let i=0;i<30;i++){ update(); ys.push(flyers[0].y); } const o={p:patrollers[0].x-p0,b:brutes[0].x-b0,f:flyers[0].x-f0,clock:worldClockMs-c0,drop:powerups[0].y-u0,fy:Math.abs(flyers[0].y-(flyers[0].baseY+Math.sin(worldClockMs/1000*2.2+flyers[0].phase)*14))}; speedBoostTimer=0; return o; };
+          const sim=(oc)=>{ mk(); speedBoostTimer=oc?480:0; virusScaleCur=oc?0.25:1; /* round 17: start eased-in so the 30-frame window measures the steady 25% */ const p0=patrollers[0].x,b0=brutes[0].x,f0=flyers[0].x,c0=worldClockMs,u0=powerups[0].y; const ys=[];
+            for(let i=0;i<30;i++){ update(); ys.push(flyers[0].y); } const o={p:patrollers[0].x-p0,b:brutes[0].x-b0,f:flyers[0].x-f0,clock:worldClockMs-c0,drop:powerups[0].y-u0,fy:Math.abs(flyers[0].y-(flyers[0].baseY+Math.sin(virusClockMs/1000*2.2+flyers[0].phase)*14))}; speedBoostTimer=0; return o; };
           const n=sim(false), o=sim(true); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; return {n,o}; }""")
         n,o=r['n'],r['o']
-        check('patroller_half_speed', abs(o['p']/n['p']-0.5)<0.01, [n['p'],o['p']])
-        check('brute_half_speed', abs(o['b']/n['b']-0.5)<0.01, [n['b'],o['b']])
-        check('flyer_half_speed_x', abs(o['f']/n['f']-0.5)<0.01, [n['f'],o['f']])
-        check('flyer_hover_bob_follows_world_clock', n['fy']<1e-6 and o['fy']<1e-6, [n['fy'],o['fy']])
+        check('patroller_quarter_speed', abs(o['p']/n['p']-0.25)<0.01, [n['p'],o['p']])
+        check('brute_quarter_speed', abs(o['b']/n['b']-0.25)<0.01, [n['b'],o['b']])
+        check('flyer_quarter_speed_x', abs(o['f']/n['f']-0.25)<0.01, [n['f'],o['f']])
+        check('flyer_hover_bob_follows_virus_clock', n['fy']<1e-6 and o['fy']<1e-6, [n['fy'],o['fy']])
         check('enemy_animation_clock_half', abs(o['clock']/n['clock']-0.5)<0.01, [n['clock'],o['clock']])
         check('falling_drop_slowed', o['drop']<n['drop']*0.4, [n['drop'],o['drop']])
         # not applied during death or fade
