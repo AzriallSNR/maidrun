@@ -191,7 +191,7 @@ async def main():
         await pg.add_init_script("localStorage.setItem('maidrunMaid','suki'); localStorage.setItem('maidrunMode','endless');")
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
-        check('build_20261213f', await pg.evaluate("document.documentElement.innerHTML.includes('20261213f')"))
+        check('build_20261213g', await pg.evaluate("document.documentElement.innerHTML.includes('20261213g')"))
         await pg.evaluate('() => {' + COMMON + '}')
         k=await pg.evaluate(KILLS)
         print('  kills', k, flush=True)

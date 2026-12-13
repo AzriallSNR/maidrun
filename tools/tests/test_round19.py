@@ -47,7 +47,7 @@ TO_ARENA = """(a) => { const [i, extra] = a; releaseAllKeys(); deathState.active
 async def test_modes_title(b):
     ctx, pg, errs = await new_page(b)
     r = await pg.evaluate("[BUILD_VER, gameMode, titleMode, localStorage.getItem('maidrunMode')]")
-    check('build version 20261213f, Folders is the default mode', r[0] == '20261213f' and r[1] == 'folders' and r[2] == 'folders', r)
+    check('build version 20261213g, Folders is the default mode', r[0] == '20261213g' and r[1] == 'folders' and r[2] == 'folders', r)
     await pg.keyboard.press('ArrowRight'); r1 = await pg.evaluate("[titleMode, localStorage.getItem('maidrunMode')]")
     await pg.keyboard.press('ArrowLeft'); r2 = await pg.evaluate("[titleMode, localStorage.getItem('maidrunMode')]")
     check('title: Left/Right switch FOLDERS <-> ENDLESS and remember it', r1 == ['endless', 'endless'] and r2 == ['folders', 'folders'], [r1, r2])

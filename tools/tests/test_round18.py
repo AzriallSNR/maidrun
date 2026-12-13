@@ -166,7 +166,7 @@ async def test_cards(b):
     check('first death: asks for the name once', r[0] == 'block' and r[1] == '' and r[2] == 2, r)
     await pg.fill('#nameInput', 'Tester'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
     rec = await pg.evaluate("Leaderboard.all().find(r=>r.name==='Tester')")
-    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213f' and rec['ts'] > 0, rec)
+    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213g' and rec['ts'] > 0, rec)
     check('name stored locally', await pg.evaluate("localStorage.getItem('maidrunPlayer')") == 'Tester')
     rows = await pg.evaluate("[...document.querySelectorAll('#leaderboardList .lbRow')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
     check('leaderboard rows show score, bits and distance (header + 3 rows, legacy row has dashes)', len(rows) == 4 and '900' in rows[2] and '61' in rows[2] and '555m' in rows[2] and '\u2014' in rows[1], rows)
@@ -178,19 +178,19 @@ async def test_cards(b):
     await pg.evaluate("() => restartRun()"); await pg.wait_for_timeout(50)
     await die_with(pg, 400, 20, 100)
     r = await pg.evaluate("[document.getElementById('scoreEntrySection').style.display, gameOverChoicesOpen, Leaderboard.all().filter(r=>r.name==='Tester').length]")
-    check('second death: no prompt, record filed under the stored name', r[0] == 'none' and r[1] and r[2] == 2, r)
+    check('second death: no prompt; round 23: one row per player, the lower 400 run is ignored (still one Tester row)', r[0] == 'none' and r[1] and r[2] == 1, r)
     await pg.evaluate("() => restartRun()"); await pg.wait_for_timeout(50)
     await die_with(pg, 0, 0, 0)
     r = await pg.evaluate("[gameOverChoicesOpen, Leaderboard.all().length]")
-    check('score 0: card shows, nothing filed', r[0] and r[1] == 4, r)
+    check('score 0: card shows, nothing filed', r[0] and r[1] == 3, r)
     # name editing from the game-over screen renames this run
     await pg.evaluate("() => restartRun()"); await pg.wait_for_timeout(50)
     await die_with(pg, 450, 10, 50)
     await pg.keyboard.press('n'); await pg.wait_for_timeout(100)
     check('N on the game-over card opens the name editor', await pg.evaluate("nameEditOpen"))
     await pg.fill('#nameEditInput', 'Renamed'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(150)
-    r = await pg.evaluate("[getPlayerName(), Leaderboard.all().some(r=>r.name==='Renamed'&&r.score===450), nameEditOpen, gameOverChoicesOpen]")
-    check('rename from the game-over card updates name and this run', r == ['Renamed', True, False, True], r)
+    r = await pg.evaluate("[getPlayerName(), Leaderboard.all().some(r=>r.name==='Renamed'&&r.score===900)&&!Leaderboard.all().some(r=>r.name==='Tester'), nameEditOpen, gameOverChoicesOpen]")
+    check('rename from the game-over card renames the player (round 23: the one row, best 900)', r == ['Renamed', True, False, True], r)
     # title screen: N / tap opens the editor; typing a space never starts the game
     await pg.evaluate("() => { document.getElementById('scoreOverlay').style.display='none'; closeGameOverChoices(); gamePaused=false; gameState='title'; }")
     await pg.keyboard.press('n'); await pg.wait_for_timeout(100)
@@ -205,7 +205,7 @@ async def test_cards(b):
     check('title: tapping the player chip opens the editor', await pg.evaluate("nameEditOpen"))
     await pg.keyboard.press('Escape')
     await pg.evaluate("() => viewHighScores()")
-    check('title high scores table has the new columns', await pg.evaluate("document.querySelector('#leaderboardList .lbHead').innerText.replace(/\\s+/g,' ')") == '# NAME SCORE BITS REACHED')   # round 19: DIST became REACHED (folder, or metres for Endless)
+    check('title high scores table has the new columns', await pg.evaluate("document.querySelector('#leaderboardList .lbHead').innerText.replace(/\\s+/g,' ')") == '# PLAYER MAID SCORE BITS REACHED')   # round 19: DIST became REACHED (folder, or metres for Endless)
     check('no page errors (cards)', not errs, errs[:2]); await ctx.close()
 
 async def test_queue(b):
@@ -269,7 +269,7 @@ async def main():
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
             if ONLY_RESTART: await test_restart(b)
             else:
-                ctx, pg, _ = await new_page(b); check('build version 20261213f', await pg.evaluate("BUILD_VER") == '20261213f'); await ctx.close()
+                ctx, pg, _ = await new_page(b); check('build version 20261213g', await pg.evaluate("BUILD_VER") == '20261213g'); await ctx.close()
                 for t in (test_burst, test_corruption, test_glitch, test_death, test_cards, test_queue, test_restart):
                     try: await t(b)
                     except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])

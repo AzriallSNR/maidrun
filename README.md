@@ -34,6 +34,12 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
+## Next release
+
+- **One score per player.** The leaderboard now keeps one row per player: their best run. A new run only replaces it when its score is higher, so if you score 800 and then 400, the 400 is ignored; if Jacen then scores 1000, he moves to first place. A player is the name (capital letters and spaces at the ends do not matter: "Jacen" and "jacen " are the same player), ties go to whoever got the score first, and the game-over card says what happened: "#1! YOU TAKE FIRST PLACE", "NEW BEST!" or "LOWER SCORE IGNORED, your best stays 800". It works the same on this device and on the shared home server; an old table is tidied to the best run per name the first time the new version starts (a copy of the old list is kept).
+- **The maid on every row.** Each row shows the maid the player used: a small portrait next to the name, plus the maid's name (Mara-Jade, Kurumi, Lexi...). Older scores that have no maid show a dash.
+- **Home server 1.1.0.** The leaderboard server keeps one row per player too, validates the maid, and on its first start folds an existing `scores.json` down to the best run per name (the original is kept as `scores.json.pre-r23.bak`). To update it, replace `server.js` and restart; see `server/leaderboard/README.md`. Older games keep working against it, and the new game also works against a 1.0.0 server.
+
 ## What's new
 
 ### v0.3.8

@@ -31,7 +31,7 @@ async def test_first_launch(b):
     s = await st(pg)
     check('fresh profile: the intro plays by itself on first launch (gameState intro, from launch)', s['active'] and s['from'] == 'launch' and s['starts'] == 1, s)
     check('the seen flag is stored (maidrunIntroSeen = 1)', await pg.evaluate("localStorage.getItem('maidrunIntroSeen')") == '1')
-    check('build version 20261213f', await pg.evaluate('BUILD_VER') == '20261213f')
+    check('build version 20261213g', await pg.evaluate('BUILD_VER') == '20261213g')
     await pg.wait_for_timeout(1500); s2 = await st(pg)
     check('the intro clock follows real time (about 1.5 s later)', 1.2 < s2['t'] - s['t'] < 2.0, [s['t'], s2['t']])
     # second launch: same profile (reload) -> straight to the title

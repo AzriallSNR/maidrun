@@ -41,7 +41,7 @@ def req(method, port, path, body=None, headers=None, host='127.0.0.1', raw=False
     except Exception: j = None
     return r.status, hd, j
 def rec(id, name='Tester', score=1000, **kw):
-    r = {'v': 2, 'id': id, 'name': name, 'score': score, 'bits': 10, 'dist': 100, 'mode': 'endless', 'level': 0, 'retries': 0, 'build': '20261213f', 'ts': int(time.time() * 1000)}
+    r = {'v': 2, 'id': id, 'name': name, 'score': score, 'bits': 10, 'dist': 100, 'mode': 'endless', 'level': 0, 'retries': 0, 'build': '20261213g', 'ts': int(time.time() * 1000)}
     r.update(kw); return r
 def top(port, **q):
     qs = '&'.join(f'{k}={v}' for k, v in q.items()); return req('GET', port, '/api/scores' + ('?' + qs if qs else ''))[2]
@@ -102,8 +102,8 @@ def test_server():
     for i, (sc, bits, mode) in enumerate([(500, 1, 'folders'), (500, 9, 'folders'), (500, 9, 'endless'), (9000, 0, 'endless'), (2500, 3, 'folders'), (700, 2, 'endless'), (1, 1, 'endless')]):
         req('POST', P, '/api/scores', rec(f'ord{i:05d}', f'P{i}', sc, bits=bits, mode=mode, ts=now - 1000 + i))
     allr = top(P, limit=100)['scores']
-    key = [(-r['score'], -r['bits'], r['ts']) for r in allr]
-    check('top-N is ordered best first (score, then bits, then oldest)', key == sorted(key) and allr[0]['score'] == 9000, [(r['name'], r['score'], r['bits']) for r in allr[:6]])
+    key = [(-r['score'], r['ts']) for r in allr]       # round 23: ties go to whoever got the score first (bits no longer break ties)
+    check('top-N is ordered best first (score, then oldest)', key == sorted(key) and allr[0]['score'] == 9000, [(r['name'], r['score'], r['bits']) for r in allr[:6]])
     t3 = top(P, limit=3)
     check('limit=3 returns exactly the 3 best', t3['count'] == 3 and [r['score'] for r in t3['scores']] == [r['score'] for r in allr[:3]], t3['count'])
     check('default limit is 10 and limit is capped at 100', len(top(P)['scores']) == min(10, len(allr)) and top(P, limit=100000)['count'] <= 100)
@@ -136,7 +136,7 @@ def test_server():
 
 def test_server_limits():
     P = BASE + 1; D = os.path.join(TMP, 'rate'); p = start_server(P, D, RATE_POST_PER_MIN=5, RATE_GET_PER_MIN=6)
-    codes = [req('POST', P, '/api/scores', rec(f'rate{i:04d}', 'R', i + 1))[0] for i in range(8)]
+    codes = [req('POST', P, '/api/scores', rec(f'rate{i:04d}', f'R{i}', i + 1))[0] for i in range(8)]       # round 23: one row per player, so 8 different players
     check('rate limit: 5 POSTs per minute per IP, then 429', codes == [201] * 5 + [429] * 3, codes)
     s, h, j = req('POST', P, '/api/scores', rec('rate9999', 'R', 5))
     check('429 has Retry-After and CORS headers', s == 429 and int(h.get('retry-after', 0)) >= 1 and h.get('access-control-allow-origin') == '*', h)
@@ -265,9 +265,9 @@ async def test_two_players(b):
     check('renaming a filed run renames the shared row', [r['name'] for r in top(LB, limit=100)['scores'] if r['id'] == ida] == ['Alicia'], top(LB)['scores'][:3])
     # Retry-folder style: same run id re-filed with a higher score updates, lower does not
     rid = 'runretry1'
-    await a.evaluate(SUBMIT, {'name': 'Alicia', 'score': 1000, 'mode': 'folders', 'level': 2, 'run': rid}); await wait_for(a, "Leaderboard.pending()===0")
-    await a.evaluate(SUBMIT, {'name': 'Alicia', 'score': 3000, 'mode': 'folders', 'level': 2, 'run': rid}); await wait_for(a, "Leaderboard.pending()===0")
-    await a.evaluate(SUBMIT, {'name': 'Alicia', 'score': 2000, 'mode': 'folders', 'level': 2, 'run': rid}); await wait_for(a, "Leaderboard.pending()===0")
+    await a.evaluate(SUBMIT, {'name': 'Retrier', 'score': 1000, 'mode': 'folders', 'level': 2, 'run': rid}); await wait_for(a, "Leaderboard.pending()===0")
+    await a.evaluate(SUBMIT, {'name': 'Retrier', 'score': 3000, 'mode': 'folders', 'level': 2, 'run': rid}); await wait_for(a, "Leaderboard.pending()===0")
+    await a.evaluate(SUBMIT, {'name': 'Retrier', 'score': 2000, 'mode': 'folders', 'level': 2, 'run': rid}); await wait_for(a, "Leaderboard.pending()===0")
     rows = [r for r in top(LB, limit=100)['scores'] if r['run'] == rid]
     check('Retry folder: one shared row per run, keeps the best score', len(rows) == 1 and rows[0]['score'] == 3000, rows)
     for x in (A, B, C): check('no page errors (' + str(await x[1].evaluate("getPlayerName()")) + ')', not x[2], x[2][:2]); await x[0].close()
@@ -289,20 +289,20 @@ async def test_offline_queue(b):
     ctx, pg, errs, reqs = await new_player(b, 'Queue', url(dead))
     await wait_for(pg, "Leaderboard.status().key==='offline'", 5000)
     t0 = time.time(); await pg.evaluate(SUBMIT, {'name': 'Queue', 'score': 800}); await pg.evaluate(SUBMIT, {'name': 'Queue', 'score': 900})
-    check('nothing is online: status OFFLINE (queued 2)', await wait_for(pg, "Leaderboard.status().text==='OFFLINE (queued 2)'", 5000), await pg.evaluate("Leaderboard.status().text"))
+    check('nothing is online: status OFFLINE; round 23: only the best run of a player waits in the queue (queued 1)', await wait_for(pg, "Leaderboard.status().text==='OFFLINE (queued 1)'", 5000), await pg.evaluate("Leaderboard.status().text"))
     await pg.evaluate("viewHighScores()"); await pg.wait_for_timeout(300)
     chip = await pg.evaluate("[document.getElementById('lbStatusChip').textContent, document.getElementById('lbStatusChip').dataset.state]"); rows = await names_in_table(pg)
-    check('offline leaderboard view: chip OFFLINE (queued 2), local runs still listed', chip == ['OFFLINE (queued 2)', 'offline'] and len(rows) >= 2, (chip, rows))
+    check('offline leaderboard view: chip OFFLINE (queued 1), local runs still listed', chip == ['OFFLINE (queued 1)', 'offline'] and len(rows) >= 1, (chip, rows))
     await pg.screenshot(path=os.path.join(SHOTS, 'r20_status_offline_leaderboard.png')) if SHOTS else None
     await pg.evaluate("closeGameOverChoices && 0; document.getElementById('scoreOverlay').style.display='none'")
-    check('queue is persisted in localStorage (survives a reload)', await pg.evaluate("JSON.parse(localStorage.getItem('maidrunScoreQueue')).length") == 2)
+    check('queue is persisted in localStorage (survives a reload)', await pg.evaluate("JSON.parse(localStorage.getItem('maidrunScoreQueue')).length") == 1)
     await pg.reload(); await pg.wait_for_timeout(600)
-    check('after a reload the 2 runs are still queued', await pg.evaluate("Leaderboard.pending()") == 2)
+    check('after a reload the best run is still queued', await pg.evaluate("Leaderboard.pending()") == 1)
     await pg.screenshot(path=os.path.join(SHOTS, 'r20_status_offline_title.png')) if SHOTS else None
     p = start_server(dead, d)                                    # the server "comes up"
     ok = await wait_for(pg, "Leaderboard.pending()===0 && Leaderboard.status().key==='online'", 30000, 500)
     got = sorted(r['score'] for r in top(dead, limit=100)['scores'])
-    check('server comes up: the queue flushes by itself (periodic retry) and both runs arrive', ok and got == [800, 900], (ok, got))
+    check('server comes up: the queue flushes by itself (periodic retry) and the best run arrives', ok and got == [900], (ok, got))
     check('after the flush the chip is ONLINE with an empty queue', await pg.evaluate("[Leaderboard.status().text, Leaderboard.pending()]") == ['ONLINE', 0])
     stop_server(p); shutil.rmtree(d, ignore_errors=True)
     # the 'online' browser event flushes at once too
@@ -402,7 +402,7 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
-            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261213f', await pg.evaluate("BUILD_VER") == '20261213f'); await ctx.close()
+            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261213g', await pg.evaluate("BUILD_VER") == '20261213g'); await ctx.close()
             for t in (test_settings_ui, test_two_players, test_real_runs, test_offline_queue, test_never_stalls):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])

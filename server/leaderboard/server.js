@@ -2,9 +2,10 @@
 'use strict';
 // MAIDRUN shared LAN leaderboard. Node built-ins only (http, fs, path, os): nothing to npm install.
 //
-//   POST /api/scores   file one score record (v2+), dedupes by id
-//   GET  /api/scores   ?mode=folders|endless&limit=N  -> top N, best first
-//   GET  /api/health   liveness + record count
+//   POST /api/scores   file one score record (v2+). ONE ROW PER PLAYER (round 23): a record only replaces the player's row when
+//                      its score is strictly higher; a player is the name, trimmed and compared case-insensitively
+//   GET  /api/scores   ?mode=folders|endless&limit=N  -> top N players, best first (ties: whoever got the score first)
+//   GET  /api/health   liveness + player count
 //
 // Meant for the home network only: by default it refuses any client whose address is not private (LAN_ALLOW), and it
 // should never be port-forwarded. Configuration is by environment variables (see README.md).
@@ -13,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const net = require('net');
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const env = process.env;
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
 const CFG = {
@@ -49,9 +50,22 @@ function lanOk(addr) {
 }
 
 // ---------------------------------------------------------------- storage (one JSON file, written atomically)
-let records = [];                                  // sorted best-first
-const byId = new Map();
-const cmp = (a, b) => b.score - a.score || b.bits - a.bits || a.ts - b.ts || (a.id < b.id ? -1 : 1);
+let records = [];                                  // one row per player, sorted best-first
+const byId = new Map(), byKey = new Map();
+const cmp = (a, b) => b.score - a.score || a.ts - b.ts || (a.id < b.id ? -1 : 1);     // ties: whoever got the score first
+// Round 23: a player is a name, whitespace-collapsed, trimmed and lower-cased ("Jacen" and "jacen " are the same player).
+const pkey = (n) => String(n == null ? '' : n).replace(/\s+/g, ' ').trim().toLowerCase();
+function collapse(list) {                          // best row per player (input in any order)
+  const seen = new Set(), out = [];
+  for (const r of list.slice().sort(cmp)) { const k = pkey(r.name); if (!seen.has(k)) { seen.add(k); out.push(r); } }
+  return out;
+}
+function setRecords(list) {
+  records = list;
+  byId.clear(); byKey.clear();
+  for (const r of records) { byId.set(r.id, r); byKey.set(pkey(r.name), r); }
+}
+let migrated = 0;                                  // rows folded away by the round-23 startup migration
 function loadFile(f) {
   const st = fs.statSync(f);
   if (st.size > CFG.maxFileBytes) throw new Error(f + ' is ' + st.size + ' bytes, over MAX_FILE_BYTES');
@@ -70,8 +84,19 @@ function load() {
       list = loadFile(BAK_FILE); log('recovered from ' + BAK_FILE);
     }
   }
-  records = list.sort(cmp).slice(0, CFG.maxRecords);
-  byId.clear(); for (const r of records) byId.set(r.id, r);
+  const before = list.length;
+  setRecords(collapse(list).slice(0, CFG.maxRecords));
+  return before;
+}
+// Round 23 startup migration: an older scores.json can hold many rows per player. Collapse it to the best row per name, keeping the
+// untouched original as scores.json.pre-r23.bak (once) and, via save(), as scores.json.bak.
+function migrate(before) {
+  if (records.length >= before) return;
+  migrated = before - records.length;
+  const keep = DATA_FILE + '.pre-r23.bak';
+  if (fs.existsSync(DATA_FILE) && !fs.existsSync(keep)) fs.copyFileSync(DATA_FILE, keep);
+  save();
+  log('migrated ' + DATA_FILE + ': ' + before + ' rows -> ' + records.length + ' players (original kept as ' + keep + ')');
 }
 function save() {
   const body = JSON.stringify({ format: 1, saved: new Date().toISOString(), records });
@@ -86,6 +111,15 @@ function save() {
 // ---------------------------------------------------------------- validation
 const ID_RE = /^[A-Za-z0-9._-]{4,64}$/, BUILD_RE = /^[A-Za-z0-9._-]{0,32}$/, TOKEN_RE = /^[A-Za-z0-9_-]{0,32}$/;
 const MODES = ['folders', 'endless'];
+const MAID_IDS = ['mara', 'kira', 'lyra', 'sera', 'iris', 'hera', 'aria', 'vess', 'suki', 'lexi', 'taka', 'kurumi'];
+// '' = no maid (old clients / old records); a known maid id (or its name, e.g. "Mara-Jade") = that maid; any other short token = '?'
+function normMaid(m) {
+  if (m == null || m === '') return '';
+  const k = String(m).trim().toLowerCase();
+  if (MAID_IDS.includes(k)) return k;
+  if (k === 'mara-jade') return 'mara';
+  return '?';
+}
 const MIN_TS = Date.UTC(2020, 0, 1), FUTURE_SLACK_MS = 2 * 24 * 3600 * 1000;
 const isInt = (v, lo, hi) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 function validate(r, fromDisk) {
@@ -108,22 +142,29 @@ function validate(r, fromDisk) {
   const run = r.run == null ? '' : r.run, maid = r.maid == null ? '' : r.maid;
   if (typeof run !== 'string' || !TOKEN_RE.test(run)) return bad('run must be a short token');
   if (typeof maid !== 'string' || !TOKEN_RE.test(maid)) return bad('maid must be a short token');
-  return { rec: { v: r.v, id: r.id, name, score: r.score, bits: r.bits, dist: r.dist, mode: r.mode, level: r.level, retries: r.retries, run, maid, build: r.build, ts: r.ts } };
+  return { rec: { v: r.v, id: r.id, name, score: r.score, bits: r.bits, dist: r.dist, mode: r.mode, level: r.level, retries: r.retries, run, maid: normMaid(maid), build: r.build, ts: r.ts } };
 }
-// Same id again (the game re-files a run under its id after Retry folder or a rename): a better score replaces the row, the same
-// score with a new name renames it, anything else is a harmless duplicate.
+// One row per player. A new record replaces the player's row only when its score is STRICTLY higher; an equal or lower score is
+// ignored (the earlier run keeps the spot). Renames: the game re-files the player's best row under the same id with the new name; the
+// row moves to the new name (if that name already has a better row, the two merge and the better one stays).
+// status: created | updated | renamed | merged | duplicate | ignored. Only the first four change the file.
 function upsert(rec) {
+  const key = pkey(rec.name);
+  const list = records.slice();
   const old = byId.get(rec.id);
-  if (!old) {
-    records.push(rec); records.sort(cmp); byId.set(rec.id, rec);
-    while (records.length > CFG.maxRecords) byId.delete(records.pop().id);
-    return { status: 'created', kept: byId.has(rec.id) };
-  }
-  if (rec.score > old.score || (rec.score === old.score && rec.name !== old.name)) {
-    records.splice(records.indexOf(old), 1); records.push(rec); records.sort(cmp); byId.set(rec.id, rec);
-    return { status: rec.score > old.score ? 'updated' : 'renamed', kept: true };
-  }
-  return { status: 'duplicate', kept: true };
+  let renamed = false;
+  if (old && pkey(old.name) !== key && rec.score >= old.score) { list.splice(list.indexOf(old), 1); renamed = true; }
+  const mine = list.find(r => pkey(r.name) === key);
+  let status;
+  if (!mine) { list.push(rec); status = renamed ? 'renamed' : 'created'; }
+  else if (rec.score > mine.score) { list.splice(list.indexOf(mine), 1); list.push(rec); status = renamed ? 'renamed' : 'updated'; }
+  else if (mine.id === rec.id && rec.score === mine.score && rec.name !== mine.name) { list.splice(list.indexOf(mine), 1); list.push(rec); status = 'renamed'; }
+  else if (renamed) status = 'merged';
+  else return { status: mine.id === rec.id ? 'duplicate' : 'ignored', kept: false };
+  list.sort(cmp);
+  const kept = list.slice(0, CFG.maxRecords);
+  setRecords(kept);
+  return { status, kept: kept.includes(rec) };
 }
 
 // ---------------------------------------------------------------- http
@@ -163,7 +204,7 @@ function handle(req, res) {
   }
   if (p === '/api/health') {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, error: 'method not allowed' }, { Allow: 'GET, HEAD, OPTIONS' });
-    return send(res, 200, { ok: true, name: 'maidrun-leaderboard', version: VERSION, records: records.length, uptime: Math.round(process.uptime()), time: Date.now() });
+    return send(res, 200, { ok: true, name: 'maidrun-leaderboard', version: VERSION, rules: 'one-row-per-player', records: records.length, players: records.length, uptime: Math.round(process.uptime()), time: Date.now() });
   }
   if (p !== '/api/scores') return send(res, 404, { ok: false, error: 'not found' });
   if (req.method === 'GET') {
@@ -175,7 +216,7 @@ function handle(req, res) {
     if (lim != null && lim !== '') { limit = Number(lim); if (!Number.isInteger(limit) || limit < 1) return send(res, 400, { ok: false, error: 'limit must be a positive integer' }); }
     limit = Math.min(limit, 100);
     const list = mode ? records.filter(r => r.mode === mode) : records;
-    return send(res, 200, { ok: true, mode: mode || 'all', total: list.length, count: Math.min(limit, list.length), scores: list.slice(0, limit) });
+    return send(res, 200, { ok: true, mode: mode || 'all', rules: 'one-row-per-player', total: list.length, count: Math.min(limit, list.length), scores: list.slice(0, limit) });
   }
   if (req.method === 'POST') {
     const wait = limited(ip, 'post', CFG.ratePost);
@@ -188,7 +229,7 @@ function handle(req, res) {
       const v = validate(j, false);
       if (v.error) return send(res, 400, { ok: false, error: v.error });
       const out = upsert(v.rec);
-      if (out.status !== 'duplicate') {
+      if (out.status === 'created' || out.status === 'updated' || out.status === 'renamed' || out.status === 'merged') {
         try { save(); } catch (e) { log('ERROR saving: ' + e.message); load(); return send(res, 500, { ok: false, error: 'could not save' }); }
         log(out.status + ' ' + v.rec.id + ' ' + v.rec.name + ' ' + v.rec.score + ' (' + v.rec.mode + ')');
       }
@@ -199,13 +240,13 @@ function handle(req, res) {
 }
 
 function start() {
-  load();
+  migrate(load());
   const server = http.createServer(handle);
   server.requestTimeout = 10000; server.headersTimeout = 8000; server.keepAliveTimeout = 5000; server.maxHeadersCount = 50;
   server.on('clientError', (e, s) => { try { s.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (x) {} });
   server.listen(CFG.port, CFG.host, () => {
     const a = server.address();
-    log('maidrun-leaderboard ' + VERSION + ' listening on ' + a.address + ':' + a.port + ', ' + records.length + ' records, data ' + DATA_FILE + ', LAN_ALLOW=' + CFG.lanAllow);
+    log('maidrun-leaderboard ' + VERSION + ' listening on ' + a.address + ':' + a.port + ', ' + records.length + ' players, data ' + DATA_FILE + ', LAN_ALLOW=' + CFG.lanAllow);
     if (process.send) process.send({ ready: true, port: a.port });
   });
   const bye = () => { log('stopping'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); };
@@ -213,4 +254,4 @@ function start() {
   return server;
 }
 if (require.main === module) { try { start(); } catch (e) { console.error('FATAL: ' + e.message); process.exit(1); } }
-module.exports = { validate, lanOk, start };
+module.exports = { validate, lanOk, start, pkey, collapse, normMaid };
