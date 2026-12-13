@@ -34,7 +34,9 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
-## Next release
+## What's new
+
+### v0.3.7
 
 - **A real circuit-board floor.** The floor is now a green PCB: copper traces routed at right angles and 45°, solder pads and vias, gold edge-connector fingers along the walkable edge, and chips, resistors with colour bands, capacitors and small SMD parts scrolling past. Soft light pulses run along the traces all the time. Every bug or virus you squash fires a burst of pulses out from where it died, the traces light up and the chip LEDs flicker; squash several in a row and the board gets busier (it is capped so it never gets in the way). Boss hits fire bigger bursts, and deleting a boss lights up the whole board. In FOLDERS mode the board turns from green to red as you get close to the folder's boss, is fully red in the boss arena, fades back to green once the boss is deleted, and starts green again in the next folder. Endless stays green. The board is drawn from pre-rendered tiles, so it stays cheap to draw.
 - **A shared home leaderboard.** Everyone at home can now play against the same high-score table. A small server (`server/leaderboard/`, Node built-ins only, no `npm install`) keeps the scores in one JSON file on a machine on your network, and each copy of the game sends its runs there and shows the shared list. It is for the home LAN only: it answers private addresses only by default and must never be port-forwarded. Default port 8787. See `server/leaderboard/README.md` for Docker Compose and systemd installs, backup and reset.
@@ -52,8 +54,6 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 - **Score cards show score, bits and distance.** The game-over screen and the high-score table list name, score, bits collected and distance for every run, with your latest run highlighted. The game asks for your name once, remembers it, and you can change it from the title screen (**N** or tap the name) or from the game-over screen. Scores are still stored on this device; the score records and leaderboard code are laid out so a shared home-network leaderboard can be added next, with scores queued while it is unreachable.
 - **A proper death animation.** Instead of an instant game over, the maid glitches, tears into sliced pixels and breaks apart into 0s and 1s over about a second, with a short burst of screen corruption, before the score card appears. Keys pressed during it are ignored.
 - **Restart no longer flashes the old screen.** Pressing restart used to start a one-second fade over the frozen last frame of your previous run before the new run was set up, so you saw the old screen again. The new run is now set up at the instant you press restart and fades in from black in a fraction of a second.
-
-## What's new
 
 ### v0.3.6
 
