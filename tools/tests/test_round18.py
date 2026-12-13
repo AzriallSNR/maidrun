@@ -23,7 +23,7 @@ SAFE = """() => {
 async def new_page(b, name=None, seed=None, width=1280):
     ctx = await b.new_context(viewport={'width': width, 'height': 720}); pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    init = "localStorage.setItem('maidrunMaid','suki');"
+    init = "localStorage.setItem('maidrunMaid','suki'); localStorage.setItem('maidrunMode','endless');"   # round 19: these round 18 checks are about the Endless run
     if name: init += "if(!localStorage.getItem('maidrunPlayer')) localStorage.setItem('maidrunPlayer'," + json.dumps(name) + ");"
     if seed is not None: init += "if(!localStorage.getItem('sonicScores')) localStorage.setItem('sonicScores'," + json.dumps(json.dumps(seed)) + ");"
     await pg.add_init_script(init)
@@ -165,7 +165,7 @@ async def test_cards(b):
     check('first death: asks for the name once', r[0] == 'block' and r[1] == '' and r[2] == 2, r)
     await pg.fill('#nameInput', 'Tester'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
     rec = await pg.evaluate("Leaderboard.all().find(r=>r.name==='Tester')")
-    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213b' and rec['ts'] > 0, rec)
+    check('record has name, score, bits, dist, id, build, ts', rec and rec['score'] == 900 and rec['bits'] == 61 and rec['dist'] == 555 and rec['v'] == 2 and rec['id'] and rec['build'] == '20261213c' and rec['ts'] > 0, rec)
     check('name stored locally', await pg.evaluate("localStorage.getItem('maidrunPlayer')") == 'Tester')
     rows = await pg.evaluate("[...document.querySelectorAll('#leaderboardList .lbRow')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
     check('leaderboard rows show score, bits and distance (header + 3 rows, legacy row has dashes)', len(rows) == 4 and '900' in rows[2] and '61' in rows[2] and '555m' in rows[2] and '\u2014' in rows[1], rows)
@@ -204,7 +204,7 @@ async def test_cards(b):
     check('title: tapping the player chip opens the editor', await pg.evaluate("nameEditOpen"))
     await pg.keyboard.press('Escape')
     await pg.evaluate("() => viewHighScores()")
-    check('title high scores table has the new columns', await pg.evaluate("document.querySelector('#leaderboardList .lbHead').innerText.replace(/\\s+/g,' ')") == '# NAME SCORE BITS DIST')
+    check('title high scores table has the new columns', await pg.evaluate("document.querySelector('#leaderboardList .lbHead').innerText.replace(/\\s+/g,' ')") == '# NAME SCORE BITS REACHED')   # round 19: DIST became REACHED (folder, or metres for Endless)
     check('no page errors (cards)', not errs, errs[:2]); await ctx.close()
 
 async def test_queue(b):
@@ -268,7 +268,7 @@ async def main():
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
             if ONLY_RESTART: await test_restart(b)
             else:
-                ctx, pg, _ = await new_page(b); check('build version 20261213b', await pg.evaluate("BUILD_VER") == '20261213b'); await ctx.close()
+                ctx, pg, _ = await new_page(b); check('build version 20261213c', await pg.evaluate("BUILD_VER") == '20261213c'); await ctx.close()
                 for t in (test_burst, test_corruption, test_glitch, test_death, test_cards, test_queue, test_restart):
                     try: await t(b)
                     except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])

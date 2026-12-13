@@ -187,10 +187,10 @@ async def main():
         browser=await p.chromium.launch(executable_path='/usr/bin/google-chrome')
         pg=await browser.new_page(viewport={'width':1280,'height':720}); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.add_init_script("localStorage.setItem('maidrunMaid','suki')")
+        await pg.add_init_script("localStorage.setItem('maidrunMaid','suki'); localStorage.setItem('maidrunMode','endless');")
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
-        check('build_20261213b', await pg.evaluate("document.documentElement.innerHTML.includes('20261213b')"))
+        check('build_20261213c', await pg.evaluate("document.documentElement.innerHTML.includes('20261213c')"))
         await pg.evaluate('() => {' + COMMON + '}')
         k=await pg.evaluate(KILLS)
         print('  kills', k, flush=True)

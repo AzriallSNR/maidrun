@@ -68,7 +68,7 @@ async def main():
         # ---- 3) no empty bands: ground on the bottom edge, sky on the top edge, full width (web + desktop wrapper CSS) ----
         for w,h,dpr,desk in [(1920,1080,1,False),(1280,720,2,False),(1280,720,1,True),(1920,1080,1.5,True)]:
             ctx=await b.new_context(viewport={'width':w,'height':h}, device_scale_factor=dpr); pg=await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
-            await pg.add_init_script("localStorage.setItem('maidrunMaid','mara')")
+            await pg.add_init_script("localStorage.setItem('maidrunMaid','mara'); localStorage.setItem('maidrunMode','endless');")
             await pg.goto(URL); await pg.wait_for_timeout(300)
             if desk and DESKTOP_CSS:
                 await pg.add_style_tag(content=DESKTOP_CSS); await pg.evaluate("window.dispatchEvent(new Event('resize'))"); await pg.wait_for_timeout(200)

@@ -42,7 +42,7 @@ async def start(b, maid='mara'):
     ctx=await b.new_context(viewport={'width':820,'height':420}); pg=await ctx.new_page(); errs=[]
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-    await pg.add_init_script(f"localStorage.setItem('maidrunMaid','{maid}')")
+    await pg.add_init_script(f"localStorage.setItem('maidrunMaid','{maid}'); localStorage.setItem('maidrunMode','endless')")
     await pg.goto(URL); await pg.wait_for_timeout(500)
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
     await pg.evaluate(HELPERS); await pg.evaluate(SAFE)

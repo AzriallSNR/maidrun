@@ -36,6 +36,12 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## Next release
 
+- **Five folders, five bosses: the new main mode.** The run is no longer one endless stretch. FOLDERS mode takes the maid through Desktop, Downloads, Documents, Program Files and System32, each a fixed stretch (8,000 to 12,000 units) with its own colours for the sky, floor and accents. A title card types the folder's path on entry (`C:\Users\<your name>\Downloads`, `C:\Windows\System32`), and the HUD shows the folder and a progress bar to the boss. Each folder is harder than the last: more and faster viruses, wider and more frequent gaps, and traps that start earlier and come more often. The existing fairness rules (hazard spacing, reachable pickups and jumpable bridges) still apply, and the last stretch before each boss has no traps.
+- **Boss fights.** Each folder ends in a locked one-screen arena with a big virus guarding the exit folder: ADWARE.EXE, TROJAN.EXE, MACRO.DOCM, ROOTKIT.DLL and the final boss, MEGAVIRUS.SYS. Bosses have an HP bar and telegraphed attacks: a dash along a marked lane, lobbed malware packets with marked landing spots, a jump-and-slam shockwave you hop over, and spawned bugs. Each folder adds or sharpens attacks, and the final boss uses all four and gets faster below half HP. Stomps take 2 HP, punches 1 and lightning shots 2. Touching a boss with the FIREWALL up breaks the shield and takes 3 HP. OVERCLOCK slows a boss to 25%. Every attack can be dodged without power-ups. A beaten boss glitches apart into a big burst of bits, and the exit opens.
+- **Between folders.** Clearing a folder shows its time, bits collected, bugs squashed and skipped, peak corruption and score, then continues to the next folder. Score, bits and power-ups carry over, and corruption starts from zero in each folder. Beating System32 shows a victory screen, adds a 25,000-point bonus and ends the run with a SYSTEM CLEAN score card.
+- **Retry folder.** From Downloads onwards, the game-over card has a third choice, **Retry folder** (**F**). It restarts the folder you died in, with your score and bits set back to what they were when you entered it. A run keeps a single leaderboard row with its best score, and runs that used Retry are marked with ↺.
+- **Endless is still here.** Pick **ENDLESS** on the title screen (← / → to choose, or click) for the classic infinite run with its original tuning. The game remembers which mode you last picked.
+- **The leaderboard shows how far you got.** The DIST column is now REACHED: the furthest folder for FOLDERS runs (★ ALL for a full clear), or metres for Endless and older scores.
 - **Squashed viruses burst into bits.** Every virus you stomp, punch, shoot or burn with the FIREWALL pops into 5–6 bits (7–8 for brutes and flyers). The bits scatter for a moment, then fly to the maid and are collected automatically within a second, so none can be missed.
 - **Corruption meter.** A virus that slips off the screen behind you adds 20% corruption; squashing one takes 10% off. It also fades very slowly by itself (0.5% a second) but not while it is full. A meter beside the bit counter shows it, and the screen gets progressively glitchier as it rises: scanline tears, an RGB split and flicker, kept subtle enough that pits and traps stay readable. At 100% your bits drain at one per quarter of a second until you squash a virus. It starts again from zero every run.
 - **Score cards show score, bits and distance.** The game-over screen and the high-score table list name, score, bits collected and distance for every run, with your latest run highlighted. The game asks for your name once, remembers it, and you can change it from the title screen (**N** or tap the name) or from the game-over screen. Scores are still stored on this device; the score records and leaderboard code are laid out so a shared home-network leaderboard can be added next, with scores queued while it is unreachable.
@@ -107,9 +113,10 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | P | Pause |
 | M | Mute |
 | R | Restart |
+| ← / → on the title screen | Choose FOLDERS or ENDLESS |
 | F11 | Fullscreen (desktop app) |
 
-On the game-over screen, press **R** to restart or **M** to change maid. High scores are saved locally: in browser localStorage, or in the app's user-data folder for the desktop build.
+On the game-over screen, press **R** to restart, **M** to change maid or, in FOLDERS mode from Downloads onwards, **F** to retry the folder. High scores are saved locally: in browser localStorage, or in the app's user-data folder for the desktop build.
 
 ## Run it
 
