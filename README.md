@@ -34,13 +34,13 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
-## Next release
+## What's new
+
+### v0.3.8
 
 - **A story intro.** MAIDRUN now opens with a short story, typed out on screen like a computer starting up: power, memory and disk checks come back OK, then the log reports an intrusion, names the viruses spreading through Desktop, Downloads, Documents, Program Files and System32 and the five bosses guarding the exits, and wakes the AI maids. Then the text starts to fall apart: letters swap, the screen tears and splits into red and cyan, the floor turns red, and the last line, "we need the USER's help", types out corrupted before a blinking PRESS START (TAP TO START on touch screens). It plays by itself the first time the game is started on a device and is remembered (it is stored in the browser or app data, so deleting that data plays it once more). It takes about 24 seconds; press any key, click or tap to jump to the last line, and once more to go to the title screen. Works with keyboard, mouse and touch.
 - **PLAY INTRO on the title screen.** A new PLAY INTRO button next to HIGH SCORES (or press **I**) replays the story whenever you like, and returns to the title when it ends. The title screen also gets keyboard navigation for its second row: **↓** moves to HIGH SCORES, **←** / **→** switch between HIGH SCORES and PLAY INTRO, **Enter** opens it and **↑** or **Esc** goes back to the FOLDERS / ENDLESS row.
 - **A terminal window of our own.** The intro's window has a Linux-terminal-style title bar instead of the Mac-style red, yellow and green dots: a small pixel MAIDRUN mark, the path `~/maidrun/boot.log`, and square pixel `_`, `□` and `×` buttons in the game's cyan and navy. They glitch along with the rest of the screen as the corruption builds, and the close button turns red.
-
-## What's new
 
 ### v0.3.7
 
