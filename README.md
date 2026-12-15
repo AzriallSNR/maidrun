@@ -36,6 +36,16 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.1
+
+- **USB chooser from the action buttons (C1).** While the USB port chooser is open, punch (Z or PUNCH) moves to the next power-up, the lightning shot button (C or the star button) moves to the previous one, and jump (Space, X, ↑ or JUMP) confirms. 1/2/3/4, ←/→, A/D, Enter and Esc still work. While the chooser is open these buttons do not punch, jump or fire, and holding the confirm button does not make her jump as it closes. The game still freezes while you choose, and the 3-second auto-pick is unchanged.
+- **Corrupted files stay on the floor (C2).** Raised files were tried and then dropped at Master's request, so files sit on the floor as in v0.4.0 and the cleaning art can be drawn beside them.
+- **Rewards from cleaned files are not picked up for you (C3).** The floppy or USB stick pops out of the repaired file, falls back beside it and stays there. You only get it if you touch it. If you run past and it leaves the screen behind you, it is gone, so slow down or turn back if you want it. A USB stick from a file only counts as finding a USB once you pick it up. Bits from squashed viruses still fly to you, and a repair still gives +100.
+- **Cleaning takes longer (C4).** A repair now takes 1.4 seconds (was 0.6). She still does not have to stop, and the repair frames are stretched over the longer time.
+- **Corruption gets worse on screen (C5).** Below 40% the screen tears lightly, as before. From 40% the playfield starts to jitter and shake a little and the tears get stronger. From 60% bigger slices break off, the colour split is wider and the picture jumps for a moment. From 80% the jitter is heavy and the screen looks torn, and at 100%, while bits drain, it is at its worst. All of this is visual only: pits, traps and collisions stay where they are, and the HUD stays still. Squashing a virus lowers corruption, and the effect calms down with it. The corruption rules are unchanged.
+- **Long shots are less accurate (C6).** Within 220 units of the maid the lightning bolt is exactly as accurate as before. The farther away the target is when you shoot, the less the bolt steers and the further up or down it may drift, so it can fly past. A target near the right edge of the screen is about a coin flip. Bolt speed, range and cost are unchanged, and a straight shot with nothing to aim at still flies straight.
+- **Stocking trial sprites (trial).** Mara-Jade, Kira, Sera, Iris, Aria, Vess, Lyra, Hera, Taka and Kurumi wear stockings in their standing pose and their 8-frame run. Their jump, attack, hurt, front and cast poses are unchanged, and Suki and Lexi are unchanged. This is a trial: the previous sprites are kept, and a later update can put them back if you prefer them.
+
 ### v0.4.0
 
 - **Smoother run (D1).** All twelve maids now run on a new 8-frame cycle, played at 18 to 24 frames per second depending on how fast she is going. The little up-and-down bob is half as big and the forward lean is kept.
@@ -137,7 +147,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | Z | Punch |
 | C | Lightning shot (costs 4 bits) |
 | ↓ or S | Use a USB port terminal: buy a power-up for 30 bits (carried USB sticks plug in automatically) |
-| 1 / 2 / 3 / 4, ← → + Enter / Space, Esc | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING, move and confirm, cancel a purchase |
+| 1 / 2 / 3 / 4, ← → or A / D, Z / C, Enter / Space / X / ↑, Esc | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING directly, move (Z = next, C = previous), confirm, cancel a purchase |
 | P | Pause |
 | M | Mute |
 | R | Restart |
