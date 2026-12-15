@@ -419,12 +419,14 @@
       return SB.flip[BIT_FLIP_SEQ[(Math.floor(Date.now() / (speed || 70) + phase * 2.546) % n + n) % n]];
     }
 
-    // --- Power-ups sheet (384x128): WI-FI (was magnet), FIREWALL (was shield), OVERCLOCK (was speed) ---
-    const SPU = { magnet: [0,0,128,128], shield: [128,0,128,128], speed: [256,0,128,128] };
+    // --- Power-ups sheet (512x128, phase 2 D4): WI-FI (was magnet), FIREWALL (was shield), OVERCLOCK (was speed), PING ---
+    // (the first three cells are byte-identical to the old 384x128 sheet; PING was added as the 4th cell)
+    const SPU = { magnet: [0,0,128,128], shield: [128,0,128,128], speed: [256,0,128,128], ping: [384,0,128,128] };
     const PU_INFO = {
       magnet: { label: 'WI-FI', col: '#3fd8ff' },
       shield: { label: 'FIREWALL', col: '#ff7a2b' },
-      speed:  { label: 'OVERCLOCK', col: '#b6ff3b' }
+      speed:  { label: 'OVERCLOCK', col: '#b6ff3b' },
+      ping:   { label: 'PING', col: '#ffd640' }               // D4: double jump
     };
 
     // --- Bit economy, milestones and bit-counter eras ---
@@ -457,17 +459,30 @@
     // --- MAIDRUN cast: one 1152x256 sheet per maid, 9 frames of 128x256 ---
     const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}];
     const MAID_FRAMES = ['stand','run1','run2','run3','run4','jump','attack','hurt','front','cast1','cast2'];
-    const RUN_BOB = true;       // procedural bob + forward lean while running (the sheet's run frames differ by only a few px)
+    const RUN_BOB = true;       // procedural bob + forward lean while running (D1: bob halved, the 8-frame run sheets carry their own ~3 px bob)
+    // D1: 8-frame run cycles (spritesheet_maid_<id>_run8.png, 8 cells of 128x256, same anchor as the main sheet).
+    // Played at RUN_FPS_MIN..RUN_FPS_MAX scaled with ground speed; falls back to the old 4 run frames if a run8 sheet fails to load.
+    const RUN8_N = 8, RUN_FPS_MIN = 18, RUN_FPS_MAX = 24;
     const GRACE_FRAMES = 60;    // 1 s of invulnerability after FIREWALL breaks
     function playerFrameName() {
       if (player.hurtTimer > 0) return 'hurt';
       if (castState.timer > 0) return castState.timer > CAST_TOTAL - CAST_WINDUP ? 'cast1' : 'cast2';
       if (attackState.active) return 'attack';
       if (!player.onGround) return 'jump';
-      if (Math.abs(player.velX) > 0.5) return 'run' + (1 + Math.floor(player.animPhase) % 4);
+      if (Math.abs(player.velX) > 0.5) return 'run' + (1 + Math.floor(player.animPhase) % RUN8_N);   // D1: run1..run8
       return 'stand';
     }
     function maidFrame(name) { const i = MAID_FRAMES.indexOf(name); return [Math.max(0, i) * 128, 0, 128, 256]; }
+    // D1: sheet key + source rect for a maid frame name. run1..run8 come from the run8 sheet; other names from the main sheet.
+    function maidSprite(id, name) {
+      const m = /^run([1-8])$/.exec(name);
+      if (m) {
+        const n = +m[1], k = 'run8_' + id, im = IMG[k];
+        if (im && im.complete && im.naturalWidth) return [k, [(n - 1) * 128, 0, 128, 256]];
+        return ['maid_' + id, maidFrame('run' + (1 + ((n - 1) >> 1)))];     // fallback: old 4-frame cycle
+      }
+      return ['maid_' + id, maidFrame(name)];
+    }
     const MAID_SCALE = 1.3;                // round 15: playable maids are 1.3x bigger (sprite and hitbox)
     const MAID_W = Math.round(50 * MAID_SCALE), MAID_H = Math.round(100 * MAID_SCALE);       // on-screen size of the maid sprite (65x130)
     let selectedMaid = 0;
@@ -489,7 +504,7 @@
 
     // Pre-load all spritesheets
     const IMG = {};
-    const BUILD_VER = '20261213g';
+    const BUILD_VER = '20261215p2';
     function loadSpritesheets(callback) {
       const sheets = {
         bits: 'assets/Spritesheets/spritesheet_bits.png',
@@ -498,6 +513,13 @@
         pcb: 'assets/Spritesheets/spritesheet_pcb.png'
       };
       for (const m of MAIDS) sheets['maid_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '.png';
+      // phase 2 art hookups
+      for (const m of MAIDS) sheets['run8_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_run8.png';   // D1
+      sheets.pingRing = 'assets/Spritesheets/spritesheet_ping_ring.png';          // D4: 6 cells of 192x96, ring centre (96,48)
+      sheets.pingHud = 'assets/Spritesheets/spritesheet_ping_hud_timer.png';      // D4: 8 cells of 128, full -> nearly empty
+      sheets.cfile = 'assets/Spritesheets/spritesheet_corrupted_file.png';        // D5: 8 cells of 128 (3 corrupt, 4 repair, 1 clean)
+      sheets.bosses = 'assets/Spritesheets/spritesheet_bosses.png';               // D7: rows adware..mega, 6 cells of 192
+      sheets.fwBubble = 'assets/Spritesheets/spritesheet_firewall_bubble.png';    // D8: 256 cells, row 0 loop x8, row 1 pop x6
       let loaded = 0;
       const total = Object.keys(sheets).length;
       const onload = () => { if (++loaded === total) callback(); };
@@ -607,6 +629,18 @@
     const runRecIds = {};
     function inFolders() { return gameMode === 'folders'; }
     function curFolder() { return FOLDERS[Math.max(0, Math.min(folderIdx, FOLDERS.length - 1))]; }
+    // D7: spritesheet_bosses.png has one row per boss (adware, trojan, macro, rootkit, mega), 6 cells of 192:
+    // idle1, idle2, move1, move2, telegraph, hurt. Facing left, feet ~8 px above the cell bottom.
+    const BOSS_FOOT_PAD = 8;
+    function bossSheetOk() { const im = IMG.bosses; return !!(im && im.complete && im.naturalWidth); }
+    function bossRect(i) { return [i * 192, Math.max(0, Math.min(folderIdx, 4)) * 192, 192, 192]; }
+    function bossFrameIdx(b, t) {
+      if (b.state === 'dying' || (b.flash > 0 && b.state !== 'tele')) return 5;          // hurt
+      if (b.state === 'tele') return 4;                                                // telegraph
+      if (b.state === 'stun') return 5;                                                // dazed after a dash / landing
+      if (b.state === 'dash' || b.state === 'jump' || b.state === 'enter') return 2 + Math.floor(t * (b.state === 'dash' ? 14 : 8)) % 2;
+      return Math.floor(t * 3) % 2;                                                    // idle / rest breathing
+    }
     function bossDef() { return BOSSES[Math.max(0, Math.min(folderIdx, BOSSES.length - 1))]; }
     let endlessLvCache = null;
     function LV() {
@@ -654,6 +688,9 @@
     // Power-ups
     let powerups = [];       // dropped pickups on ground
     let magnetTimer = 0;     // >0 = attracting rings within radius
+    // D4 PING: while pingTimer > 0 the maid gets one extra mid-air jump per airtime (90% of a normal jump)
+    const PING_FRAMES = 600, PING_JUMP_MULT = 0.9, PING_RING_FRAMES = 18;       // 10 s; ring = 6 cells at 20 fps, played once
+    let pingTimer = 0, pingJumpUsed = false, pingRings = [];
     let shieldActive = 0;    // >0 = blocks one hit
     let speedBoostTimer = 0; // >0 = OVERCLOCK: the world (enemies, drops) runs at half speed; the maid stays normal
     // Power-up tuning (frames at 60 Hz). FIREWALL has no timer: shieldActive just flags "armed" until it blocks one hit.
@@ -683,7 +720,7 @@
     function updatePlayerAnim() {
       const v = Math.abs(player.velX);
       if (v <= 0.5) { player.animPhase = 0; return; }                          // standing: next run starts on run1
-      if (player.onGround) player.animPhase += (1000 / Math.max(60, 160 - v * 9)) / 60;   // frames per second -> per step
+      if (player.onGround) player.animPhase += (RUN_FPS_MIN + (RUN_FPS_MAX - RUN_FPS_MIN) * Math.min(1, v / RUN_SPEED)) / 60;   // D1: 18-24 fps with speed
     }
     function resetOcDir() { ocDir = player.facing || 1; }
     // Ease ocDir toward the maid's direction of travel (velocity when moving, facing when standing).
@@ -948,7 +985,7 @@
         e.preventDefault();
         if (e.repeat) return;
         const k = e.key;
-        if (k === '1' || k === '2' || k === '3') { portChoice.sel = +k - 1; confirmPortChoice(+k - 1); }
+        if (k === '1' || k === '2' || k === '3' || k === '4') { portChoice.sel = +k - 1; confirmPortChoice(+k - 1); }
         else if (k === 'ArrowLeft' || k === 'a' || k === 'A') portChoiceMove(-1);
         else if (k === 'ArrowRight' || k === 'd' || k === 'D') portChoiceMove(1);
         else if (k === 'Enter' || k === ' ' || k === 'Space') confirmPortChoice();
@@ -1078,6 +1115,81 @@
         return pickupOnGround(p) && pickupClearance(p, hz) >= PICKUP_CLEAR;
       });
     }
+    // D5 corrupted files: 3-5 per folder on the floor after the opening stretch (pickupStart), never on a hazard / gap and never
+    // within CFILE_CLEAR of a trap or virus range. Touching one repairs it on the run (~0.6 s animation, she never stops);
+    // the repaired file gives one floppy or one USB stick (50/50, once) and +100 score. A USB reward counts as finding a USB (D6).
+    const CFILE_CLEAR = 160, CFILE_DRAW = 40, CFILE_REPAIR_FRAMES = 36, CFILE_SCORE = 100, CFILE_MIN = 3, CFILE_MAX = 5;
+    const CFILE_ENDLESS_EVERY = 6000;     // Endless has no folders: about one file every 6000-9000 units after the opening stretch
+    let cfiles = [], cfileRewards = [], cfilesPlaced = false, cfileNextX = 0;
+    function cfileSpotOk(x, hz, lo, hi) {
+      if (x < lo || x > hi) return false;
+      if (!groundSegments.some(sg => !sg.bridge && !sg.rot && !sg.arena && x - 20 >= sg.x && x + 20 <= sg.x + sg.width)) return false;
+      if (pickupClearance({ x }, hz) < CFILE_CLEAR) return false;
+      if (terminals.some(t => x > t.x - 80 && x < t.x + t.w + 80)) return false;
+      if (pickups.some(p => Math.abs(p.x - x) < 60)) return false;
+      return !cfiles.some(f => Math.abs(f.x - x) < 400);
+    }
+    function addCfile(x) { cfiles.push({ x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }); }
+    function placeFolderFiles() {
+      cfilesPlaced = true;
+      const hz = hazardSpans(), lo = LV().pickupStart, hi = curFolder().len - 400 - CFILE_CLEAR;
+      if (hi <= lo) return;
+      const n = CFILE_MIN + Math.floor(Math.random() * (CFILE_MAX - CFILE_MIN + 1)), band = (hi - lo) / n;
+      for (let i = 0; i < n; i++) {                     // spread: one try-band per file
+        for (let k = 0; k < 60; k++) { const x = Math.round(lo + band * (i + Math.random())); if (cfileSpotOk(x, hz, lo, hi)) { addCfile(x); break; } }
+      }
+      for (let k = 0; k < 400 && cfiles.length < n; k++) {   // a band with no safe floor: try anywhere in the folder
+        const x = Math.round(lo + Math.random() * (hi - lo)); if (cfileSpotOk(x, hz, lo, hi)) addCfile(x);
+      }
+      cfiles.sort((a, b) => a.x - b.x);
+    }
+    function placeEndlessFiles() {
+      if (lastGenX < cfileNextX + 1200) return;          // wait until the hazards around the candidate stretch exist
+      const hz = hazardSpans();
+      for (let k = 0; k < 40; k++) { const x = Math.round(cfileNextX + Math.random() * 1000); if (cfileSpotOk(x, hz, cfileNextX, cfileNextX + 1000)) { addCfile(x); break; } }
+      cfileNextX += CFILE_ENDLESS_EVERY + Math.random() * 3000;
+    }
+    function updateCorruptedFiles() {
+      const gy = world.groundY;
+      for (const f of cfiles) {
+        if (f.st === 'corrupt') {
+          const hw = CFILE_DRAW * 0.4;
+          if (player.x + player.width > f.x - hw && player.x < f.x + hw && player.y + player.height > gy - CFILE_DRAW + 4) {
+            f.st = 'repair'; f.t = 0; SFX.menuBlip();
+          }
+        } else if (f.st === 'repair' && ++f.t >= CFILE_REPAIR_FRAMES) {
+          f.st = 'clean';
+          const kind = Math.random() < 0.5 ? 'floppy' : 'usb';
+          const type = kind === 'floppy' ? POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)] : null;
+          if (kind === 'usb') noteUsbFound();             // D6: a USB from a repaired file unlocks the port terminals
+          score += CFILE_SCORE;
+          scorePopups.push({ x: f.x, y: gy - CFILE_DRAW - 18, text: '+' + CFILE_SCORE + ' REPAIRED', timer: 50, dy: -1, color: '#2ee59d' });
+          cfileRewards.push({ kind, type, x: f.x, y: gy - CFILE_DRAW - 6, t: 0 });
+        }
+      }
+      // the reward flies to her and is collected like a track pickup (floppy -> power-up, USB -> pocket / USB FULL)
+      const pcx = player.x + player.width / 2, pcy = player.y + player.height / 2;
+      for (let i = cfileRewards.length - 1; i >= 0; i--) {
+        const r = cfileRewards[i]; r.t++;
+        const dx = pcx - r.x, dy = pcy - r.y, d = Math.hypot(dx, dy), v = Math.min(d, 3 + r.t * 0.6);
+        if (r.t > 8 && d > 0) { r.x += dx / d * v; r.y += dy / d * v; } else r.y -= 1.2;     // short pop up, then home in
+        if (r.t > 8 && d < 24) { cfileRewards.splice(i, 1); collectTrackPickup({ kind: r.kind, type: r.type, x: r.x, y: r.y }); }
+      }
+    }
+    function drawCorruptedFiles() {
+      const gy = world.groundY, tm = worldClockMs;
+      for (const f of cfiles) {
+        if (f.x > camera.x + VIEW_W + 40 || f.x < camera.x - 40) continue;
+        let fr = 7;
+        if (f.st === 'corrupt') fr = (Math.floor(tm / 100) + f.ph) % 3;                      // 10 fps glitch loop
+        else if (f.st === 'repair') fr = 3 + Math.min(3, Math.floor(f.t / (CFILE_REPAIR_FRAMES / 4)));   // ~7 fps, 4 cells = 0.6 s
+        if (f.st === 'corrupt') { ctx.globalAlpha = 0.18 + 0.08 * Math.sin(tm / 160 + f.x); ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.ellipse(f.x, gy - 2, 22, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+        drawSprite(ctx, 'cfile', [fr * 128, 0, 128, 128], f.x - CFILE_DRAW / 2, gy - CFILE_DRAW, CFILE_DRAW, CFILE_DRAW);
+      }
+      for (const r of cfileRewards) {
+        if (r.kind === 'floppy') drawFloppy(r.x, r.y, r.type); else drawUsb(r.x, r.y, 1.3, '#7df9ff');
+      }
+    }
     function randomPickupKind() { return Math.random() < 0.55 ? 'floppy' : 'usb'; }
     function applyFeature(feat, segX, segW) {
       const gy = world.groundY;
@@ -1115,11 +1227,14 @@
       if (shieldActive <= 0) missing.push('shield');
       if (magnetTimer <= 0) missing.push('magnet');
       if (speedBoostTimer <= 0) missing.push('speed');
+      if (pingTimer <= 0) missing.push('ping');                                    // D4
       if (missing.length) return missing[Math.floor(Math.random() * missing.length)];
-      return magnetTimer / WIFI_FRAMES <= speedBoostTimer / OVERCLOCK_FRAMES ? 'magnet' : 'speed';
+      const left = [['magnet', magnetTimer / WIFI_FRAMES], ['speed', speedBoostTimer / OVERCLOCK_FRAMES], ['ping', pingTimer / PING_FRAMES]];
+      left.sort((a, b) => a[1] - b[1]);                                            // all held: top up the one closest to running out
+      return left[0][0];
     }
     const PORT_CHOICE_FRAMES = 180;                  // 3 s to choose, then auto-pick
-    const PORT_CHOICES = ['magnet', 'shield', 'speed'];
+    const PORT_CHOICES = ['magnet', 'shield', 'speed', 'ping'];   // D4: 1 WI-FI, 2 FIREWALL, 3 OVERCLOCK, 4 PING
     let portChoice = null;                           // { t, via, sel, timer }
     function openPortChoice(t) {
       let sel = PORT_CHOICES.indexOf(portPowerupChoice());
@@ -1128,7 +1243,7 @@
     }
     function portChoiceMove(d) {
       if (!portChoice) return;
-      portChoice.sel = (portChoice.sel + d + 3) % 3; SFX.menuBlip();
+      const n = PORT_CHOICES.length; portChoice.sel = (portChoice.sel + d + n) % n; SFX.menuBlip();
     }
     function confirmPortChoice(i) {
       if (!portChoice) return;
@@ -1151,7 +1266,7 @@
       if (--pc.timer <= 0) { pc.sel = Math.max(0, PORT_CHOICES.indexOf(portPowerupChoice())); confirmPortChoice(pc.sel); if (portChoice) { portChoice = null; grantPort(pc.t, portPowerupChoice()); } }
     }
     function portChoiceRects() {
-      const t = portChoice.t, cw = 40, ch = 40, gap = 8, W = cw * 3 + gap * 2 + 12;
+      const n = PORT_CHOICES.length, t = portChoice.t, cw = 40, ch = 40, gap = 8, W = cw * n + gap * (n - 1) + 12;
       const x0 = t.x + t.w / 2 - W / 2, y0 = world.groundY - t.h - 16 - ch - 22;
       return PORT_CHOICES.map((k, i) => ({ x: x0 + 6 + i * (cw + gap), y: y0 + 6, w: cw, h: ch, k }));
     }
@@ -1164,7 +1279,7 @@
     }
     function drawPortChoice() {
       if (!portChoice) return;
-      const rs = portChoiceRects(), x0 = rs[0].x - 6, y0 = rs[0].y - 6, W = rs[2].x + rs[2].w + 6 - x0, H = rs[0].h + 12 + 14;
+      const rs = portChoiceRects(), x0 = rs[0].x - 6, y0 = rs[0].y - 6, W = rs[rs.length - 1].x + rs[rs.length - 1].w + 6 - x0, H = rs[0].h + 12 + 14;
       ctx.save();
       ctx.fillStyle = 'rgba(6,10,22,0.92)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 0.5, y0 + 0.5, W - 1, H - 1);
@@ -1232,6 +1347,7 @@
         }
         if (Math.abs(pcx - p.x) < player.width / 2 + p.w / 2 && Math.abs(pcy - p.y) < player.height / 2 + p.h / 2) { pickups.splice(i, 1); collectTrackPickup(p); }
       }
+      updateCorruptedFiles();                                  // D5
       // USB port terminals: auto-plug a carried USB, else Down/S buys for PORT_PRICE bits
       let near = null;
       for (const t of terminals) {
@@ -1420,13 +1536,14 @@
       streakHighFlash = 0;
       prevOnGround = true;
       powerups = [];
-      magnetTimer = 0;
+      magnetTimer = 0; pingTimer = 0; pingJumpUsed = false; pingRings = [];
       shieldActive = 0;
       speedBoostTimer = 0;
       virusScaleCur = 1;
       ocDir = 1;
       player.invulnTimer = 0; player.hurtTimer = 0; player.animPhase = 0;
       genCount = 0;
+      cfiles = []; cfileRewards = []; cfilesPlaced = false; cfileNextX = PICKUP_START_X + 1500;   // D5
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
       lastGenX = Math.max(0, seedX - 200);
@@ -1559,6 +1676,10 @@
         }
       }
       settlePickups();
+      if (trackFeaturesOn) {                                   // D5: corrupted files once the hazards around them exist
+        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); }
+        else placeEndlessFiles();
+      }
     }
 
     function cleanupWorld() {
@@ -1572,6 +1693,7 @@
       trailParticles = trailParticles.filter(p => p.alpha > 0);
       corrupts = corrupts.filter(c => c.x + c.w > killX);
       pickups = pickups.filter(p => p.x + 20 > killX);
+      cfiles = cfiles.filter(f => f.x + CFILE_DRAW > killX);
       terminals = terminals.filter(t => t.x + t.w > killX || t.plug > 0);
     }
 
@@ -2017,8 +2139,29 @@
       }
       ctx.restore();
     }
+    // D8: FIREWALL fire bubble (spritesheet_firewall_bubble.png). Master's size decision: ~95 px across on screen (as delivered),
+    // not the 160 px in DESIGN.md. Bubble centre in the 256 cell is (128,150), radius 94; it sits on her body centre ~38 px above her feet.
+    const FW_BUBBLE_PX = 95, FW_BUBBLE_R = 94, FW_BUBBLE_CY = 38, FW_LOOP_FPS = 11, FW_POP_FRAMES = 24;   // pop: 6 cells at 15 fps
+    function fwBubbleOk() { const im = IMG.fwBubble; return !!(im && im.complete && im.naturalWidth); }
+    function fwBubbleGeom(cx, feet) { const sc = FW_BUBBLE_PX / (FW_BUBBLE_R * 2), d = 256 * sc; return { x: cx - 128 * sc, y: feet - FW_BUBBLE_CY - 150 * sc, d }; }
+    function drawFirewallBubble(front) {
+      if (!fwBubbleOk()) { drawFirewallFire(front); return; }           // fallback: round-17 flames
+      const cx = player.x + player.width / 2, feet = player.y + player.height, g = fwBubbleGeom(cx, feet);
+      const fr = Math.floor(performance.now() / 1000 * FW_LOOP_FPS) % 8;
+      ctx.save();
+      ctx.globalAlpha = front ? 0.3 : 1;                                  // full bubble behind her, a faint pass in front so the rim wraps her
+      drawSprite(ctx, 'fwBubble', [fr * 256, 0, 256, 256], g.x, g.y, g.d, g.d);
+      ctx.restore();
+    }
     function drawFirewallBurst() {
       if (!firewallBurst) return;
+      if (fwBubbleOk()) {                                                 // D8: bubble pop, played once at ~15 fps, follows her
+        const b = firewallBurst, cell = Math.floor(b.t / (FW_POP_FRAMES / 6));
+        const g = fwBubbleGeom(player.x + player.width / 2, player.y + player.height);
+        if (cell < 6) drawSprite(ctx, 'fwBubble', [cell * 256, 256, 256, 256], g.x, g.y, g.d, g.d);
+        if (++b.t >= FW_POP_FRAMES) firewallBurst = null;
+        return;
+      }
       const b = firewallBurst, k = b.t / 18;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 9; i++) {
@@ -2028,15 +2171,26 @@
       ctx.restore();
       if (--b.t <= 0) firewallBurst = null;
     }
+    // D4: PING ring under her feet on the mid-air jump (spritesheet_ping_ring.png, 6 cells of 192x96, centre (96,48)), drawn at maid scale.
+    function drawPingRings() {
+      const im = IMG.pingRing; if (!im || !im.complete || !im.naturalWidth) return;
+      const sc = MAID_W / 128;
+      for (const r of pingRings) {
+        const cell = Math.min(5, Math.floor(r.t / (PING_RING_FRAMES / 6)));
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        drawSprite(ctx, 'pingRing', [cell * 192, 0, 192, 96], r.x - 96 * sc, r.y - 48 * sc, 192 * sc, 96 * sc);
+        ctx.restore();
+      }
+    }
     function breakFirewall() {
       shieldActive = 0;
       SFX.shieldBlock();
       player.glowTimer = 20;
       player.hurtTimer = 18;
       player.invulnTimer = GRACE_FRAMES;
-      // round 17: a short burst of flames and embers instead of the bubble pop
+      // D8: the bubble pops (drawFirewallBurst counts t up through the pop cells); the fallback flames count it down from 18
       const cx = player.x + player.width / 2, feet = player.y + player.height;
-      firewallBurst = { x: cx, y: feet, t: 18 };
+      firewallBurst = { x: cx, y: feet, t: fwBubbleOk() ? 0 : 18 };
       for (let i = 0; i < 18; i++) {
         const side = i % 2 ? 1 : -1;
         addFx({ kind: 'spark', x: cx + side * (6 + Math.random() * 26), y: feet - Math.random() * 60, vx: side * (0.6 + Math.random() * 2.2), vy: -1.2 - Math.random() * 2.6,
@@ -2067,7 +2221,7 @@
         if (shieldActive > 0) { breakFirewall(); return; }
       }
       SFX.death();
-      magnetTimer = 0; speedBoostTimer = 0;
+      magnetTimer = 0; speedBoostTimer = 0; pingTimer = 0; pingJumpUsed = false;   // D4: PING ends on death like WI-FI
       // Reset streak
       if (streak > 0) streak = 0;
       streakPopTimer = 0;
@@ -2315,10 +2469,16 @@
       if (player.x < 0) player.x = 0;
 
       // --- Jump ---
+      if (player.onGround) pingJumpUsed = false;                    // D4: landing gives the PING jump back
       if (keys.jumpPressed) {
         if (player.onGround) {
           player.velY = JUMP_VELOCITY;
           player.onGround = false;
+          SFX.jump();
+        } else if (pingTimer > 0 && !pingJumpUsed) {                // D4 PING: one extra mid-air jump per airtime, 90% strength
+          player.velY = JUMP_VELOCITY * PING_JUMP_MULT;
+          pingJumpUsed = true;
+          pingRings.push({ x: player.x + player.width / 2, y: player.y + player.height, t: 0 });
           SFX.jump();
         }
         keys.jumpPressed = false;
@@ -2352,6 +2512,7 @@
         }
       }
       player.onGround = onSegment;
+      if (onSegment) pingJumpUsed = false;                          // D4: landing gives the PING jump back
       updateTrackFeatures(standSeg);
 
       // --- Streak: reset on landing ---
@@ -2681,6 +2842,9 @@
 
       // --- Power-up timers ---
       if (magnetTimer > 0) magnetTimer--;
+      if (pingTimer > 0) pingTimer--;                                              // D4
+      for (const r of pingRings) r.t++;
+      pingRings = pingRings.filter(r => r.t < PING_RING_FRAMES);
       if (speedBoostTimer > 0 && --speedBoostTimer === 0) SFX.overclockEnd();   // world speeds back up
       // FIREWALL (shieldActive) has no countdown: it stays until die() consumes it
 
@@ -2739,7 +2903,7 @@
     // ============================================================
     // POWER-UP SYSTEM
     // ============================================================
-    const POWERUP_TYPES = ['magnet', 'shield', 'speed'];
+    const POWERUP_TYPES = ['magnet', 'shield', 'speed', 'ping'];   // D4: floppies can carry PING
     const POWERUP_SIZE = 14;
     const POWERUP_DROP_CHANCE = 0.30; // (round 17: viruses no longer drop power-ups; dropPowerup is unused)
 
@@ -2765,6 +2929,9 @@
           break;
         case 'shield':
           if (shieldActive <= 0) shieldActive = 1; // FIREWALL: armed until it blocks one hit; a second pickup adds nothing
+          break;
+        case 'ping':
+          pingTimer = PING_FRAMES; // D4 PING: 10 s of double jump; a re-pickup tops it back up to 10 s
           break;
         case 'speed':
           speedBoostTimer = OVERCLOCK_FRAMES; // OVERCLOCK: world at half speed for 8 seconds (refreshes, no stacking)
@@ -3185,11 +3352,12 @@
     }
     function bossDerez(b) {
       const d = bossDef(), cx = b.x + b.width / 2, foot = b.y + b.height;
-      const k = 'brute_move1', sp = SV[k], N = 7, dw = BOSS_DRAW, dx = cx - dw / 2, dy = foot - dw + 12;
+      const own = bossSheetOk(), sp = own ? bossRect(5) : SV.brute_move1, img = own ? 'bosses' : 'viruses';   // D7: derez cuts this boss's own hurt frame
+      const N = 7, dw = BOSS_DRAW, dx = cx - dw / 2, dy = foot - dw + (own ? BOSS_FOOT_PAD * dw / 192 : 12);
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const px = dx + (i + 0.5) * dw / N, py = dy + (j + 0.5) * dw / N, a = Math.atan2(py - (foot - 50), px - cx) + (Math.random() - 0.5) * 0.6, s2 = 2 + Math.random() * 5;
         bossPieces.push({ sx: sp[0] + i * sp[2] / N, sy: sp[1] + j * sp[3] / N, sw: sp[2] / N, sh: sp[3] / N, x: px, y: py, w: dw / N, vx: Math.cos(a) * s2, vy: Math.sin(a) * s2 - 2.5,
-                          rot: 0, vr: (Math.random() - 0.5) * 0.3, life: 50 + Math.random() * 20, max: 70, flip: b.dir > 0 });
+                          rot: 0, vr: (Math.random() - 0.5) * 0.3, life: 50 + Math.random() * 20, max: 70, flip: b.dir > 0, img });
       }
       const n = BOSS_BITS_BASE + BOSS_BITS_STEP * folderIdx;          // big bit burst
       for (let i = 0; i < n; i++) {
@@ -3659,13 +3827,21 @@
           if (b.state === 'tele' && (b.pat === 'shock' || b.pat === 'dash')) { dh *= 0.9; dw *= 1.05; }
           let jx = 0; if (b.state === 'dying') jx = (Math.random() - 0.5) * 10; if (b.state === 'tele') jx = Math.sin(b.t * 1.7) * 2;
           const dx = cx - dw / 2 + jx, dy = foot - dh + 12;
-          const key = (Math.floor(t * (b.state === 'dash' ? 14 : 5)) % 2) ? 'brute_move2' : 'brute_move1', flip = b.dir > 0;
+          const flip = b.dir > 0;
           ctx.globalAlpha = 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(cx, gy + 2, 60 * (1 - Math.min(0.6, (gy - foot) / 300)), 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-          drawSprite(ctx, 'viruses', SV[key], dx, dy, dw, dh, flip);
-          ctx.globalAlpha = 0.40; tint(SV[key], dx, dy, dw, dh, flip, d.col);
-          if (b.enraged) { ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 12); tint(SV[key], dx, dy, dw, dh, flip, '#ff0022'); }
-          if (b.state === 'tele') { ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(b.t * 0.35)); tint(SV[key], dx, dy, dw, dh, flip, { dash: '#ff2b4a', lob: '#ff66cc', shock: '#ffd166', spawn: '#2ee59d' }[b.pat] || '#ffffff'); }
-          if ((b.flash > 0 && (b.flash & 2)) || (b.state === 'dying' && (b.deadT & 4))) { ctx.globalAlpha = 0.85; tint(SV[key], dx, dy, dw, dh, flip, '#ffffff'); }
+          const own = bossSheetOk();
+          let sheet, sp, ody = dy;
+          if (own) {                                       // D7: each boss's own sprite set (no colour wash: the art is already coloured)
+            sheet = 'bosses'; sp = bossRect(bossFrameIdx(b, t)); ody = foot - dh + BOSS_FOOT_PAD * dh / 192;
+            drawSprite(ctx, sheet, sp, dx, ody, dw, dh, flip);
+          } else {                                         // fallback: the old tinted brute
+            sheet = 'viruses'; sp = SV[(Math.floor(t * (b.state === 'dash' ? 14 : 5)) % 2) ? 'brute_move2' : 'brute_move1'];
+            drawSprite(ctx, sheet, sp, dx, dy, dw, dh, flip);
+            ctx.globalAlpha = 0.40; tint(sp, dx, dy, dw, dh, flip, d.col, sheet);
+          }
+          if (b.enraged) { ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 12); tint(sp, dx, ody, dw, dh, flip, '#ff0022', sheet); }
+          if (b.state === 'tele') { ctx.globalAlpha = (own ? 0.15 : 0.25) + (own ? 0.25 : 0.35) * Math.abs(Math.sin(b.t * 0.35)); tint(sp, dx, ody, dw, dh, flip, { dash: '#ff2b4a', lob: '#ff66cc', shock: '#ffd166', spawn: '#2ee59d' }[b.pat] || '#ffffff', sheet); }
+          if ((b.flash > 0 && (b.flash & 2)) || (b.state === 'dying' && (b.deadT & 4))) { ctx.globalAlpha = 0.85; tint(sp, dx, ody, dw, dh, flip, '#ffffff', sheet); }
           ctx.globalAlpha = 1;
           if (b.state === 'stun') { ctx.fillStyle = '#ffd166'; ctx.font = 'bold 16px monospace';
             for (let k = 0; k < 3; k++) { const a = t * 5 + k * 2.1; ctx.fillText('\u2605', cx + Math.cos(a) * 36, b.y - 14 + Math.sin(a) * 8); } }
@@ -3673,7 +3849,7 @@
         for (const p of bossPieces) {
           ctx.save(); ctx.globalAlpha = Math.min(1, p.life / 30); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
           if (p.flip) ctx.scale(-1, 1);
-          ctx.drawImage(IMG.viruses, p.sx, p.sy, p.sw, p.sh, -p.w / 2, -p.w / 2, p.w, p.w);
+          ctx.drawImage(IMG[p.img || 'viruses'], p.sx, p.sy, p.sw, p.sh, -p.w / 2, -p.w / 2, p.w, p.w);
           ctx.globalAlpha *= 0.5; ctx.fillStyle = d.col; ctx.fillRect(-p.w / 2, -p.w / 2, p.w, 2);
           ctx.restore();
         }
@@ -4064,6 +4240,7 @@
       ctx.globalAlpha = 1;
 
       drawTrackPickups();
+      drawCorruptedFiles();                                     // D5
       // --- Power-up pickups (WI-FI / FIREWALL / OVERCLOCK icons) ---
       const puTime = worldClockMs / 300;
       const PU_SIZE = 26;
@@ -4138,13 +4315,14 @@
       // blue on the leading side, red trailing behind (the same Doppler idea as the screen tint).
       const ocOn = worldScale() < 1;
       const tintCache = {};
-      function drawSpriteTinted(sp, dx, dy, dw, dh, flipX, col) {
-        const key = sp.join(',') + col;
+      function drawSpriteTinted(sp, dx, dy, dw, dh, flipX, col, sheet) {
+        const src = IMG[sheet || 'viruses'];
+        const key = (sheet || 'viruses') + sp.join(',') + col;
         let cv = tintCache[key];
         if (!cv) {
           cv = document.createElement('canvas'); cv.width = sp[2]; cv.height = sp[3];
           const g = cv.getContext('2d');
-          g.drawImage(IMG.viruses, sp[0], sp[1], sp[2], sp[3], 0, 0, sp[2], sp[3]);
+          g.drawImage(src, sp[0], sp[1], sp[2], sp[3], 0, 0, sp[2], sp[3]);
           g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, sp[2], sp[3]);
           tintCache[key] = cv;
         }
@@ -4224,23 +4402,26 @@
         const frame = playerFrameName();
         const sx = player.x + player.width / 2 - MAID_W / 2;
         const sy = player.y + player.height - MAID_H;
-        if (shieldActive > 0) drawFirewallFire(false);
+        const [mKey, mRect] = maidSprite(curMaid().id, frame);                       // D1: run frames come from the run8 sheet
+        if (shieldActive > 0) drawFirewallBubble(false);                             // D8: fire bubble (behind her)
         if (frame === 'cast2' && castState.timer > CAST_TOTAL - CAST_WINDUP - 3) {   // tiny forward lunge on release
-          drawSprite(ctx, maidKey, maidFrame(frame), sx + (player.facing < 0 ? -4 : 4), sy, MAID_W, MAID_H, player.facing < 0);
+          drawSprite(ctx, mKey, mRect, sx + (player.facing < 0 ? -4 : 4), sy, MAID_W, MAID_H, player.facing < 0);
+          if (shieldActive > 0) drawFirewallBubble(true);
         } else {
           ctx.save();
           if (player.invulnTimer > 0 && ((player.invulnTimer >> 2) & 1)) ctx.globalAlpha = 0.35;   // grace-window flicker
           if (RUN_BOB && frame.startsWith('run')) {
             const spd = Math.min(1, Math.abs(player.velX) / RUN_SPEED);
-            const bob = -(2 + 2.5 * spd) * Math.abs(Math.sin(player.animPhase * Math.PI / 2));    // up on the passing frames, down on the contacts
+            const bob = -(1 + 1.25 * spd) * Math.abs(Math.sin(player.animPhase * Math.PI / 4));   // D1: half the old bob; 2 contacts per 8-frame cycle
             const px = sx + MAID_W / 2, py = sy + MAID_H;                                           // pivot at the feet
             ctx.translate(px, py + bob); ctx.rotate(player.facing * (0.04 + 0.05 * spd)); ctx.translate(-px, -py);   // lean into the run (2-5 degrees)
           }
-          drawSprite(ctx, maidKey, maidFrame(frame), sx, sy, MAID_W, MAID_H, player.facing < 0);
+          drawSprite(ctx, mKey, mRect, sx, sy, MAID_W, MAID_H, player.facing < 0);
           ctx.restore();
-          if (shieldActive > 0) drawFirewallFire(true);
-          drawFirewallBurst();
+          if (shieldActive > 0) drawFirewallBubble(true);                           // D8: faint front pass of the bubble
         }
+        drawFirewallBurst();                                                         // D8: bubble pop after a break
+        drawPingRings();                                                             // D4: ring under her feet on the PING jump
         if (player.glowTimer > 0) ctx.restore();
       }
       drawShotFx();
@@ -4324,7 +4505,11 @@
       let puHudY = 36;
       function puHudRow(sheetKey, info, pulse, pct, secs) {
         ctx.globalAlpha = 0.4 + Math.sin(Date.now() / pulse) * 0.15;
-        drawSprite(ctx, 'powerups', SPU[sheetKey], 12, puHudY, 18, 18); ctx.globalAlpha = 1;   // icon pulses, label stays readable
+        const ph = IMG.pingHud;
+        if (sheetKey === 'ping' && ph && ph.complete && ph.naturalWidth) {          // D4: PING HUD icon drains with its timer (8 cells)
+          drawSprite(ctx, 'pingHud', [Math.min(7, Math.floor((1 - pct) * 8)) * 128, 0, 128, 128], 12, puHudY, 18, 18);
+        } else drawSprite(ctx, 'powerups', SPU[sheetKey], 12, puHudY, 18, 18);
+        ctx.globalAlpha = 1;   // icon pulses, label stays readable
         ctx.fillStyle = info.col;
         ctx.font = 'bold 13px monospace';
         ctx.textAlign = 'left';
@@ -4344,6 +4529,7 @@
       if (magnetTimer > 0) puHudRow('magnet', PU_INFO.magnet, 100, magnetTimer / WIFI_FRAMES, Math.ceil(magnetTimer / 60));
       if (shieldActive > 0) puHudRow('shield', PU_INFO.shield, 120, null, 0);
       if (speedBoostTimer > 0) puHudRow('speed', PU_INFO.speed, 80, speedBoostTimer / OVERCLOCK_FRAMES, Math.ceil(speedBoostTimer / 60));
+      if (pingTimer > 0) puHudRow('ping', PU_INFO.ping, 90, pingTimer / PING_FRAMES, Math.ceil(pingTimer / 60));   // D4
       ctx.globalAlpha = 1;
 
       // Score HUD
@@ -4891,9 +5077,10 @@
     }
     function introDrawMaid(t, alpha, pose) {
       if (alpha <= 0) return;
-      const names = ['run1', 'run2', 'run3', 'run4'], fr = pose === 'hurt' ? 'hurt' : names[Math.floor(t * 8) % 4], h = 230, w = h / 2;
+      const fr = pose === 'hurt' ? 'hurt' : 'run' + (1 + Math.floor(t * 20) % RUN8_N), h = 230, w = h / 2;   // D1: 8-frame cycle at 20 fps
+      const [ik, ir] = maidSprite(curMaid().id, fr);
       ctx.save(); ctx.globalAlpha = alpha;
-      drawSprite(ctx, 'maid_' + curMaid().id, maidFrame(fr), 838, INTRO_FLOOR_Y + 4 - h, w, h);
+      drawSprite(ctx, ik, ir, 838, INTRO_FLOOR_Y + 4 - h, w, h);
       ctx.restore();
     }
     function introLogLine(L, n, x, y, tick) {

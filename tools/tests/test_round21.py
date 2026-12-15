@@ -38,7 +38,7 @@ async def test_gradient(b):
         const samples = []; for (let f = 0; f <= 1.0001; f += 0.02) samples.push(+at(f).toFixed(4));
         let mono = true; for (let i = 1; i < samples.length; i++) if (samples[i] < samples[i - 1] - 1e-9) mono = false;
         return { ver: BUILD_VER, start: pcbRedAt(SPAWN_X), p30: at(0.30), p45: at(0.45), p70: at(0.70), p90: at(0.90), arena: pcbRedAt(arenaX + 100), arenaEnd: pcbRedAt(arenaX + ARENA_W), mono, samples }; }""" % (CLEAN, CLEAN))
-    check('build version 20261213g', r['ver'] == '20261213g', r['ver'])
+    check('build version 20261215p2', r['ver'] == '20261215p2', r['ver'])
     check('folder start: board fully green (red 0) up to 45% of the folder', r['start'] == 0 and r['p30'] == 0 and r['p45'] == 0, [r['start'], r['p30'], r['p45']])
     check('gradient rises smoothly and never goes back (monotonic, no jumps > 0.12 per 2%)', r['mono'] and max(abs(r['samples'][i] - r['samples'][i - 1]) for i in range(1, len(r['samples']))) <= 0.12, r['samples'])
     check('approaching the boss: mid gradient at 70% (0.3..0.7), mostly red at 90%', 0.3 <= r['p70'] <= 0.7 and r['p90'] >= 0.8, [r['p70'], r['p90']])

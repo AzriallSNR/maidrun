@@ -156,7 +156,7 @@ CHOOSER = r'''
   out.frozenWhileOpen = { moved: player.x-px, clockAdvanced: worldClockMs-clock, timer: portChoice && portChoice.timer };
   // timeout auto-pick
   shieldActive=1; magnetTimer=0; speedBoostTimer=0; STEP(PORT_CHOICE_FRAMES+1);
-  out.timeout = { open: !!portChoice, granted: t.granted, magnet: magnetTimer>0, speed: speedBoostTimer>0 };
+  out.timeout = { open: !!portChoice, granted: t.granted, magnet: magnetTimer>0, speed: speedBoostTimer>0, ping: pingTimer>0 };
   // purchase: bits charged on confirm only
   SAFE(); ringCount=42; const t2=TERM(player.x); keys.buyPressed=true; STEP(PLUG_FRAMES+2);
   out.buyOpens = { open: !!portChoice, via: portChoice && portChoice.via, bits: ringCount };
@@ -191,7 +191,7 @@ async def main():
         await pg.add_init_script("localStorage.setItem('maidrunMaid','suki'); localStorage.setItem('maidrunMode','endless');")
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
-        check('build_20261213g', await pg.evaluate("document.documentElement.innerHTML.includes('20261213g')"))
+        check('build_20261215p2', await pg.evaluate("document.documentElement.innerHTML.includes('20261215p2')"))  # phase 2 (2026-12-15): BUILD_VER bumped to 20261215p2 so browsers reload the new / changed art sheets
         await pg.evaluate('() => {' + COMMON + '}')
         k=await pg.evaluate(KILLS)
         print('  kills', k, flush=True)
@@ -232,16 +232,16 @@ async def main():
         await open_usb(); s0=await pg.evaluate(st)
         await pg.keyboard.press('ArrowRight'); s1=await pg.evaluate(st); await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('ArrowLeft'); s2=await pg.evaluate(st)
         yj=await pg.evaluate('[player.y, player.onGround]'); await pg.keyboard.down('Space'); await pg.evaluate('() => STEP(6)'); await pg.keyboard.up('Space'); s3=await pg.evaluate(st); yj2=await pg.evaluate('[player.y, player.onGround]'); s3['jumped'] = yj2 != yj
-        check('chooser_arrows_move_selection_space_confirms_no_jump', s1['sel']==(s0['sel']+1)%3 and s2['sel']==(s1['sel']+1)%3 and not s3['open'] and not s3['jumped'] and s3['granted']==['magnet','shield','speed'][s2['sel']], [s0,s1,s2,s3])
+        check('chooser_arrows_move_selection_space_confirms_no_jump', s1['sel']==(s0['sel']+1)%4 and s2['sel']==(s1['sel']+2)%4 and not s3['open'] and not s3['jumped'] and s3['granted']==['magnet','shield','speed','ping'][s2['sel']], [s0,s1,s2,s3])
         await open_usb(); s0=await pg.evaluate(st); await pg.keyboard.press('ArrowLeft'); s1=await pg.evaluate(st); await pg.keyboard.press('Enter'); await pg.evaluate('() => STEP(2)'); s2=await pg.evaluate(st)
-        check('chooser_left_then_enter_confirms', s1['sel']==(s0['sel']+2)%3 and not s2['open'] and s2['granted']==['magnet','shield','speed'][s1['sel']], [s0,s1,s2])
+        check('chooser_left_then_enter_confirms', s1['sel']==(s0['sel']+3)%4 and not s2['open'] and s2['granted']==['magnet','shield','speed','ping'][s1['sel']], [s0,s1,s2])   # phase 2 D4: one Left = -1 = +3 (mod 4 options); the start option is random (a missing power-up), so this passed before only by luck of the 3-option arithmetic
         await open_usb(); await pg.keyboard.press('p'); await pg.evaluate('() => STEP(2)'); s1=await pg.evaluate(st)
         check('pause_key_ignored_while_chooser_open', s1['open'] and not s1['paused'], s1)
         await pg.keyboard.press('z'); await pg.wait_for_timeout(50)
         await pg.keyboard.press('Escape'); await pg.evaluate('() => STEP(1)'); s2=await pg.evaluate(st)
         check('esc_does_not_cancel_usb_choice', s2['open'], s2)
         tm=await pg.evaluate("() => { let n=0; while (portChoice && n<400) { update(); n++; } return n; }"); s3=await pg.evaluate(st); s3['frames']=tm
-        check('chooser_timeout_about_3s_autopicks_live', not s3['open'] and 170 <= s3['frames'] <= 181 and s3['granted'] in ('magnet','shield','speed'), s3)
+        check('chooser_timeout_about_3s_autopicks_live', not s3['open'] and 170 <= s3['frames'] <= 181 and s3['granted'] in ('magnet','shield','speed','ping'), s3)
         # purchase path live
         await open_buy(); s1=await pg.evaluate(st)
         await pg.keyboard.press('Escape'); await pg.evaluate('() => STEP(1)'); s2=await pg.evaluate(st)
@@ -263,13 +263,14 @@ async def main():
         check('touch_tap_on_icon_chooses_it', s1['open'] and ((not s2['open'] and s2['granted']=='speed') or (s3 and not s3['open'] and s3['granted']=='speed')), [s1,s2,s3])
         # chooser drawing + greyed FIREWALL
         g=await pg.evaluate("() => { SAFE(); shieldActive=1; usbCount=1; terminals.push({x:player.x, w:40, h:64, used:false, plug:0, flash:0, deny:0, granted:null, via:null}); STEP(PLUG_FRAMES+2); const txt=[]; const ft=ctx.fillText.bind(ctx); ctx.fillText=function(s,...a){ txt.push(s); return ft(s,...a); }; draw(); ctx.fillText=ft; const r=portChoiceRects(); portChoice=null; return {txt, n:r.length, labels:r.map(q=>q.k)}; }")
-        check('chooser_shows_three_icons_and_greyed_have_firewall', g['n']==3 and g['labels']==['magnet','shield','speed'] and 'HAVE' in g['txt'], g)
+        # phase 2 D4: the chooser has a 4th option, PING (was three icons)
+        check('chooser_shows_four_icons_and_greyed_have_firewall', g['n']==4 and g['labels']==['magnet','shield','speed','ping'] and 'HAVE' in g['txt'] and 'PING' in g['txt'], g)
         c=await pg.evaluate(CHOOSER)
         print('  chooser', c, flush=True)
         check('usb_plug_opens_chooser', c['usbOpens']['open'] and c['usbOpens']['via']=='usb' and c['usbOpens']['usb']==0 and c['usbOpens']['timer']>170, c['usbOpens'])
         check('game_frozen_while_chooser_open', c['frozenWhileOpen']['moved']==0 and c['frozenWhileOpen']['clockAdvanced']==0 and c['frozenWhileOpen']['timer']<c['usbOpens']['timer'], c['frozenWhileOpen'])
         tt=c['timeout']
-        check('timeout_autopicks_missing_powerup', not tt['open'] and tt['granted'] in ('magnet','speed') and (tt['magnet'] or tt['speed']), tt)
+        check('timeout_autopicks_missing_powerup', not tt['open'] and tt['granted'] in ('magnet','speed','ping') and (tt['magnet'] or tt['speed'] or tt['ping']), tt)   # phase 2 D4: PING is a 4th missing power-up the auto-pick may choose
         check('purchase_charges_only_on_confirm', c['buyOpens']['open'] and c['buyOpens']['bits']==42 and c['buyConfirm']['bits']==12 and c['buyConfirm']['granted']=='speed' and c['buyConfirm']['speed'], [c['buyOpens'], c['buyConfirm']])
         check('cancel_purchase_no_charge_and_reusable', not c['buyCancel']['open'] and c['buyCancel']['bits']==42 and not c['buyCancel']['used'] and not c['buyCancel']['pu'] and c['buyAgainAfterCancel'], [c['buyCancel'], c['buyAgainAfterCancel']])
         check('esc_keeps_usb_chooser_open', c['escUsbKeepsOpen'])

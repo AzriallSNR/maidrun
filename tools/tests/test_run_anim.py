@@ -72,12 +72,15 @@ async def main():
             seq=[f['name'] for f in run]; order=[]
             for n in seq:
                 if not order or order[-1]!=n: order.append(n)
-            cyc=all(int(b2[3])==int(a2[3])%4+1 for a2,b2 in zip(order,order[1:]))
-            check(f'{m}_frames_cycle_run1_to_run4', set(seq)=={'run1','run2','run3','run4'} and cyc and len(order)>=12, order[:10])
+            # phase 2 D1 (2026-12-15): 8-frame run cycles (was run1..run4)
+            cyc=all(int(b2[3])==int(a2[3])%8+1 for a2,b2 in zip(order,order[1:]))
+            check(f'{m}_frames_cycle_run1_to_run8', set(seq)=={'run%d'%k for k in range(1,9)} and cyc and len(order)>=24, order[:10])
             # displayed pixels: consecutive samples that show different frames must differ on screen (bob + leg pose), and the whole run isn't a still image
             changes=[ndiff(x['img'],y['img']) for x,y in zip(A[40:],A[41:]) if x['name']!=y['name']]
             distinct=len({f['img'].tobytes() for f in A[40:]})
-            check(f'{m}_displayed_pixels_change', len(changes)>=8 and min(changes)>=12 and distinct>=40, dict(minchg=min(changes) if changes else None, mean=sum(changes)/max(1,len(changes)), distinct=distinct))
+            # phase 2 D1: at full speed the 8-frame cycle repeats exactly every 20 steps (8 frames / 0.4 per step), so 20 distinct images is the
+            # most a perfectly periodic run can show; >= 16 still proves frames + bob change the picture (was >= 40 for the irregular old 4-frame timing)
+            check(f'{m}_displayed_pixels_change', len(changes)>=8 and min(changes)>=12 and distinct>=16, dict(minchg=min(changes) if changes else None, mean=sum(changes)/max(1,len(changes)), distinct=distinct))
             check(f'{m}_overclock_does_not_touch_run_anim', [f['name'] for f in A]==[f['name'] for f in B] and [round(f['phase'],6) for f in A]==[round(f['phase'],6) for f in B] and [f['vx'] for f in A]==[f['vx'] for f in B], dict(a=transitions([f['name'] for f in A]), b=transitions([f['name'] for f in B])))
             check(f'{m}_no_page_errors', not e1 and not e2, (e1+e2)[:2])
             if m=='suki':
@@ -90,7 +93,8 @@ async def main():
         # ---- rate scales with speed (unit-level) and is the same with OVERCLOCK on ----
         ctx,pg,errs=await start(b,'suki')
         r=await pg.evaluate("""() => { const out={}; for (const oc of [0,1]) for (const v of [1,3,6,10]) { speedBoostTimer = oc?480:0; player.onGround=true; player.velX=v; player.animPhase=0; for(let i=0;i<60;i++) updatePlayerAnim(); out[(oc?'oc':'n')+v]=player.animPhase; } speedBoostTimer=0; return out; }""")
-        check('anim_rate_increases_with_speed', r['n1']<r['n3']<r['n6']<r['n10'] and 6<r['n1']<8.5 and 13<r['n10']<15, r)
+        # phase 2 D1: frames advanced in 60 steps (= 1 s) = frames per second: 18-24 fps scaled with speed, 24 at full run speed (was ~7-14)
+        check('anim_rate_increases_with_speed', r['n1']<r['n3']<r['n6']<r['n10'] and 18<=r['n1']<19 and 23.9<r['n10']<=24.01, r)
         check('anim_rate_same_under_overclock', all(r['n%d'%v]==r['oc%d'%v] for v in (1,3,6,10)), r)
         # ---- states: stand when stopped, jump in the air (phase held), run again on landing ----
         r=await pg.evaluate("""() => { player.hurtTimer=0; castState.timer=0; attackState.active=false; player.onGround=true; player.velX=0; const s=playerFrameName();

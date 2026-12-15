@@ -339,7 +339,7 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
-            ctx, pg, _ = await new_player(b); check('build version 20261213g', await pg.evaluate("BUILD_VER") == '20261213g'); await ctx.close()
+            ctx, pg, _ = await new_player(b); check('build version 20261215p2', await pg.evaluate("BUILD_VER") == '20261215p2'); await ctx.close()
             for t in (test_local_rules, test_new_best_card, test_migration_local, test_maid_column, test_rename_local, test_server_client, test_offline_queue, test_old_server_new_client, test_old_client_new_server, test_fit):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:400])

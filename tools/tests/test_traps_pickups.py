@@ -15,7 +15,7 @@ COMMON = r'''
   window.CX = () => player.x + player.width/2;
   window.STEP = (n) => { for (let i=0;i<n;i++) update(); };
   window.TERM = (x) => { const t={x, w:40, h:64, used:false, plug:0, flash:0, deny:0, granted:null, via:null}; terminals.push(t); return t; };
-  window.ACTIVE = (t) => t==='magnet' ? magnetTimer>0 : t==='shield' ? shieldActive>0 : speedBoostTimer>0;
+  window.ACTIVE = (t) => t==='magnet' ? magnetTimer>0 : t==='shield' ? shieldActive>0 : t==='ping' ? pingTimer>0 : speedBoostTimer>0;   // phase 2 D4: PING can be the auto-picked option
 '''
 UNIT = r'''
 () => {
@@ -85,10 +85,11 @@ UNIT = r'''
   { SAFE(); ringCount=12; const t=TERM(player.x); keys.buyPressed=true; STEP(1); out.buyNotEnough={bits:ringCount, used:t.used, deny:t.deny, pu:!!(magnetTimer||shieldActive||speedBoostTimer)}; }
   { SAFE(); ringCount=42; const t=TERM(player.x+400); keys.buyPressed=true; STEP(1); out.buyAway={bits:ringCount, used:t.used, cleared:!keys.buyPressed}; }
   { SAFE(); ringCount=42; TERM(player.x); STEP(5); out.noAutoBuy = ringCount===42 && !terminals[0].used; }
-  { SAFE(); shieldActive=1; magnetTimer=100; let ok=true; for(let i=0;i<50;i++) if(portPowerupChoice()!=='speed') ok=false; out.choiceMissing=ok;
+  { SAFE(); shieldActive=1; magnetTimer=100; pingTimer=PING_FRAMES; let ok=true; for(let i=0;i<50;i++) if(portPowerupChoice()!=='speed') ok=false; out.choiceMissing=ok;   // phase 2 D4: PING held too, so OVERCLOCK is the only one missing
+    pingTimer=0;
     SAFE(); const seen=new Set(); for(let i=0;i<200;i++) seen.add(portPowerupChoice()); out.choiceNone=[...seen].sort().join(',');
-    SAFE(); shieldActive=1; magnetTimer=100; speedBoostTimer=400; out.choiceAllLowest=portPowerupChoice();
-    SAFE(); shieldActive=1; magnetTimer=590; speedBoostTimer=40; out.choiceAllLowest2=portPowerupChoice(); }
+    SAFE(); shieldActive=1; magnetTimer=100; speedBoostTimer=400; pingTimer=PING_FRAMES; out.choiceAllLowest=portPowerupChoice();
+    SAFE(); shieldActive=1; magnetTimer=590; speedBoostTimer=40; pingTimer=PING_FRAMES; out.choiceAllLowest2=portPowerupChoice(); pingTimer=0; }
   { // price label: gold when affordable, grey when not; PLUG USB when carrying one; HUD inventory slots
     const labels=(setup)=>{ SAFE(); setup(); TERM(player.x+200); const r=[]; const ft=ctx.fillText.bind(ctx); ctx.fillText=function(s,...a){ if(/BITS|USB/.test(s)) r.push([s, ctx.fillStyle]); return ft(s,...a); }; draw(); ctx.fillText=ft; return r; };
     out.labelAfford = labels(()=>{ ringCount=42; }); out.labelBroke = labels(()=>{ ringCount=12; }); out.labelUsb = labels(()=>{ usbCount=1; ringCount=0; });
@@ -207,8 +208,8 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(400)
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
         await pg.evaluate('() => {' + COMMON + '}')
-        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261213g'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
-        check('build_20261213g_and_title_legend', info['ver'] and info['legend'], info)
+        info=await pg.evaluate("() => ({ver: document.documentElement.innerHTML.includes('20261215p2'), start:[corrupts.length, terminals.length, pickups.length, groundSegments.filter(s=>s.bridge||s.rot).length], legend: document.documentElement.innerHTML.includes('↓ Port')})")
+        check('build_20261215p2_and_title_legend', info['ver'] and info['legend'], info)
         check('opening_stretch_has_no_traps_terminals_or_pickups', info['start']==[0,0,0,0], info)
         # ---------- live game loop: real Down key and the touch PORT button ----------
         r=await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x); return true; }"); await pg.wait_for_timeout(150)
@@ -216,7 +217,7 @@ async def main():
         mid=await pg.evaluate("() => ({open: !!portChoice, via: portChoice && portChoice.via, bits: ringCount})")
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
         r=await pg.evaluate("() => ({bits:ringCount, used:terminals[0]&&terminals[0].used, via:terminals[0]&&terminals[0].via, granted:terminals[0]&&terminals[0].granted, state:gameState, open: !!portChoice})")
-        check('down_key_buys_from_terminal_live', mid['open'] and mid['via']=='bits' and mid['bits']==42 and r['bits']==12 and r['used'] and r['via']=='bits' and r['granted'] in ('magnet','shield','speed') and r['state']=='playing' and not r['open'], [mid, r])
+        check('down_key_buys_from_terminal_live', mid['open'] and mid['via']=='bits' and mid['bits']==42 and r['bits']==12 and r['used'] and r['via']=='bits' and r['granted'] in ('magnet','shield','speed','ping') and r['state']=='playing' and not r['open'], [mid, r])   # phase 2 D4: the preselected (auto) option may be PING
         await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x+600); }"); await pg.wait_for_timeout(150)
         hidden_away=await pg.evaluate("() => document.querySelector('#touchControls [data-k=buy]').style.display")
         await pg.evaluate("() => { SAFE(); ringCount=42; TERM(player.x); }"); await pg.wait_for_timeout(150)
@@ -262,7 +263,7 @@ async def main():
         a=u['buyNotEnough']
         check('buy_without_enough_bits_denied', a['bits']==12 and not a['used'] and a['deny']>0 and not a['pu'], a)
         check('buy_needs_terminal_and_never_automatic', u['buyAway']=={'bits':42,'used':False,'cleared':True} and u['noAutoBuy'], [u['buyAway'], u['noAutoBuy']])
-        check('port_choice_prefers_missing_powerups', u['choiceMissing'] and u['choiceNone']=='magnet,shield,speed' and u['choiceAllLowest']=='magnet' and u['choiceAllLowest2']=='speed', [u['choiceMissing'], u['choiceNone'], u['choiceAllLowest'], u['choiceAllLowest2']])
+        check('port_choice_prefers_missing_powerups', u['choiceMissing'] and u['choiceNone']=='magnet,ping,shield,speed' and u['choiceAllLowest']=='magnet' and u['choiceAllLowest2']=='speed', [u['choiceMissing'], u['choiceNone'], u['choiceAllLowest'], u['choiceAllLowest2']])
         la, lb, lu = u['labelAfford'], u['labelBroke'], u['labelUsb']
         check('price_shown_gold_or_greyed', any(s=='↓ 30 BITS' and c=='#ffc23a' for s,c in la) and any(s=='↓ 30 BITS' and c=='#6b7690' for s,c in lb), [la, lb])
         check('terminal_says_plug_usb_when_carrying', any(s=='PLUG USB' for s,c in lu), lu)

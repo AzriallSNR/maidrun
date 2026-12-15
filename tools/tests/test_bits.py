@@ -31,7 +31,8 @@ async def main():
         ctx,pg,errs=await start(b)
         c=pg.locator('#game')
         imgs=await pg.evaluate("[IMG.bits.naturalWidth, IMG.powerups.naturalWidth, 'items' in IMG, 'hud' in IMG, typeof SI, typeof SH]")
-        check('sheets_loaded_no_kenney', imgs==[1024,384,False,False,'undefined','undefined'], imgs)
+        # phase 2 D4 (2026-12-15): the power-up sheet gained a 4th cell (PING), 384 -> 512 wide; the first three cells are unchanged
+        check('sheets_loaded_no_kenney', imgs==[1024,512,False,False,'undefined','undefined'], imgs)
         await pg.evaluate(SAFE)
         # world screenshot: a row + arc of bits ahead of the maid
         await pg.evaluate("() => { rings.length=0; const gx=player.x; for(let i=0;i<6;i++) rings.push({x:gx+120+i*40,y:world.groundY-RING_FLOAT-RING_SIZE/2,size:RING_SIZE,collected:false,bobOff:i*0.9,glintOff:i}); for(let i=0;i<5;i++){const a=i/4; rings.push({x:gx+420+i*45,y:world.groundY-60-Math.sin(a*Math.PI)*70,size:RING_SIZE,collected:false,bobOff:i*1.7,glintOff:i});} }")

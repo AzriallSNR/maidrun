@@ -402,7 +402,7 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
-            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261213g', await pg.evaluate("BUILD_VER") == '20261213g'); await ctx.close()
+            ctx, pg, _, _ = await new_player(b, 'V'); check('build version 20261215p2', await pg.evaluate("BUILD_VER") == '20261215p2'); await ctx.close()
             for t in (test_settings_ui, test_two_players, test_real_runs, test_offline_queue, test_never_stalls):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:300])
