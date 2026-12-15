@@ -4,8 +4,8 @@ import asyncio, json, subprocess, sys, time, os
 from playwright.async_api import async_playwright
 from PIL import Image, ImageDraw, ImageFont
 FONT = ImageFont.load_default(size=22)
-OUT = sys.argv[1] if len(sys.argv) > 1 else '/workspace/sonic/test-shots'
-BUILD = os.environ.get('MAIDRUN_BUILD', '/workspace/sonic/maidrun-build')
+OUT = sys.argv[1] if len(sys.argv) > 1 else '/workspace/sonic/maidrun-build-d2d3d6d7/tools/tests/shots'
+BUILD = os.environ.get('MAIDRUN_BUILD', '/workspace/sonic/maidrun-build-d2d3d6d7/game')
 PORT = '8895'
 def R(i, name, score, bits, maid, mode='folders', level=3):
     return {'v': 2, 'id': 'seed%03d' % i, 'name': name, 'score': score, 'bits': bits, 'dist': score // 10, 'level': level, 'mode': mode, 'retries': 0, 'run': '', 'maid': maid, 'build': '20261213g', 'ts': 1760000000000 + i * 1000}

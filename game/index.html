@@ -564,24 +564,33 @@
     // ============================================================
     // ROUND 19: folder levels + bosses (main mode). Endless is kept as a title-screen option.
     // ============================================================
+    // D2 (design 2026-12-15): every folder is 3x its released v0.3.9 length (Desktop 8000 -> 24000, Downloads 9000 -> 27000, Documents 10000 -> 30000,
+    // Program Files 11000 -> 33000, System32 12000 -> 36000). This replaces the unreleased round-24 1.5x build.
+    // To keep the pacing inside a folder in proportion, the distance settings trapStart / pickupStart / termStart / termEvery are also x3
+    // (v0.3.9: trapStart 2600/1800/1500/1200/1200, pickupStart 1200, termStart 1800, termEvery 4500/4500/4300/4200/4200). Densities, speeds and the 400-unit trap-free run-up to the boss arena (folderFinale) are unchanged, so a
+    // folder simply holds about 3x the viruses, gaps and bits. The boss arena is still built at the end of each folder, and the progress bar and the
+    // board's green-to-red gradient (45%-97%) measure progress against folderGoalX() (= the arena position), so they stretch with the folder.
+    // Endless mode does not read these lengths (LV() builds its own table) and is unchanged.
     const FOLDERS = [   // tunable: len = folder length in world units before the boss arena; the rest feed the existing generator + fairness rules
-      { id: 'desktop',   name: 'Desktop',       short: 'Desk',  len: 8000,  pat: 0.24, bru: 0.10, fly: 0.08, spd: 0.85, gapChance: 0.28, minGap: 80, maxGap: 150,
-        trapStart: 2600, trapBase: 0.16, trapAdd: 0.00, pickupStart: 1200, termStart: 1800, termEvery: 4500, col: '#4fc3ff', floor: '#3fa9ff', sky: ['#05122a', '#0a2148', '#0e1e3a'] },
-      { id: 'downloads', name: 'Downloads',     short: 'Down',  len: 9000,  pat: 0.30, bru: 0.16, fly: 0.14, spd: 1.00, gapChance: 0.33, minGap: 80, maxGap: 170,
-        trapStart: 1800, trapBase: 0.20, trapAdd: 0.04, pickupStart: 1200, termStart: 1800, termEvery: 4500, col: '#2ee59d', floor: '#22c98a', sky: ['#03170e', '#08291c', '#0d2820'] },
-      { id: 'documents', name: 'Documents',     short: 'Docs',  len: 10000, pat: 0.37, bru: 0.22, fly: 0.20, spd: 1.10, gapChance: 0.36, minGap: 85, maxGap: 185,
-        trapStart: 1500, trapBase: 0.22, trapAdd: 0.07, pickupStart: 1200, termStart: 1800, termEvery: 4300, col: '#ffb347', floor: '#ffa62b', sky: ['#1a1003', '#2e1e07', '#2a1c0f'] },
-      { id: 'progfiles', name: 'Program Files', short: 'Prog',  len: 11000, pat: 0.43, bru: 0.27, fly: 0.25, spd: 1.20, gapChance: 0.39, minGap: 90, maxGap: 195,
-        trapStart: 1200, trapBase: 0.24, trapAdd: 0.10, pickupStart: 1200, termStart: 1800, termEvery: 4200, col: '#b46bff', floor: '#9b59ff', sky: ['#11052a', '#210f49', '#1d1137'] },
-      { id: 'system32',  name: 'System32',      short: 'Sys32', len: 12000, pat: 0.50, bru: 0.32, fly: 0.30, spd: 1.30, gapChance: 0.42, minGap: 95, maxGap: 200,
-        trapStart: 1200, trapBase: 0.26, trapAdd: 0.13, pickupStart: 1200, termStart: 1800, termEvery: 4200, col: '#ff3b5c', floor: '#ff2b4a', sky: ['#1c0307', '#33060e', '#2a0911'] }
+      { id: 'desktop',   name: 'Desktop',       short: 'Desk',  len: 24000, pat: 0.24, bru: 0.10, fly: 0.08, spd: 0.85, gapChance: 0.28, minGap: 80, maxGap: 150,
+        trapStart: 7800, trapBase: 0.16, trapAdd: 0.00, pickupStart: 3600, termStart: 5400, termEvery: 13500, col: '#4fc3ff', floor: '#3fa9ff', sky: ['#05122a', '#0a2148', '#0e1e3a'] },
+      { id: 'downloads', name: 'Downloads',     short: 'Down',  len: 27000, pat: 0.30, bru: 0.16, fly: 0.14, spd: 1.00, gapChance: 0.33, minGap: 80, maxGap: 170,
+        trapStart: 5400, trapBase: 0.20, trapAdd: 0.04, pickupStart: 3600, termStart: 5400, termEvery: 13500, col: '#2ee59d', floor: '#22c98a', sky: ['#03170e', '#08291c', '#0d2820'] },
+      { id: 'documents', name: 'Documents',     short: 'Docs',  len: 30000, pat: 0.37, bru: 0.22, fly: 0.20, spd: 1.10, gapChance: 0.36, minGap: 85, maxGap: 185,
+        trapStart: 4500, trapBase: 0.22, trapAdd: 0.07, pickupStart: 3600, termStart: 5400, termEvery: 12900, col: '#ffb347', floor: '#ffa62b', sky: ['#1a1003', '#2e1e07', '#2a1c0f'] },
+      { id: 'progfiles', name: 'Program Files', short: 'Prog',  len: 33000, pat: 0.43, bru: 0.27, fly: 0.25, spd: 1.20, gapChance: 0.39, minGap: 90, maxGap: 195,
+        trapStart: 3600, trapBase: 0.24, trapAdd: 0.10, pickupStart: 3600, termStart: 5400, termEvery: 12600, col: '#b46bff', floor: '#9b59ff', sky: ['#11052a', '#210f49', '#1d1137'] },
+      { id: 'system32',  name: 'System32',      short: 'Sys32', len: 36000, pat: 0.50, bru: 0.32, fly: 0.30, spd: 1.30, gapChance: 0.42, minGap: 95, maxGap: 200,
+        trapStart: 3600, trapBase: 0.26, trapAdd: 0.13, pickupStart: 3600, termStart: 5400, termEvery: 12600, col: '#ff3b5c', floor: '#ff2b4a', sky: ['#1c0307', '#33060e', '#2a0911'] }
     ];
+    // D7 (design 2026-12-15): boss HP doubled vs v0.3.9 (10/14/18/22/30 -> 20/28/36/44/60). Damage per hit is unchanged (see BOSS_*_DMG below), so each fight
+    // lasts about twice as long. MEGAVIRUS.SYS still enrages at half HP (30 of 60): damageBoss() compares against maxHp / 2.
     const BOSSES = [    // patterns escalate per folder; every one is telegraphed and dodgeable without power-ups
-      { name: 'ADWARE.EXE',    hp: 10, tele: 54, idle: 80, dashSpd: 8,   lobN: 2, waveSpd: 4.5, shocks: 1, pats: ['dash', 'lob'],                   col: '#4fc3ff', enrage: false },
-      { name: 'TROJAN.EXE',    hp: 14, tele: 50, idle: 70, dashSpd: 9,   lobN: 3, waveSpd: 5,   shocks: 1, pats: ['dash', 'lob', 'shock'],          col: '#2ee59d', enrage: false },
-      { name: 'MACRO.DOCM',    hp: 18, tele: 46, idle: 62, dashSpd: 9.5, lobN: 3, waveSpd: 5,   shocks: 1, pats: ['dash', 'spawn', 'lob'],          col: '#ffb347', enrage: false },
-      { name: 'ROOTKIT.DLL',   hp: 22, tele: 42, idle: 55, dashSpd: 10,  lobN: 3, waveSpd: 5.5, shocks: 2, pats: ['dash', 'shock', 'lob'],          col: '#b46bff', enrage: false },
-      { name: 'MEGAVIRUS.SYS', hp: 30, tele: 38, idle: 48, dashSpd: 11,  lobN: 4, waveSpd: 6,   shocks: 2, pats: ['dash', 'lob', 'shock', 'spawn'], col: '#ff3b5c', enrage: true }
+      { name: 'ADWARE.EXE',    hp: 20, tele: 54, idle: 80, dashSpd: 8,   lobN: 2, waveSpd: 4.5, shocks: 1, pats: ['dash', 'lob'],                   col: '#4fc3ff', enrage: false },
+      { name: 'TROJAN.EXE',    hp: 28, tele: 50, idle: 70, dashSpd: 9,   lobN: 3, waveSpd: 5,   shocks: 1, pats: ['dash', 'lob', 'shock'],          col: '#2ee59d', enrage: false },
+      { name: 'MACRO.DOCM',    hp: 36, tele: 46, idle: 62, dashSpd: 9.5, lobN: 3, waveSpd: 5,   shocks: 1, pats: ['dash', 'spawn', 'lob'],          col: '#ffb347', enrage: false },
+      { name: 'ROOTKIT.DLL',   hp: 44, tele: 42, idle: 55, dashSpd: 10,  lobN: 3, waveSpd: 5.5, shocks: 2, pats: ['dash', 'shock', 'lob'],          col: '#b46bff', enrage: false },
+      { name: 'MEGAVIRUS.SYS', hp: 60, tele: 38, idle: 48, dashSpd: 11,  lobN: 4, waveSpd: 6,   shocks: 2, pats: ['dash', 'lob', 'shock', 'spawn'], col: '#ff3b5c', enrage: true }
     ];
     const ARENA_W = 960, ARENA_EXTRA = 400;                 // arena = one locked screen (+ off-screen floor to the right)
     const BOSS_W = 100, BOSS_H = 92, BOSS_DRAW = 150;       // boss hitbox / sprite size
@@ -1006,6 +1015,12 @@
     const USB_MAX = 3, PORT_PRICE = 30, PLUG_FRAMES = 24;
     let corrupts = [], pickups = [], terminals = [];
     let usbCount = 0, featCooldown = 0, lastTerminalX = 0, nearTerminal = null, bridgeBlock = 0;
+    // D6 (design 2026-12-15): no USB port terminal is placed or shown until the player has picked up at least one USB stick in the current run.
+    //   usbFound is per run: false on a new run (resetWorld), carried from folder to folder (takeCarry / setupFolder), and restored to its folder-entry value
+    //   by Retry folder (retryFolder replays folderEntry). Applies to Endless too. Any pickup path that gives the player a USB must call noteUsbFound()
+    //   (the track pickup does; the D5 "repaired corrupted file" USB reward calls it as well).
+    let usbFound = false;
+    function noteUsbFound() { usbFound = true; }
     let trackFeaturesOn = true;                                        // generation switch (tests)
     function bridgeFrame(seg) { const f = (worldClockMs / (1000 / 60) + seg.bridge.phase) % BRIDGE_PERIOD; return f < 0 ? f + BRIDGE_PERIOD : f; }
     function bridgeState(seg) { const f = bridgeFrame(seg); return f < BRIDGE_SOLID ? 'solid' : f < BRIDGE_SOLID + BRIDGE_WARN ? 'warn' : 'gone'; }
@@ -1015,7 +1030,13 @@
       if (!trackFeaturesOn) return null;
       if (featCooldown > 0) { featCooldown--; return 'calm'; }
       if (folderFinale(segX, segW)) return null;          // round 19: quiet run-up to the boss arena
-      if (segX >= LV().termStart && segW >= 360 && (Math.random() < 0.07 || segX - lastTerminalX > LV().termEvery)) { lastTerminalX = segX; featCooldown = 1; return 'terminal'; }
+      if (segX >= LV().termStart && segW >= 360 && (Math.random() < 0.07 || segX - lastTerminalX > LV().termEvery)) {
+        lastTerminalX = segX;                              // the terminal slot is used up either way: a skipped terminal is NOT queued for later
+        featCooldown = 1;
+        // D6: no USB found yet this run -> no port here (skipped, not queued). The slot stays a quiet 'calm' stretch exactly where the port would have been,
+        // so virus / trap density and pacing are the same as in v0.3.9 and the player still gets the normal breather (and the usual chance of a floppy / USB lying about).
+        return usbFound ? 'terminal' : 'calm';
+      }
       if (segX >= LV().trapStart && Math.random() < LV().trapBase + trapAdd(segX)) {
         if (segW >= 400 && Math.random() < 0.45) { featCooldown = 1; return 'rot'; }
         if (segW >= 300) { featCooldown = 1; return 'corrupt'; }
@@ -1076,7 +1097,7 @@
         corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6) });
         rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);   // no bits sitting on the trap
         placeRingArc(cx - 30, cx + w + 30, gy - 110);                                           // round 17: no reward pickup over the trap
-      } else if (feat === 'terminal') {
+      } else if (feat === 'terminal' && usbFound) {      // (D6: pickFeature already refuses; this keeps any other caller honest)
         terminals.push({ x: segX + segW / 2 - 20, w: 40, h: 64, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null });
       }
       if (trackFeaturesOn && segX >= LV().pickupStart && (feat === null || feat === 'calm') && Math.random() < 0.10) {
@@ -1172,6 +1193,7 @@
       scorePopups.push({ x: t.x + t.w / 2, y: world.groundY - t.h - 22, text: PU_INFO[type].label, timer: 50, dy: -1.1, color: PU_INFO[type].col });
     }
     function collectTrackPickup(p) {
+      if (p.kind === 'usb') noteUsbFound();                // D6: the first USB picked up (even with the pocket full) unlocks port terminals for the rest of the run
       if (p.kind === 'floppy') {
         collectPowerup({ type: p.type });
         scorePopups.push({ x: p.x, y: p.y - 16, text: PU_INFO[p.type].label, timer: 40, dy: -1.2, color: PU_INFO[p.type].col });
@@ -1213,6 +1235,7 @@
       // USB port terminals: auto-plug a carried USB, else Down/S buys for PORT_PRICE bits
       let near = null;
       for (const t of terminals) {
+        if (!usbFound) break;                               // D6: nothing to plug into / buy at until a USB has been found (also blocks the 30-bit buy)
         if (t.flash > 0) t.flash--;
         if (t.deny > 0) t.deny--;
         if (t.plug > 0 && --t.plug === 0) openPortChoice(t);
@@ -1326,6 +1349,7 @@
       }
     }
     function drawTerminals() {
+      if (!usbFound) return;                               // D6: ports are not shown until a USB has been found this run
       const gy = world.groundY;
       for (const t of terminals) {
         if (t.x > camera.x + VIEW_W + 80 || t.x + t.w < camera.x - 80) continue;
@@ -1403,7 +1427,7 @@
       ocDir = 1;
       player.invulnTimer = 0; player.hurtTimer = 0; player.animPhase = 0;
       genCount = 0;
-      corrupts = []; pickups = []; terminals = []; usbCount = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
+      corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
       lastGenX = Math.max(0, seedX - 200);
     }
@@ -1713,7 +1737,22 @@
     // ============================================================
     // LIGHTNING SHOT (homing — steer toward nearest enemy)
     // ============================================================
-    const HOMING_STEER = 0.15;
+    // D3 (design 2026-12-15): bolts are much faster so a maid running at top speed (RUN_SPEED 10) visibly pulls away from her own shot.
+    //   homing shot 8 -> 20 per step (2x top speed), straight shot 11 -> 22. Lifetimes stay (homing 60, straight 38), so the range grows 2.5x / 2x.
+    //   Steering and the speed cap rise in the same proportion (x2.5) so a bolt still curves onto its target:
+    //   steer 0.15 -> 0.375 per step, speed cap 10 -> 25 (the old cap was 1.25x the launch speed; the new one keeps that ratio).
+    //   A bolt covers up to 25 units per step, which is wider than a virus (30 wide, 26 tall), so hits are swept along the path (segHitsRect).
+    const HOMING_SPEED = 20, STRAIGHT_SPEED = 22, HOMING_STEER = 0.375, HOMING_MAX_SPEED = 25;
+    const HOMING_LIFE = 60, STRAIGHT_LIFE = 38;
+    // true when the segment (x0,y0)-(x1,y1) passes through the rectangle (strictly inside, like the old point test); sampled every <= 5 units
+    function segHitsRect(x0, y0, x1, y1, rx, ry, rw, rh) {
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
+      for (let i = 1; i <= n; i++) {
+        const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+        if (x > rx && x < rx + rw && y > ry && y < ry + rh) return true;
+      }
+      return false;
+    }
     let homingRings = [];
 
     // ---- Cast / shoot state + shot FX (round 6) ----
@@ -1770,9 +1809,9 @@
       let vx, vy;
       if (target) {
         const d = Math.hypot(target.x - h.x, target.y - h.y) || 1;
-        vx = (target.x - h.x) / d * 8; vy = (target.y - h.y) / d * 8;
-      } else { vx = h.f * 11; vy = 0; }                  // nothing to aim at: straight shot
-      homingRings.push({ x: h.x, y: h.y, vx, vy, target, size: 12, alpha: 1, life: target ? 60 : 38, trail: [], col, spin: 0, age: 0 });
+        vx = (target.x - h.x) / d * HOMING_SPEED; vy = (target.y - h.y) / d * HOMING_SPEED;
+      } else { vx = h.f * STRAIGHT_SPEED; vy = 0; }       // nothing to aim at: straight shot
+      homingRings.push({ x: h.x, y: h.y, vx, vy, target, size: 12, alpha: 1, life: target ? HOMING_LIFE : STRAIGHT_LIFE, trail: [], col, spin: 0, age: 0 });
       SFX.shoot();
       fxBursts.push({ kind: 'muzzle', attach: true, ox: h.x - player.x, oy: h.y - player.y, t: 9, max: 9, col, f: h.f });
       for (let i = 0; i < 12; i++) {
@@ -2477,19 +2516,20 @@
             h.vx = (h.vx || 0) + (dx / dist) * HOMING_STEER;
             h.vy = (h.vy || 0) + (dy / dist) * HOMING_STEER;
             const spd = Math.sqrt(h.vx * h.vx + h.vy * h.vy);
-            if (spd > 10) { h.vx = (h.vx / spd) * 10; h.vy = (h.vy / spd) * 10; }
+            if (spd > HOMING_MAX_SPEED) { h.vx = (h.vx / spd) * HOMING_MAX_SPEED; h.vy = (h.vy / spd) * HOMING_MAX_SPEED; }
           }
         }
+        const hx0 = h.x, hy0 = h.y;                     // where the bolt was: hits are tested along the whole step (D3: up to 25 units)
         h.x += h.vx || 5;
         h.y += h.vy || 0;
         h.alpha = Math.min(1, h.life / 15);
-        if (bossAlive() && h.x > boss.x && h.x < boss.x + boss.width && h.y > boss.y && h.y < boss.y + boss.height) {   // round 19: shots hurt the boss
+        if (bossAlive() && segHitsRect(hx0, hy0, h.x, h.y, boss.x, boss.y, boss.width, boss.height)) {   // round 19: shots hurt the boss
           damageBoss(BOSS_SHOT_DMG, 'shot', h.x, h.y); homingRings.splice(i, 1); continue;
         }
         // Check hit enemy
         for (let pi = patrollers.length - 1; pi >= 0; pi--) {
           const p = patrollers[pi];
-          if (h.x > p.x && h.x < p.x + p.width && h.y > p.y && h.y < p.y + p.height) {
+          if (segHitsRect(hx0, hy0, h.x, h.y, p.x, p.y, p.width, p.height)) {
             shatterEnemy(p, 'ground', h.col || maidTheme());
             killEnemy('ground', p);
             patrollers.splice(pi, 1);
@@ -2506,7 +2546,7 @@
             let hitOne = false;
             for (let k = arr.length - 1; k >= 0; k--) {
               const e = arr[k];
-              if (h.x > e.x && h.x < e.x + e.width && h.y > e.y && h.y < e.y + e.height) {
+              if (segHitsRect(hx0, hy0, h.x, h.y, e.x, e.y, e.width, e.height)) {
                 shatterEnemy(e, kind, h.col || maidTheme());
                 killEnemy(kind, e);
                 arr.splice(k, 1);
@@ -2864,7 +2904,7 @@
       return { score: pts, bits: bitsTotal, dist: runDist(), id: null, mode: gameMode, level: inFolders() ? (runVictory ? 6 : folderIdx + 1) : 0,
                retries: inFolders() ? runRetries : 0, run: inFolders() ? runId : '', victory: inFolders() && runVictory };
     }
-    function takeCarry() { return { score, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), shieldActive, usbCount }; }
+    function takeCarry() { return { score, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), shieldActive, usbCount, usbFound }; }
     function beginRun() {
       runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       runRetries = 0; runVictory = false; score = 0;
@@ -2875,7 +2915,7 @@
       folderIdx = i; arenaLocked = false; exitOpen = false; boss = null; arenaX = 0;
       if (carry) {
         score = carry.score; ringCount = carry.ringCount; bitsTotal = carry.bitsTotal; bitEra = carry.bitEra;
-        milestoneLog = carry.milestoneLog.slice(); shieldActive = carry.shieldActive; usbCount = carry.usbCount;
+        milestoneLog = carry.milestoneLog.slice(); shieldActive = carry.shieldActive; usbCount = carry.usbCount; usbFound = !!carry.usbFound;   // D6: folder-entry state (Retry) / carried state (next folder)
       }
       corruption = 0; corruptDrain = 0;                    // corruption resets per folder; score + bits carry over
       folderEntry = takeCarry();
@@ -3672,7 +3712,10 @@
         ctx.textAlign = 'right'; ctx.fillStyle = '#8899aa'; ctx.fillText(boss.hp + ' / ' + boss.maxHp, X + W, Y - 8);
         ctx.fillStyle = '#1d2430'; ctx.fillRect(X, Y, W, 10);
         ctx.fillStyle = boss.flash > 0 ? '#ffffff' : d.col; ctx.fillRect(X, Y, W * boss.hp / boss.maxHp, 10);
-        ctx.fillStyle = '#0d1117'; for (let k = 1; k < boss.maxHp; k++) ctx.fillRect(X + W * k / boss.maxHp, Y, 1, 10);
+        // one tick per HP; with a long bar (D7: up to 60 HP = 7 px per tick) every 10th tick is drawn wider with a light notch above the bar so the count stays readable
+        const bigBar = boss.maxHp > 30;
+        ctx.fillStyle = '#0d1117'; for (let k = 1; k < boss.maxHp; k++) { const major = bigBar && k % 10 === 0; ctx.fillRect(X + W * k / boss.maxHp - (major ? 0.5 : 0), Y, major ? 2 : 1, 10); }
+        if (bigBar) { ctx.fillStyle = '#c9d3e6'; for (let k = 10; k < boss.maxHp; k += 10) ctx.fillRect(X + W * k / boss.maxHp - 0.5, Y - 4, 1.5, 4); }
       }
       // folder title card
       if (folderCard > 0) {

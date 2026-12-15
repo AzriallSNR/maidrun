@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8871'
 N_SEEDS = int(sys.argv[2]) if len(sys.argv) > 2 else 10
-BUILD = os.environ.get('MAIDRUN_BUILD', '/workspace/sonic/maidrun-build')
+BUILD = os.environ.get('MAIDRUN_BUILD', '/workspace/sonic/maidrun-build-d2d3d6d7/game')
 URL = f'http://127.0.0.1:{PORT}/'
 RES = []
 def check(name, ok, detail=''):
@@ -71,7 +71,8 @@ async def test_progression(b):
         arena: groundSegments.filter(g=>g.arena).map(g=>[g.x, g.width]), lastSolid: Math.max(...groundSegments.filter(g=>!g.arena).map(g=>g.x+g.width)),
         card: folderCard, path: folderPath(0), lastGenX })""")
     check('five folders in order Desktop, Downloads, Documents, Program Files, System32', r['names'] == ['Desktop', 'Downloads', 'Documents', 'Program Files', 'System32'], r['names'])
-    check('folder lengths 8000..12000 rising', r['lens'] == sorted(r['lens']) and r['lens'][0] >= 8000 and r['lens'][-1] <= 12000, r['lens'])
+    # D2 (2026-12-15): every folder is 3x its v0.3.9 length (8000..12000 -> 24000..36000); the old round-19 range check is updated
+    check('folder lengths 24000..36000 rising (3x the v0.3.9 8000..12000)', r['lens'] == [24000, 27000, 30000, 33000, 36000] and r['lens'] == sorted(r['lens']), r['lens'])
     check('folders mode starts in Desktop with a fixed-length folder ending in one boss arena', r['mode'] == 'folders' and r['idx'] == 0 and len(r['arena']) == 1 and r['arena'][0][0] == r['arenaX'] >= r['len'] and r['arena'][0][1] >= 960 and r['lastGenX'] >= 1e12 and r['lastSolid'] <= r['arenaX'], r)
     check('title card shows the Desktop path with the player name', r['path'] == 'C:\\Users\\Tester\\Desktop' and r['card'] > 0, [r['path'], r['card']])
     paths = await pg.evaluate("[0,1,2,3,4].map(folderPath)")
@@ -113,7 +114,7 @@ SWEEP = r'''
   const realRandom=Math.random, gy=world.groundY, o={runs:0, bad:[], minHazardSpacing:1e9, maxBridge:0, minBridge:1e9, unreachablePickups:0, terminalsNoGround:0, maxGap:0, arenaOk:0, hazards:0, pickups:0, terminals:0, firstHazard:[1e9,1e9,1e9,1e9,1e9], gapAfterArena:0};
   const apex=108.75, bad=(s,m)=>{ if (o.bad.length<12) o.bad.push(s+': '+m); };
   for (let fi=0; fi<5; fi++) for (let seed=1; seed<=60; seed++){
-    Math.random=mul(seed*104729+fi*31); folderIdx=fi; resetWorld(0); bitEra = seed%2 ? 0 : 6; trackFeaturesOn=true; lastGenX=0; generateWorld(); o.runs++;
+    Math.random=mul(seed*104729+fi*31); folderIdx=fi; resetWorld(0); usbFound=true; bitEra = seed%2 ? 0 : 6; trackFeaturesOn=true; lastGenX=0; generateWorld(); o.runs++;
     const F=FOLDERS[fi];
     const segs=groundSegments.slice();
     const ai=segs.findIndex(g=>g.arena), A=segs[ai];
@@ -304,7 +305,9 @@ async def test_leaderboard_retry(b):
     check('arrow keys cycle all three game-over choices', sel == 2 and sel2 == 0, [sel, sel2])
     await pg.keyboard.press('f'); await pg.wait_for_timeout(100)
     r2 = await pg.evaluate("() => { const o = [folderIdx, score, ringCount, bitsTotal, corruption, runRetries, gamePaused, document.getElementById('scoreOverlay').style.display, Math.round(player.x), runId]; for(let i=0;i<12;i++) update(); return o; return [folderIdx, score, ringCount, bitsTotal, corruption, runRetries, gamePaused, document.getElementById('scoreOverlay').style.display, Math.round(player.x), runId]; }")
-    check('F = Retry folder: restarts Documents at its start with the entry score and bits, corruption 0', r2[0] == 2 and r2[1] == 6000 and r2[2] == 40 and r2[4] == 0 and r2[5] == 1 and not r2[6] and r2[7] == 'none' and r2[8] < 200 and r2[9] == d[4], r2)
+    # the opening bit at the spawn point can be collected (+1) while this test waits 100 ms with the game loop running: a pre-existing ~1-in-3 random flake
+    # (reproduced on released v0.3.9: folderEntry.ringCount is 41 instead of 40 in ~4 of 12 fresh runs), so compare with the recorded entry value, allowing that one bit
+    check('F = Retry folder: restarts Documents at its start with the entry score and bits, corruption 0', r2[0] == 2 and r2[1] == 6000 and r2[2] in (r[2], r[2] + 1) and r2[4] == 0 and r2[5] == 1 and not r2[6] and r2[7] == 'none' and r2[8] < 200 and r2[9] == d[4], r2)
     # die again lower: the run keeps one row (best score) ...
     await pg.evaluate("() => { score = 6500; }")
     await die_now(pg)
@@ -371,6 +374,8 @@ async def test_autopilot(b, seeds, no_shots=False):
     return results, good
 
 async def test_bosses_without_shots(b):
+    # D7 (2026-12-15): boss HP is doubled, so the stomp/punch-only fights are about twice as long; the search budget went from 40000 nodes / 70 patterns
+    # (v0.3.9) to 400000 / 160 (MEGAVIRUS.SYS from the far start spot needs ~186000 nodes; every boss is still beaten, replayed, with 0 shots).
     ctx, pg, errs = await new_page(b, mode='folders'); await start(pg)
     await pg.evaluate(AP_JS, NAMES)
     rows, good = [], 0
@@ -379,7 +384,7 @@ async def test_bosses_without_shots(b):
             extra = f"ringCount = 0; player.x = arenaX + {pos}; if (player.x + player.width > boss.x - 20 && player.x < boss.x + boss.width + 20) player.x = boss.x - 160;"
             seed = 500 + fi * 10 + k
             await pg.evaluate("(s) => AP.seed(s)", seed); await pg.evaluate(TO_ARENA, [fi, extra])
-            res = await pg.evaluate("""() => { const s0 = AP.snap(); let r; for (let at = 0; at < 10; at++) { AP.restore(s0); r = AP.search({ maxNodes: 40000, maxPats: 70, shuffle: at * 7919, noShoot: true, done: "boss && boss.state === 'dead'" }); r.attempt = at; if (r.ok) break; }
+            res = await pg.evaluate("""() => { const s0 = AP.snap(); let r; for (let at = 0; at < 10; at++) { AP.restore(s0); r = AP.search({ maxNodes: 400000, maxPats: 160, shuffle: at * 7919, noShoot: true, done: "boss && boss.state === 'dead'" }); r.attempt = at; if (r.ok) break; }
                 window.__tr = r.trace; delete r.trace; return r; }""")
             rep = None
             if res['ok']:

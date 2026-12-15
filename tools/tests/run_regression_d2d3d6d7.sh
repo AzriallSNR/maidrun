@@ -1,0 +1,23 @@
+#!/bin/bash
+# Full regression for the D2/D3/D6/D7 build (sequential: several tests share ports). Run from anywhere.
+#   usage: tools/tests/run_regression_d2d3d6d7.sh [logdir]      TESTS="test_d2d3d6d7 test_round19" runs a subset
+HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
+PY=${PY:-/workspace/sonic/.venv-art/bin/python}
+LOG=${1:-$HERE/shots/regress-logs}; mkdir -p "$LOG"
+export MAIDRUN_SHOTS=${MAIDRUN_SHOTS:-$HERE/shots}
+export MAIDRUN_V039_BUILD=${MAIDRUN_V039_BUILD:-/workspace/maidrun-repo/game}   # released v0.3.9, used by test_d2d3d6d7 for old/new comparisons
+export CHROME=${CHROME:-/usr/bin/google-chrome}   # tests that do not hard-code a browser path use this one
+run() { local name=$1; shift; local t0=$(date +%s); timeout 2400 $PY "$@" > "$LOG/$name.log" 2>&1; local rc=$?;
+  local p=$(grep -c '^PASS\|PASS ' "$LOG/$name.log"); local f=$(grep -c '^FAIL\|FAIL ' "$LOG/$name.log");
+  echo "$name rc=$rc pass=$p fail=$f secs=$(( $(date +%s) - t0 ))" >> "$LOG/summary.txt"; }
+: > "$LOG/summary.txt"
+for t in ${TESTS:-test_d2d3d6d7 test_round23 test_round22 test_round21 test_round20 test_round19 test_round18 test_drop_overclock test_traps_pickups test_firewall test_powerups test_bits test_shoot test_homing test_gameover test_keys test_keys2 test_build test_resolution test_bigmaid_sky test_run_anim test_realuser test_fix_flow test_stretch test_stretch_stop}; do
+  case $t in
+    test_fix_flow) run $t test_fix_flow.py http://127.0.0.1:8772/ d2flow ;;
+    test_stretch) run $t test_stretch.py d2 ;;
+    test_stretch_stop) run $t test_stretch_stop.py d2 ;;
+    test_realuser) run $t test_realuser.py 8771 d2real ;;
+    *) run $t $t.py ;;
+  esac
+done
+echo DONE >> "$LOG/summary.txt"

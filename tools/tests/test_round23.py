@@ -9,14 +9,14 @@ import asyncio, json, os, shutil, signal, subprocess, sys, tempfile, time
 import http.client
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = int(sys.argv[1]) if len(sys.argv) > 1 else 8920
-BUILD = sys.argv[2] if len(sys.argv) > 2 else '/workspace/sonic/maidrun-build'
+BUILD = sys.argv[2] if len(sys.argv) > 2 else '/workspace/sonic/maidrun-build-d2d3d6d7/game'
 SHOTS = os.environ.get('MAIDRUN_SHOTS', '')
 def first(*c):
     for x in c:
         if x and os.path.exists(x): return os.path.abspath(x)
     return None
-SERVER_JS = first(os.environ.get('MAIDRUN_SERVER_JS'), os.path.join(HERE, '..', '..', 'server', 'leaderboard', 'server.js'), '/workspace/maidrun-repo/server/leaderboard/server.js')
-OLD_SERVER_JS = first(os.path.join(HERE, 'fixtures', 'leaderboard_server_v1.0.0.js'), '/workspace/maidrun-repo/tools/tests/fixtures/leaderboard_server_v1.0.0.js')
+SERVER_JS = first(os.environ.get('MAIDRUN_SERVER_JS'), os.path.join(HERE, '..', '..', 'server', 'leaderboard', 'server.js'), '/workspace/sonic/maidrun-build-d2d3d6d7/server/leaderboard/server.js')
+OLD_SERVER_JS = first(os.path.join(HERE, 'fixtures', 'leaderboard_server_v1.0.0.js'), '/workspace/sonic/maidrun-build-d2d3d6d7/tools/tests/fixtures/leaderboard_server_v1.0.0.js')
 OLD_BUILD = os.environ.get('MAIDRUN_OLD_BUILD', '/workspace/sonic/rollback-20261213g')
 assert SERVER_JS and OLD_SERVER_JS, 'server.js or the old-server fixture not found'
 RES = []

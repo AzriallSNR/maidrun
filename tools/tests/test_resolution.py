@@ -3,16 +3,16 @@ from playwright.async_api import async_playwright
 import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 from PIL import Image
 # round 14: 16:9 logical view (960x540), canvas backing store = CSS size x devicePixelRatio, letterboxing, pointer mapping, no empty bands.
-OUT='/workspace/sonic/test-shots'; PORT='8781'; URL=f'http://127.0.0.1:{PORT}/'
+OUT='/workspace/sonic/maidrun-build-d2d3d6d7/tools/tests/shots'; PORT='8781'; URL=f'http://127.0.0.1:{PORT}/'
 DESKTOP_CSS = None
 try:
-    src = open('/workspace/maidrun-repo/desktop/main.js').read().split('const FIT_CSS = [')[1].split('].join')[0]
+    src = open('/workspace/sonic/maidrun-build-d2d3d6d7/desktop/main.js').read().split('const FIT_CSS = [')[1].split('].join')[0]
     DESKTOP_CSS = '\n'.join(eval('[' + src + ']'))
 except Exception: pass
 GEOM = """() => { const r=canvas.getBoundingClientRect(); return {bw:canvas.width, bh:canvas.height, cw:canvas.clientWidth, ch:canvas.clientHeight,
   left:r.left+canvas.clientLeft, top:r.top+canvas.clientTop, iw:innerWidth, ih:innerHeight, dpr:devicePixelRatio, VIEW_W, VIEW_H, sx:RES_SX, sy:RES_SY}; }"""
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build-d2d3d6d7/game',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     res={}; ok=True
     def check(name, cond, val=None):
         nonlocal ok

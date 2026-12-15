@@ -8,7 +8,7 @@ COMMON = r'''
   window.requestAnimationFrame = () => 0;
   window.STEP = (n) => { for (let i=0;i<n;i++) update(); };
   window.SAFE = () => { groundSegments.length=0; groundSegments.push({x:-1000,width:400000}); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0;
-    corrupts.length=0; pickups.length=0; terminals.length=0; portChoice=null; firewallBurst=null; lastGenX=1e9; keys.left=keys.right=keys.jump=keys.jumpPressed=keys.buyPressed=false; usbCount=0; shieldActive=0; magnetTimer=0; speedBoostTimer=0; virusScaleCur=1;
+    corrupts.length=0; pickups.length=0; terminals.length=0; portChoice=null; firewallBurst=null; lastGenX=1e9; keys.left=keys.right=keys.jump=keys.jumpPressed=keys.buyPressed=false; usbCount=0; usbFound=true; shieldActive=0; magnetTimer=0; speedBoostTimer=0; virusScaleCur=1;
     player.invulnTimer=0; deathState.active=false; gameState='playing'; gamePaused=false;
     player.x=5000; player.velX=0; player.velY=0; player.y=world.groundY-player.height; player.onGround=true; camera.x=player.x-300; };
 '''
@@ -176,7 +176,7 @@ CHOOSER = r'''
   return out;
 }'''
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build-d2d3d6d7/game',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     ok=True; n=0
     def check(name, cond, val=None):
         nonlocal ok, n

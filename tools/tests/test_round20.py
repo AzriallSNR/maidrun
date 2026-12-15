@@ -5,9 +5,9 @@ import asyncio, glob, json, os, shutil, signal, socket, subprocess, sys, tempfil
 import http.client
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = int(sys.argv[1]) if len(sys.argv) > 1 else 8870
-BUILD = sys.argv[2] if len(sys.argv) > 2 else '/workspace/sonic/maidrun-build'
+BUILD = sys.argv[2] if len(sys.argv) > 2 else '/workspace/sonic/maidrun-build-d2d3d6d7/game'
 def find_server():
-    for c in (os.environ.get('MAIDRUN_SERVER_JS'), os.path.join(HERE, '..', '..', 'server', 'leaderboard', 'server.js'), '/workspace/maidrun-repo/server/leaderboard/server.js'):
+    for c in (os.environ.get('MAIDRUN_SERVER_JS'), os.path.join(HERE, '..', '..', 'server', 'leaderboard', 'server.js'), '/workspace/sonic/maidrun-build-d2d3d6d7/server/leaderboard/server.js'):
         if c and os.path.exists(c): return os.path.abspath(c)
     raise SystemExit('server.js not found')
 SERVER_JS = find_server()

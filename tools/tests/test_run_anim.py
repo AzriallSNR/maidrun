@@ -3,7 +3,7 @@ import asyncio, base64, io, json, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 from PIL import Image, ImageChops, ImageDraw
-BUILD=os.environ.get('MAIDRUN_BUILD','/workspace/sonic/maidrun-build'); OUT='/workspace/sonic/test-shots'; URL='http://127.0.0.1:8779/'
+BUILD=os.environ.get('MAIDRUN_BUILD','/workspace/sonic/maidrun-build-d2d3d6d7/game'); OUT='/workspace/sonic/maidrun-build-d2d3d6d7/tools/tests/shots'; URL='http://127.0.0.1:8779/'
 TAG=os.environ.get('MAIDRUN_SHOT_TAG','after')
 SAFE="() => { groundSegments.length=0; groundSegments.push({x:-100,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; lastGenX=1e9; keys.left=keys.right=false; player.velX=0; magnetTimer=0; shieldActive=0; speedBoostTimer=0; }"
 # Deterministic run capture: freeze the real rAF loop, fake Date.now, step update()+draw() by hand and crop the maid from the canvas.

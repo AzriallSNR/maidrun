@@ -5,7 +5,7 @@ import asyncio, json, subprocess, sys, time
 from playwright.async_api import async_playwright
 import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8861'
-BUILD = sys.argv[2] if len(sys.argv) > 2 else '/workspace/sonic/maidrun-build'
+BUILD = sys.argv[2] if len(sys.argv) > 2 else '/workspace/sonic/maidrun-build-d2d3d6d7/game'
 ONLY_RESTART = len(sys.argv) > 3
 URL = f'http://127.0.0.1:{PORT}/'
 RES = []

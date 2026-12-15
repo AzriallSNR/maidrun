@@ -2,7 +2,7 @@
 import asyncio, json, subprocess, time
 from playwright.async_api import async_playwright
 import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
-OUT='/workspace/sonic/test-shots'; URL='http://127.0.0.1:8777/'
+OUT='/workspace/sonic/maidrun-build-d2d3d6d7/tools/tests/shots'; URL='http://127.0.0.1:8777/'
 SAFE="() => { groundSegments.length=0; groundSegments.push({x:-100,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; lastGenX=1e9; keys.left=keys.right=false; player.velX=0; magnetTimer=0; shieldActive=0; speedBoostTimer=0; }"
 async def start(b, maid='mara'):
     ctx=await b.new_context(viewport={'width':820,'height':420}); pg=await ctx.new_page(); errs=[]
@@ -13,7 +13,7 @@ async def start(b, maid='mara'):
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
     return ctx,pg,errs
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server','8777','--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server','8777','--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build-d2d3d6d7/game',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     res={}; ok=True
     def check(name, cond, val=None):
         nonlocal ok

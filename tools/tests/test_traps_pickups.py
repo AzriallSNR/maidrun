@@ -9,7 +9,7 @@ COMMON = r'''
   window.SAFE = (segs) => { groundSegments.length=0; for (const s of (segs||[{x:-1000,width:200000}])) groundSegments.push(s);
     patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; scatterRings && (scatterRings.length=0);
     corrupts.length=0; pickups.length=0; terminals.length=0; scorePopups.length=0; lastGenX=1e9;
-    keys.left=keys.right=keys.jump=keys.jumpPressed=keys.buyPressed=false; shieldActive=0; magnetTimer=0; speedBoostTimer=0; usbCount=0;
+    keys.left=keys.right=keys.jump=keys.jumpPressed=keys.buyPressed=false; shieldActive=0; magnetTimer=0; speedBoostTimer=0; usbCount=0; usbFound=true;   /* D6: these scenarios hand-place terminals, i.e. a USB has been found */
     player.invulnTimer=0; player.hurtTimer=0; hitStop=0; deathState.active=false; gameState='playing';
     player.velX=0; player.velY=0; player.x=5000; player.y=world.groundY-player.height; player.onGround=true; camera.x=player.x-300; };
   window.CX = () => player.x + player.width/2;
@@ -191,7 +191,7 @@ BOT = r'''
   return {table:table.map(v=>Math.round(v)), res, death};
 }'''
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build-d2d3d6d7/game',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     ok=True; n=0
     def check(name, cond, val=None):
         nonlocal ok, n

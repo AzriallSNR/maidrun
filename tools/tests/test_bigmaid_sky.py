@@ -4,7 +4,7 @@ import intro_seen_shim  # round 22: the first-launch intro is skipped (profile m
 from PIL import Image, ImageChops
 # round 15: 1.3x playable maids (sprite + hitbox) and the animated sky scenery.
 # Baselines (apex / airtime / max gap) were measured on the v0.3.3 build with the same SIM helper: physics must be unchanged.
-PORT='8782'; URL=f'http://127.0.0.1:{PORT}/'; OUT='/workspace/sonic/test-shots'
+PORT='8782'; URL=f'http://127.0.0.1:{PORT}/'; OUT='/workspace/sonic/maidrun-build-d2d3d6d7/tools/tests/shots'
 BASE={'apex':108.75,'airFrames':59,'maxGapCleared':589}
 SIM = r'''
 () => {
@@ -34,7 +34,7 @@ SIM = r'''
   return out;
 }'''
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server',PORT,'--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build-d2d3d6d7/game',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     res={}; ok=True
     def check(name, cond, val=None):
         nonlocal ok

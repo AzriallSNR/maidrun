@@ -2,7 +2,7 @@
 import asyncio, json, subprocess, sys, time
 from playwright.async_api import async_playwright
 import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
-OUT='/workspace/sonic/test-shots'; URL='http://127.0.0.1:8778/'
+OUT='/workspace/sonic/maidrun-build-d2d3d6d7/tools/tests/shots'; URL='http://127.0.0.1:8778/'
 SAFE="() => { groundSegments.length=0; groundSegments.push({x:-100,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; corpses.length=0; lastGenX=1e9; keys.left=keys.right=false; player.velX=0; player.velY=0; player.onGround=true; player.y=world.groundY-player.height; player.x=3000; player.hurtTimer=0; player.invulnTimer=0; magnetTimer=0; shieldActive=0; speedBoostTimer=0; hitStop=0; }"
 # In-page scenario helpers: put the maid and one enemy in contact (side or top), step update(), report what happened.
 HELPERS="""() => {
@@ -52,7 +52,7 @@ async def fresh(pg):
     await pg.evaluate("() => restartRun()"); await pg.wait_for_function('!fadeState.active && fadeState.alpha === 0', timeout=8000); await pg.wait_for_timeout(300)
     await pg.evaluate(SAFE); await pg.evaluate("() => { camera.x = player.x - 280; }")
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server','8778','--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server','8778','--bind','127.0.0.1'],cwd='/workspace/sonic/maidrun-build-d2d3d6d7/game',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     res={}; ok=True
     def check(name, cond, val=None):
         nonlocal ok
