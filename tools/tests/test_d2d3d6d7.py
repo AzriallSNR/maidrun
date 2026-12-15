@@ -199,7 +199,10 @@ async def test_d3(b, P0):
                     : kind === 'brute' ? { x: px + dx, y: gy - 40, width: 44, height: 40, minX: px + dx - 5, maxX: px + dx + 60, speed: 0, dir: 1 }
                     : { x: px + dx, y: gy - 30, width: 30, height: 30, minX: px + dx - 5, maxX: px + dx + 80, speed: 0, dir: 1 };
             const arrOf = () => (kind === 'flyer' ? flyers : kind === 'brute' ? brutes : patrollers); arrOf().push(e);
+            // C6 (playtest 2026-12-15): past 220 units a shot gets a random up/down aim error; this D3 check is about speed + curving, so it uses the centre roll (no error)
+            const as0 = aimSpread; aimSpread = (d, roll) => as0(d, 0.5);
             const s0 = score; fireHomingRing(); let n = 0, steps = 0; while (n++ < 120) { update(); player.invulnTimer = 99999; if (homingRings.length) steps++; if (!arrOf().includes(e)) break; }
+            aimSpread = as0;
             return { killed: !arrOf().includes(e), steps, scored: score - s0 >= 100 }; }""" % STAGE, [dx, dy, kind])
         res.append((name, o))
     check('D3 homing bolts still curve onto and kill targets (floor patroller, floor brute, high flyers) at the new speed', all(o['killed'] and o['scored'] for _, o in res), res)

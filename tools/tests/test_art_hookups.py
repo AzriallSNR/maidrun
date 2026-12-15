@@ -120,7 +120,9 @@ async def d1(b, allerrs):
     await ctx.close()
     # in a real folder, mid-run
     ctx, pg, errs2 = await new_page(b, 'folders')
-    await pg.evaluate("() => { %s freshFolderStart(0, null); %s keys.right = true; for (let k = 0; k < 45; k++) { update(); player.invulnTimer = 999; } }" % (CLEAN, CLEAN))
+    # (2026-12-15 playtest pass) test-setup fix: the folder's opening can have a gap ~350-450 in, and 45 frames of running sometimes ended mid-fall
+    #   ('jump' frame; about 1 run in 6, the same on v0.4.0). A floor plank over the first 1400 units keeps her on the ground; the folder is otherwise real.
+    await pg.evaluate("() => { %s freshFolderStart(0, null); %s groundSegments.push({ x: 0, width: 1400 }); keys.right = true; for (let k = 0; k < 45; k++) { update(); player.invulnTimer = 999; } }" % (CLEAN, CLEAN))
     alive = await pg.evaluate("() => [deathState.active, player.onGround, Math.round(player.velX), playerFrameName()]")
     check('D1 in a real folder she is running on the run8 cycle (screenshot state)', alive[0] is False and alive[3].startswith('run'), alive)
     await shot(pg, 'D1_ingame_running_mara.png', "() => { scorePopups.length = 0; milestoneBanner = null; corruption = 0; player.invulnTimer = 0; draw(); }")
@@ -240,27 +242,28 @@ async def d5(b, allerrs):
     # repair on touch, without stopping
     rp = await pg.evaluate("""() => { (%s)(); keys.right = true; for (let k = 0; k < 60; k++) { update(); camera.x = player.x - 300; } const f = { x: player.x + 400, st: 'corrupt', t: 0, ph: 0 }; cfiles.push(f);
         const log = []; let started = -1, done = -1, vmin = 99, s0 = score; const real = Math.random; Math.random = () => 0.9;   // 0.9 -> USB reward
-        for (let k = 0; k < 120; k++) { const sPrev = score; update(); camera.x = player.x - 300;
+        for (let k = 0; k < 170; k++) { const sPrev = score; update(); camera.x = player.x - 300;   /* C4: 84-frame repair needs a longer run */
           if (started < 0 && f.st === 'repair') started = k; if (started >= 0 && done < 0) vmin = Math.min(vmin, Math.abs(player.velX)); if (done < 0 && f.st === 'clean') { done = k; log.push(score - sPrev); } }
         Math.random = real; keys.right = false;
         return { started, done, frames: done - started, vmin: +vmin.toFixed(2), vrun: RUN_SPEED, jump: log, st: f.st, usbFound, usbCount, rewards: cfileRewards.length }; }""" % STAGE)
     check('D5 touching a corrupted file starts the repair and she keeps running at full speed (never stops)', rp['started'] >= 0 and rp['vmin'] >= rp['vrun'] - 0.6, rp)
-    check('D5 the repair animation takes ~0.6 s (36 frames)', rp['frames'] in (35, 36, 37), rp['frames'])
+    check('D5 the repair animation takes 1.4 s (84 frames; C4 playtest change, was 0.6 s / 36)', rp['frames'] in (83, 84, 85), rp['frames'])
     check('D5 a repaired file gives +100 score', len(rp['jump']) == 1 and 100 <= rp['jump'][0] <= 103, rp['jump'])
-    check('D5 a USB reward calls noteUsbFound() (port terminals unlocked) and the stick flies into her pocket', rp['usbFound'] is True and rp['usbCount'] == 1 and rp['rewards'] == 0, rp)
+    # C3 (playtest 2026-12-15): the reward no longer flies to her. She ran on at full speed, so the stick was left lying behind and lost off-screen
+    check('D5/C3 a USB reward she runs past is not auto-collected: no pocket slot, no USB found, and it is gone once off-screen', rp['usbFound'] is False and rp['usbCount'] == 0 and rp['rewards'] == 0, rp)
     fp = await pg.evaluate("""() => { (%s)(); let calls = 0; const orig = noteUsbFound; noteUsbFound = function () { calls++; return orig(); };
         const real = Math.random; const res = [];
         for (const r of [0.1, 0.9]) { cfiles.length = 0; cfileRewards.length = 0; usbFound = false; usbCount = 0; magnetTimer = 0; shieldActive = 0; speedBoostTimer = 0; pingTimer = 0;
           cfiles.push({ x: player.x + player.width / 2, st: 'corrupt', t: 0, ph: 0 }); Math.random = () => r; let atRepair = null;
-          for (let k = 0; k < 80; k++) { update(); if (atRepair === null && cfiles[0].st === 'clean') atRepair = [usbFound, cfileRewards.length]; } Math.random = real;
+          for (let k = 0; k < 130; k++) { update(); if (atRepair === null && cfiles[0].st === 'clean') atRepair = [usbFound, cfileRewards.length]; } Math.random = real;   /* C4: 84 frames; standing at the file she touches the drop */
           res.push({ r, usbFound, usbCount, timers: [magnetTimer > 0, shieldActive > 0, speedBoostTimer > 0, pingTimer > 0], st: cfiles[0].st, left: cfileRewards.length, atRepair }); }
         const sc = score; for (let k = 0; k < 120; k++) update(); const again = [score - sc, cfileRewards.length, usbCount];
         noteUsbFound = orig; return [res, calls, again]; }""" % STAGE)
     r0, r1 = fp[0]
     check('D5 a floppy reward (roll < 0.5) gives a power-up and no USB', r0['usbFound'] is False and r0['usbCount'] == 0 and any(r0['timers']) and r0['left'] == 0, r0)
-    # noteUsbFound() runs when the repair finishes (so the unlock can't be lost) and again, harmlessly, when the stick reaches her pocket
-    check('D5 a USB reward (roll >= 0.5) calls noteUsbFound() and fills a pocket slot', r1['usbFound'] is True and r1['usbCount'] == 1 and fp[1] >= 1, [r1, fp[1]])
-    check('D5 the USB unlock happens the moment the repair finishes (before the stick has flown to her)', r1['atRepair'] == [True, 1], r1['atRepair'])
+    # C3 (playtest 2026-12-15): noteUsbFound() runs only when she actually picks the stick up (here: it drops beside the file she is standing at)
+    check('D5 a USB reward (roll >= 0.5), once touched, calls noteUsbFound() and fills a pocket slot', r1['usbFound'] is True and r1['usbCount'] == 1 and fp[1] >= 1, [r1, fp[1]])
+    check('D5/C3 the USB unlock waits for the pickup: not yet found the moment the repair finishes (stick still lying there)', r1['atRepair'] == [False, 1], r1['atRepair'])
     check('D5 each file rewards once: standing on a repaired file gives nothing more', fp[2][0] < 100 and fp[2][1] == 0 and fp[2][2] == 1, fp[2])
     st = await pg.evaluate("""() => { (%s)(); let usb = 0, n = 300; for (let k = 0; k < n; k++) { cfiles.length = 0; cfileRewards.length = 0; cfiles.push({ x: player.x, st: 'repair', t: CFILE_REPAIR_FRAMES - 1, ph: 0 }); updateCorruptedFiles(); if (cfileRewards[0].kind === 'usb') usb++; }
         cfileRewards.length = 0; return [usb, n]; }""" % STAGE)

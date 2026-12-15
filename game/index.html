@@ -985,14 +985,20 @@
         e.preventDefault();
         if (e.repeat) return;
         const k = e.key;
+        chooserHeld.add(k.length === 1 ? k.toLowerCase() : k);   // C1: swallow this key's auto-repeat after the chooser closes (no surprise jump / punch)
         if (k === '1' || k === '2' || k === '3' || k === '4') { portChoice.sel = +k - 1; confirmPortChoice(+k - 1); }
         else if (k === 'ArrowLeft' || k === 'a' || k === 'A') portChoiceMove(-1);
         else if (k === 'ArrowRight' || k === 'd' || k === 'D') portChoiceMove(1);
-        else if (k === 'Enter' || k === ' ' || k === 'Space') confirmPortChoice();
+        // C1 (playtest 2026-12-15): the action buttons drive the chooser so hands never leave them.
+        //   punch (Z) -> next power-up, shot (C; the game has no kick) -> previous, jump (Space / X / Up) or Enter -> confirm.
+        else if (k === 'z' || k === 'Z') portChoiceMove(1);
+        else if (k === 'c' || k === 'C') portChoiceMove(-1);
+        else if (k === 'Enter' || k === ' ' || k === 'Space' || k === 'x' || k === 'X' || k === 'ArrowUp') confirmPortChoice();
         else if (k === 'Escape') cancelPortChoice();
         return;
       }
       if (portChoice) return;
+      if (e.repeat && chooserHeld.has(e.key.length === 1 ? e.key.toLowerCase() : e.key)) { e.preventDefault(); return; }   // C1: still held from the chooser
       if (gameState === 'playing' && (e.key === 'p' || e.key === 'P') && !e.repeat && !deathState.active && !folderOverlayOpen && document.getElementById('scoreOverlay').style.display !== 'block') {
         gamePaused = !gamePaused; SFX.menuBlip(); return;
       }
@@ -1012,7 +1018,11 @@
       }
       if ((e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') && gameState === 'playing' && !e.repeat) { keys.buyPressed = true; e.preventDefault(); }
     });
+    // C1: keys pressed while the USB chooser was open. Their auto-repeat is ignored until the key is released, so holding the
+    //   confirming Jump / Z / C does not jump, punch or fire the moment the chooser closes.
+    const chooserHeld = new Set();
     document.addEventListener('keyup', (e) => {
+      chooserHeld.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
       if (e.key === 'ArrowLeft')  keys.left = false;
       if (e.key === 'ArrowRight') keys.right = false;
       if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Space' || e.key === 'x' || e.key === 'X') {
@@ -1115,10 +1125,20 @@
         return pickupOnGround(p) && pickupClearance(p, hz) >= PICKUP_CLEAR;
       });
     }
-    // D5 corrupted files: 3-5 per folder on the floor after the opening stretch (pickupStart), never on a hazard / gap and never
-    // within CFILE_CLEAR of a trap or virus range. Touching one repairs it on the run (~0.6 s animation, she never stops);
-    // the repaired file gives one floppy or one USB stick (50/50, once) and +100 score. A USB reward counts as finding a USB (D6).
-    const CFILE_CLEAR = 160, CFILE_DRAW = 40, CFILE_REPAIR_FRAMES = 36, CFILE_SCORE = 100, CFILE_MIN = 3, CFILE_MAX = 5;
+    // D5 corrupted files: 3-5 per folder after the opening stretch (pickupStart), never over a hazard / gap and never
+    // within CFILE_CLEAR of a trap or virus range. Touching one repairs it on the run (she never stops);
+    // the repaired file gives one floppy or one USB stick (50/50, once) and +100 score.
+    // C2 (playtest 2026-12-15) was tried as a 90-unit lift and then withdrawn by Master (20:57 London): the damaged file stays on the floor,
+    //   because the kneeling cleaning art is drawn beside a file on the floor (the thing that goes higher is the folder in the node mockup, not in
+    //   the game yet). CFILE_LIFT is kept as the single knob for the file height and is 0, so files sit on the floor exactly as in v0.4.0.
+    // C4: repair takes 84 frames (1.4 s, was 36 / 0.6 s); the same 4 repair cells are stretched across it (21 frames each). No wipe animation yet.
+    // C3: the floppy / USB pops out, falls back beside the file and lies there (see updateCorruptedFiles). It is collected only on touch and
+    //   is lost once it scrolls off the left of the screen. A USB counts as found (D6, noteUsbFound) only when it is actually picked up.
+    const CFILE_CLEAR = 160, CFILE_DRAW = 40, CFILE_REPAIR_FRAMES = 84, CFILE_SCORE = 100, CFILE_MIN = 3, CFILE_MAX = 5;
+    const CFILE_LIFT = 0;                 // gap between the ground and the bottom of the 40-unit file (0 = on the floor, as in v0.4.0)
+    const CFILE_DROP_DX = 14;             // C3: the reward lands this far ahead of the file's centre (still over the file's own floor)
+    const CFILE_DROP_VY = -4.5, CFILE_DROP_G = 0.35;   // C3: short pop up, then falls back to the floor
+    function cfileBottom() { return world.groundY - CFILE_LIFT; }
     const CFILE_ENDLESS_EVERY = 6000;     // Endless has no folders: about one file every 6000-9000 units after the opening stretch
     let cfiles = [], cfileRewards = [], cfilesPlaced = false, cfileNextX = 0;
     function cfileSpotOk(x, hz, lo, hi) {
@@ -1151,29 +1171,42 @@
     }
     function updateCorruptedFiles() {
       const gy = world.groundY;
+      const fb = cfileBottom(), ft = fb - CFILE_DRAW;
       for (const f of cfiles) {
         if (f.st === 'corrupt') {
           const hw = CFILE_DRAW * 0.4;
-          if (player.x + player.width > f.x - hw && player.x < f.x + hw && player.y + player.height > gy - CFILE_DRAW + 4) {
+          // touch: the file's middle 80 % in x; in y the v0.4.0 test (her feet below the file's top + 4), also bounded by the file's bottom
+          if (player.x + player.width > f.x - hw && player.x < f.x + hw && player.y < fb && player.y + player.height > ft + 4) {
             f.st = 'repair'; f.t = 0; SFX.menuBlip();
           }
         } else if (f.st === 'repair' && ++f.t >= CFILE_REPAIR_FRAMES) {
           f.st = 'clean';
           const kind = Math.random() < 0.5 ? 'floppy' : 'usb';
           const type = kind === 'floppy' ? POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)] : null;
-          if (kind === 'usb') noteUsbFound();             // D6: a USB from a repaired file unlocks the port terminals
           score += CFILE_SCORE;
-          scorePopups.push({ x: f.x, y: gy - CFILE_DRAW - 18, text: '+' + CFILE_SCORE + ' REPAIRED', timer: 50, dy: -1, color: '#2ee59d' });
-          cfileRewards.push({ kind, type, x: f.x, y: gy - CFILE_DRAW - 6, t: 0 });
+          scorePopups.push({ x: f.x, y: ft - 18, text: '+' + CFILE_SCORE + ' REPAIRED', timer: 50, dy: -1, color: '#2ee59d' });
+          // C3: the reward drops out of the file. Rest height matches the track pickups (floppy centre 16, USB centre 32 above the floor).
+          //   (D6: no noteUsbFound() here any more; collectTrackPickup() calls it when she actually picks the stick up.)
+          cfileRewards.push({ kind, type, x: f.x, y: ft + CFILE_DRAW / 2, vx: CFILE_DROP_DX / 24, vy: CFILE_DROP_VY, t: 0, landed: false,
+            restY: gy - (kind === 'usb' ? 32 : 16), restX: f.x + CFILE_DROP_DX, w: kind === 'usb' ? 34 : 22, h: kind === 'usb' ? 16 : 22 });
         }
       }
-      // the reward flies to her and is collected like a track pickup (floppy -> power-up, USB -> pocket / USB FULL)
+      // C3: the reward is NOT pulled to her (no fly-in, no WI-FI pull). It pops up, falls back beside the file and stays.
+      //   Touch collects it like a track pickup (floppy -> power-up, USB -> pocket / USB FULL, noteUsbFound for a USB).
+      //   If it scrolls off the left edge of the screen (she ran past) it is gone for good.
       const pcx = player.x + player.width / 2, pcy = player.y + player.height / 2;
       for (let i = cfileRewards.length - 1; i >= 0; i--) {
         const r = cfileRewards[i]; r.t++;
-        const dx = pcx - r.x, dy = pcy - r.y, d = Math.hypot(dx, dy), v = Math.min(d, 3 + r.t * 0.6);
-        if (r.t > 8 && d > 0) { r.x += dx / d * v; r.y += dy / d * v; } else r.y -= 1.2;     // short pop up, then home in
-        if (r.t > 8 && d < 24) { cfileRewards.splice(i, 1); collectTrackPickup({ kind: r.kind, type: r.type, x: r.x, y: r.y }); }
+        if (!r.landed) {
+          r.vy += CFILE_DROP_G; r.y += r.vy;
+          r.x = Math.min(r.restX, r.x + r.vx);
+          if (r.vy > 0 && r.y >= r.restY) { r.y = r.restY; r.x = r.restX; r.vy = 0; r.landed = true; }
+        }
+        if (r.x + r.w / 2 < camera.x) { cfileRewards.splice(i, 1); continue; }            // ran past it: forgotten
+        // touch collects it; not in its first 6 frames, so the pop out of the file is always seen even when she stands right at the file
+        if (r.t > 6 && Math.abs(pcx - r.x) < player.width / 2 + r.w / 2 && Math.abs(pcy - r.y) < player.height / 2 + r.h / 2) {
+          cfileRewards.splice(i, 1); collectTrackPickup({ kind: r.kind, type: r.type, x: r.x, y: r.y });
+        }
       }
     }
     function drawCorruptedFiles() {
@@ -1182,11 +1215,14 @@
         if (f.x > camera.x + VIEW_W + 40 || f.x < camera.x - 40) continue;
         let fr = 7;
         if (f.st === 'corrupt') fr = (Math.floor(tm / 100) + f.ph) % 3;                      // 10 fps glitch loop
-        else if (f.st === 'repair') fr = 3 + Math.min(3, Math.floor(f.t / (CFILE_REPAIR_FRAMES / 4)));   // ~7 fps, 4 cells = 0.6 s
+        else if (f.st === 'repair') fr = 3 + Math.min(3, Math.floor(f.t / (CFILE_REPAIR_FRAMES / 4)));   // C4: 4 cells over 1.4 s (21 frames each)
+        // red floor glow under a corrupted file
         if (f.st === 'corrupt') { ctx.globalAlpha = 0.18 + 0.08 * Math.sin(tm / 160 + f.x); ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.ellipse(f.x, gy - 2, 22, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-        drawSprite(ctx, 'cfile', [fr * 128, 0, 128, 128], f.x - CFILE_DRAW / 2, gy - CFILE_DRAW, CFILE_DRAW, CFILE_DRAW);
+        drawSprite(ctx, 'cfile', [fr * 128, 0, 128, 128], f.x - CFILE_DRAW / 2, cfileBottom() - CFILE_DRAW, CFILE_DRAW, CFILE_DRAW);
       }
-      for (const r of cfileRewards) {
+      for (const r of cfileRewards) {                     // C3: lying rewards glow like track pickups so they read as "pick me up"
+        if (r.x > camera.x + VIEW_W + 40 || r.x < camera.x - 40) continue;
+        if (r.landed) { const col = r.kind === 'floppy' ? PU_INFO[r.type].col : '#7df9ff'; ctx.globalAlpha = (0.5 + Math.sin(tm / 300 + r.x) * 0.3) * 0.28; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(r.x, r.y, 19, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
         if (r.kind === 'floppy') drawFloppy(r.x, r.y, r.type); else drawUsb(r.x, r.y, 1.3, '#7df9ff');
       }
     }
@@ -1866,6 +1902,20 @@
     //   A bolt covers up to 25 units per step, which is wider than a virus (30 wide, 26 tall), so hits are swept along the path (segHitsRect).
     const HOMING_SPEED = 20, STRAIGHT_SPEED = 22, HOMING_STEER = 0.375, HOMING_MAX_SPEED = 25;
     const HOMING_LIFE = 60, STRAIGHT_LIFE = 38;
+    // C6 (playtest 2026-12-15): long shots get less accurate. The distance is measured from the maid's centre to the target's centre
+    //   when the shot is released (nearestTarget()'s measure; it still only locks onto things within 560 units).
+    //   Up to AIM_SURE (220) the shot is exactly as before. Past it, with k = (d - 220) / (800 - 220) clamped to 0..1:
+    //     - steering falls to (1 - 0.75 k) of HOMING_STEER (a quarter of it at 800+),
+    //     - the bolt steers at a point offset up or down from the target by up to AIM_ERR_MAX * k^1.3 units, picked once per shot,
+    //       and the launch angle is tilted toward that point. A virus is 26-30 tall, so an offset past ~15 passes over / under it.
+    //   Roughly: 400 units -> nearly always hits, 520-560 (near the right edge of the screen) -> about a coin flip, 800 -> mostly misses.
+    //   Speed, lifetime and cost are unchanged. Straight shots (no target) stay straight.
+    const AIM_SURE = 220, AIM_FAR = 800, AIM_ERR_MAX = 80, AIM_STEER_LOSS = 0.75;
+    function aimFalloff(d) { return Math.max(0, Math.min(1, (d - AIM_SURE) / (AIM_FAR - AIM_SURE))); }
+    function aimSpread(d, roll) {             // roll 0..1 (0.5 = dead centre); returns { k, steer, off }
+      const k = aimFalloff(d);
+      return { k, steer: HOMING_STEER * (1 - AIM_STEER_LOSS * k), off: (roll * 2 - 1) * AIM_ERR_MAX * Math.pow(k, 1.3) };
+    }
     // true when the segment (x0,y0)-(x1,y1) passes through the rectangle (strictly inside, like the old point test); sampled every <= 5 units
     function segHitsRect(x0, y0, x1, y1, rx, ry, rw, rh) {
       const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
@@ -1928,12 +1978,17 @@
     function releaseShot() {
       const h = handPos(), col = maidTheme();
       const target = nearestTarget();
-      let vx, vy;
+      let vx, vy, steer = HOMING_STEER, aimOff = 0, aimDist = 0;
       if (target) {
-        const d = Math.hypot(target.x - h.x, target.y - h.y) || 1;
-        vx = (target.x - h.x) / d * HOMING_SPEED; vy = (target.y - h.y) / d * HOMING_SPEED;
+        // C6: range from the maid's centre to the target at release decides the accuracy (see aimSpread)
+        aimDist = Math.hypot(target.x - (player.x + player.width / 2), target.y - (player.y + player.height / 2));
+        const sp = aimSpread(aimDist, aimDist > AIM_SURE ? Math.random() : 0.5);
+        steer = sp.steer; aimOff = sp.off;
+        const ty = target.y + aimOff;
+        const d = Math.hypot(target.x - h.x, ty - h.y) || 1;
+        vx = (target.x - h.x) / d * HOMING_SPEED; vy = (ty - h.y) / d * HOMING_SPEED;
       } else { vx = h.f * STRAIGHT_SPEED; vy = 0; }       // nothing to aim at: straight shot
-      homingRings.push({ x: h.x, y: h.y, vx, vy, target, size: 12, alpha: 1, life: target ? HOMING_LIFE : STRAIGHT_LIFE, trail: [], col, spin: 0, age: 0 });
+      homingRings.push({ x: h.x, y: h.y, vx, vy, target, steer, aimOff, aimDist, size: 12, alpha: 1, life: target ? HOMING_LIFE : STRAIGHT_LIFE, trail: [], col, spin: 0, age: 0 });
       SFX.shoot();
       fxBursts.push({ kind: 'muzzle', attach: true, ox: h.x - player.x, oy: h.y - player.y, t: 9, max: 9, col, f: h.f });
       for (let i = 0; i < 12; i++) {
@@ -2293,6 +2348,21 @@
       return de <= DEATH_GLITCH ? 0.45 + 0.55 * de / DEATH_GLITCH : Math.max(0, 1 - (de - DEATH_GLITCH) / (deathState.total - DEATH_GLITCH)) * 0.9;
     }
     function corruptLevel() { return Math.min(1, corruption / CORRUPT_FULL) * GLITCH_CAP; }
+    // C5 (playtest 2026-12-15): corruption severity steps. 0: 0-39 % (the old light tears only), 1: 40-59 %, 2: 60-79 %, 3: 80-99 %, 4: 100 % (bits drain).
+    //   Follows the meter both ways, so squashing a virus (-10 %) drops the step with it. Visual only: nothing here touches the world.
+    function corruptSeverity() {
+      const c = corruption;
+      return c >= CORRUPT_FULL ? 4 : c >= 80 ? 3 : c >= 60 ? 2 : c >= 40 ? 1 : 0;
+    }
+    // per step:            shake (units)      tear count x / amplitude x   broken slices (count, max height, max shift)  RGB split x / extra chance   frame-jump chance / size
+    const SEVERITY = [
+      { shake: 0,   tearN: 1,   tearA: 1,   slices: 0, sliceH: 0,  sliceDx: 0,  rgb: 1,   rgbP: 0,    jumpP: 0,    jumpY: 0 },
+      { shake: 1.0, tearN: 1.6, tearA: 1.3, slices: 0, sliceH: 0,  sliceDx: 0,  rgb: 1.2, rgbP: 0.1,  jumpP: 0,    jumpY: 0 },
+      { shake: 1.5, tearN: 2,   tearA: 1.5, slices: 2, sliceH: 16, sliceDx: 7,  rgb: 1.9, rgbP: 0.25, jumpP: 0.06, jumpY: 3 },
+      { shake: 2.1, tearN: 2.6, tearA: 1.7, slices: 3, sliceH: 22, sliceDx: 9,  rgb: 2.3, rgbP: 0.35, jumpP: 0.1,  jumpY: 4 },
+      { shake: 2.6, tearN: 3.2, tearA: 1.8, slices: 4, sliceH: 26, sliceDx: 10, rgb: 2.6, rgbP: 0.45, jumpP: 0.14, jumpY: 5 },
+    ];
+    let lastGlitch = null;                    // what the last applyGlitch() drew (tests / screenshots read it)
 
     // ---- screen glitch (corruption meter + death): scanline tears, RGB split, flicker. Offsets are small and thin, so pits / traps stay where they are. ----
     function glitchBuf(i) {
@@ -2301,23 +2371,50 @@
       if (b.width !== canvas.width || b.height !== canvas.height) { b.width = canvas.width; b.height = canvas.height; }
       return b;
     }
-    function applyGlitch(level, big) {
+    function applyGlitch(level, big, sev) {
+      lastGlitch = { level, sev: sev || 0, shake: [0, 0], jump: 0, tears: 0, slices: 0, rgb: 0 };
       if (level <= 0.04) return;
+      const S = SEVERITY[sev || 0];
       const W = canvas.width, H = canvas.height, kx = W / VIEW_W, ky = H / VIEW_H, tk = gTick(), m = big ? 1.8 : 1;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      // scanline tears: thin strips (2-7 units tall) shifted sideways by at most 3 + 9 * level units
-      if (skyHash(tk, 901) < 0.3 + level * 0.55) {
-        const n = Math.round(level * 5 * (big ? 1.4 : 1));
-        for (let i = 0; i < n; i++) {
-          const hh = Math.max(1, Math.round((2 + skyHash(tk, 910 + i) * 5) * ky)), y0 = Math.floor(skyHash(tk, 920 + i) * (VIEW_H - 8) * ky);
-          const dx = (skyHash(tk, 930 + i) - 0.5) * 2 * (3 + 9 * level) * m * kx;
-          ctx.drawImage(canvas, 0, y0, W, hh, dx, y0, W, hh);
+      // C5 step 1+: the whole playfield jitters (small shake, changes every glitch tick). Steps 2+ add short vertical frame jumps.
+      //   It is drawn on top of the finished playfield before the HUD, so the HUD stays steady and nothing in the world moves.
+      if (S.shake > 0 || S.jumpP > 0) {
+        let sx = (skyHash(tk, 881) - 0.5) * 2 * S.shake, sy = (skyHash(tk, 882) - 0.5) * 2 * S.shake * 0.6;
+        if (S.jumpP > 0 && skyHash(tk, 883) < S.jumpP) { const j = (skyHash(tk, 884) < 0.5 ? -1 : 1) * S.jumpY; sy += j; lastGlitch.jump = j; }
+        sx = Math.round(sx * kx); sy = Math.round(sy * ky);
+        if (sx || sy) {
+          const C = glitchBuf(2), c = C.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(canvas, 0, 0);
+          ctx.drawImage(C, sx, sy);
+          lastGlitch.shake = [sx / kx, sy / ky];
         }
       }
-      // RGB split: red channel left, cyan right, in pulses (more often as it rises)
-      if (level >= 0.25 && skyHash(tk, 950) < (level - 0.15) * 0.9 + (big ? 0.3 : 0)) {
-        const d = Math.max(1, Math.round((1 + 2.5 * level) * m * kx));
+      // scanline tears: thin strips (2-7 units tall) shifted sideways by at most 3 + 9 * level units (x the step's tear amplitude)
+      if (skyHash(tk, 901) < 0.3 + level * 0.55 + (sev ? 0.15 : 0)) {
+        const n = Math.round(level * 5 * (big ? 1.4 : 1) * S.tearN);
+        for (let i = 0; i < n; i++) {
+          const hh = Math.max(1, Math.round((2 + skyHash(tk, 910 + i) * 5) * ky)), y0 = Math.floor(skyHash(tk, 920 + i) * (VIEW_H - 8) * ky);
+          const dx = (skyHash(tk, 930 + i) - 0.5) * 2 * Math.min(12, (3 + 9 * level) * S.tearA) * m * kx;
+          ctx.drawImage(canvas, 0, y0, W, hh, dx, y0, W, hh);
+        }
+        lastGlitch.tears = n;
+      }
+      // C5 step 2+: broken slices - thicker bands (8 to sliceH units) knocked sideways, some with a bright edge line.
+      //   Shifts are capped at 10 units so a pit edge never slides more than that (pits stay readable).
+      for (let i = 0; i < S.slices; i++) {
+        if (skyHash(tk, 1001 + i) > 0.35 + 0.12 * (sev || 0)) continue;
+        const hh = Math.max(2, Math.round((8 + skyHash(tk, 1010 + i) * (S.sliceH - 8)) * ky));
+        const y0 = Math.floor(skyHash(tk, 1020 + i) * (VIEW_H - 30) * ky);
+        const dx = Math.round((skyHash(tk, 1030 + i) < 0.5 ? -1 : 1) * (0.5 + 0.5 * skyHash(tk, 1040 + i)) * S.sliceDx * kx);
+        ctx.drawImage(canvas, 0, y0, W, hh, dx, y0, W, hh);
+        if (skyHash(tk, 1050 + i) < 0.5) { ctx.fillStyle = skyHash(tk, 1060 + i) < 0.5 ? 'rgba(255,43,214,0.35)' : 'rgba(125,249,255,0.35)'; ctx.fillRect(0, y0, W, Math.max(1, Math.round(ky))); }
+        lastGlitch.slices++;
+      }
+      // RGB split: red channel left, cyan right, in pulses (more often as it rises; wider and more often from step 2)
+      if (level >= 0.25 && skyHash(tk, 950) < (level - 0.15) * 0.9 + (big ? 0.3 : 0) + S.rgbP) {
+        const d = Math.max(1, Math.round((1 + 2.5 * level) * m * S.rgb * kx));
+        lastGlitch.rgb = d / kx;
         const A = glitchBuf(0), B = glitchBuf(1), a = A.getContext('2d'), b = B.getContext('2d');
         a.globalCompositeOperation = 'copy'; a.drawImage(canvas, 0, 0); a.globalCompositeOperation = 'multiply'; a.fillStyle = '#00ffff'; a.fillRect(0, 0, W, H);
         b.globalCompositeOperation = 'copy'; b.drawImage(canvas, 0, 0); b.globalCompositeOperation = 'multiply'; b.fillStyle = '#ff0000'; b.fillRect(0, 0, W, H);
@@ -2671,11 +2768,12 @@
         }
         if (h.target) {
           const dx = h.target.x - h.x;
-          const dy = h.target.y - h.y;
+          const dy = h.target.y + (h.aimOff || 0) - h.y;                          // C6: steer at the (possibly offset) aim point
           const dist = Math.sqrt(dx * dx + dy * dy);
+          const st = h.steer === undefined ? HOMING_STEER : h.steer;               // C6: weaker steering on long shots
           if (dist > 1) {
-            h.vx = (h.vx || 0) + (dx / dist) * HOMING_STEER;
-            h.vy = (h.vy || 0) + (dy / dist) * HOMING_STEER;
+            h.vx = (h.vx || 0) + (dx / dist) * st;
+            h.vy = (h.vy || 0) + (dy / dist) * st;
             const spd = Math.sqrt(h.vx * h.vx + h.vy * h.vy);
             if (spd > HOMING_MAX_SPEED) { h.vx = (h.vx / spd) * HOMING_MAX_SPEED; h.vy = (h.vy / spd) * HOMING_MAX_SPEED; }
           }
@@ -3937,7 +4035,7 @@
 
     // Homing ring key (C)
     document.addEventListener('keydown', function homingKey(e) {
-      if ((e.key === 'c' || e.key === 'C') && gameState === 'playing' && !deathState.active && !gamePaused && !e.repeat) {
+      if ((e.key === 'c' || e.key === 'C') && gameState === 'playing' && !deathState.active && !gamePaused && !e.repeat && !portChoice && !chooserHeld.has('c')) {   // C1: C steps the chooser instead
         fireHomingRing();
       }
     });
@@ -4461,7 +4559,8 @@
       }
 
       // --- Round 18: screen glitch (corruption meter / death) and the death flash, under the HUD ---
-      applyGlitch(Math.max(corruptLevel(), deathGlitchLevel()), deathState.active);
+      { const cl = corruptLevel(), dl = deathGlitchLevel();          // C5: corruption steps apply to the corruption glitch (the death glitch keeps its own look)
+        applyGlitch(Math.max(cl, dl), deathState.active, dl > cl ? 0 : corruptSeverity()); }
       if (deathState.active && deathState.total - deathState.timer <= 4) {
         ctx.globalAlpha = 0.4 * (1 - (deathState.total - deathState.timer) / 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.globalAlpha = 1;
       }
@@ -5523,7 +5622,14 @@
       for (const b of tc.querySelectorAll('button')) {
         const k = b.dataset.k;
         const down = (e) => {
-          e.preventDefault(); if (portChoice) return; b.classList.add('on'); initAudio();
+          e.preventDefault();
+          if (portChoice) {                                  // C1: touch PUNCH -> next, star (shot) -> previous, JUMP -> confirm; nothing reaches the maid
+            if (k === 'attack') portChoiceMove(1);
+            else if (k === 'homing') portChoiceMove(-1);
+            else if (k === 'jump') confirmPortChoice();
+            return;
+          }
+          b.classList.add('on'); initAudio();
           if (k === 'left') keys.left = true;
           else if (k === 'right') keys.right = true;
           else if (k === 'jump') { if (!keys.jump) keys.jumpPressed = true; keys.jump = true; }

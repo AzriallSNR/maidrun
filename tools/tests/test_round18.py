@@ -121,7 +121,9 @@ async def test_glitch(b):
        glitchTickOverride=null; corruption=0;
        return {base, worstPit, worstEn, changed, lvl: GLITCH_CAP}; }""", info)
     check('glitch at 100% leaves the pit interior clear of ground pixels', res['worstPit'] <= res['base'] + 0.02, res)
-    check('glitch at 100% keeps the virus recognisable (mean diff < 45/255)', res['worstEn'] < 45, res['worstEn'])
+    # C5 (playtest 2026-12-15): 100 % is now the heaviest severity step (whole-playfield shake up to 2.6 units + short frame jumps), which displaces the
+    #   whole virus a little and raises this pixel diff (~50). The virus is never torn apart; test_playtest_c1_c6 checks every step (mean < 40, worst < 60).
+    check('glitch at 100% keeps the virus recognisable (worst-frame mean diff < 60/255; was < 45 before the C5 severity steps)', res['worstEn'] < 60, res['worstEn'])
     check('glitch actually varies frame to frame', res['changed'] >= 20, res['changed'])
     r = await pg.evaluate("() => { corruption=0; const a=corruptLevel(); corruption=50; const b=corruptLevel(); corruption=100; const c=corruptLevel(); return [a,b,c]; }")
     check('glitch level ramps 0 -> capped', r[0] == 0 and 0 < r[1] < r[2] <= 0.85, r)
