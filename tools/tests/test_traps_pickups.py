@@ -164,6 +164,9 @@ BOT = r'''
   const res=[];
   for (const seed of seeds){
     Math.random=mul(seed*31337+11);
+    worldClockMs=0; virusClockMs=0; pingTimer=0; pingJumpUsed=false; portChoice=null; player.animPhase=0;   // v0.4.3: start every seed from the same clock / power-up state;
+    // before, the bridge phase (worldClockMs) and PING left over from the live chooser checks depended on how many live frames ran before the freeze (flaky on v0.4.2 too)
+    resetWorld(0);   // v0.4.3: nothing behind the camera is deleted any more (v0.4.2 B3), so without this platforms / files of earlier seeds stayed on the track
     SAFE([]); groundSegments.length=0; lastGenX=0; genCount=0; featCooldown=0; bridgeBlock=0; lastTerminalX=0; trackFeaturesOn=true; player.x=100; player.y=gy-player.height; camera.x=0; generateWorld();
     const hist=[]; let hold=-1, frames=0, jumps=0, noPlan=0, dead=false, feats={c:0,r:0,b:0};
     const runs=()=>{ const r=[]; for (const s of groundSegments){ if (s.bridge) continue; const L=r[r.length-1]; if (L && Math.abs(L[1]-s.x)<0.01) L[1]=s.x+s.width; else r.push([s.x,s.x+s.width]); } return r; };

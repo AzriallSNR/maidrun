@@ -66,12 +66,13 @@ async def main():
         g=await pg.evaluate("""() => { const calls=[]; const orig=ctx.drawImage.bind(ctx); const mk=IMG['maid_'+curMaid().id];
           ctx.drawImage=function(img,...a){ if (img===mk && a.length===8 && a[6]>=MAID_W-1) calls.push(a.slice(4)); return orig(img,...a); };
           window.requestAnimationFrame=()=>0; update(); draw(); ctx.drawImage=orig;
-          return {MAID_SCALE, MAID_W, MAID_H, pw:player.width, ph:player.height, calls, py:player.y, onGround:player.onGround, centre:player.x+player.width/2, camX:camera.x, VIEW_W}; }""")
+          return {MAID_SCALE, MAID_W, MAID_H, pw:player.width, ph:player.height, calls, py:player.y, onGround:player.onGround, centre:player.x+player.width/2, camX:camera.x, VIEW_W, lead:VIEW_W*(typeof perk==='function'?perk('camFrac',0.30):0.30)}; }""")
         check('maid_scale_1_3', g['MAID_SCALE']==1.3 and g['MAID_W']==65 and g['MAID_H']==130, g)
         check('hitbox_scaled_with_sprite', g['pw']==31 and g['ph']==73 and abs(g['pw']/g['MAID_W']-24/50)<0.01 and abs(g['ph']/g['MAID_H']-56/100)<0.01, [g['pw'],g['ph']])
         dx,dy,dw,dh=g['calls'][-1]
         check('sprite_drawn_65x130_feet_on_ground', dw==65 and dh==130 and abs((dy+dh)-(g['py']+g['ph']))<1 and g['onGround'] and abs((dx+dw/2)-g['centre'])<1, g['calls'][-1:])
-        check('camera_lead_and_sprite_on_screen', abs(g['centre']-g['camX']-288-0)<20 and g['centre']-g['camX']-dw/2>0 and g['centre']-g['camX']+dw/2<g['VIEW_W'], [g['centre']-g['camX']])
+        # v0.4.3: the lead is VIEW_W * 0.30 (288), or Suki's N8 perk 0.26 (249.6); this test runs as Suki
+        check('camera_lead_and_sprite_on_screen', abs(g['centre']-g['camX']-g['lead'])<20 and g['centre']-g['camX']-dw/2>0 and g['centre']-g['camX']+dw/2<g['VIEW_W'], [g['centre']-g['camX']])
         # ---------- physics unchanged: apex, airtime, max gap ----------
         s=await pg.evaluate(SIM)
         check('physics_unchanged_vs_v0_3_3', s==BASE, s)

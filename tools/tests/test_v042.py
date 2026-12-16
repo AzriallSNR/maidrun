@@ -507,7 +507,8 @@ async def red(b, allerrs):
     hs = {n: hashlib.sha256(open(os.path.join(sp, n), 'rb').read()).hexdigest() for n in RED_SHA}
     check('RED both sheets are in the build unchanged (sha256 match)', hs == RED_SHA, hs)
     ctx, pg, errs = await new_page(b, maid='red')
-    mm = await pg.evaluate("() => [MAIDS.map(m => m.id), MAIDS[12], curMaid().id, IMG.maid_red.naturalWidth, IMG.maid_red.naturalHeight, IMG.run8_red.naturalWidth, MAIDS.map(m => !!(IMG['run8_' + m.id] && IMG['run8_' + m.id].naturalWidth === 1024))]")
+    # v0.4.3: MAIDS entries also carry perk / perkText (N8); this check compares id, name, role and theme only
+    mm = await pg.evaluate("() => [MAIDS.map(m => m.id), (({id, name, role, theme}) => ({id, name, role, theme}))(MAIDS[12]), curMaid().id, IMG.maid_red.naturalWidth, IMG.maid_red.naturalHeight, IMG.run8_red.naturalWidth, MAIDS.map(m => !!(IMG['run8_' + m.id] && IMG['run8_' + m.id].naturalWidth === 1024))]")
     check('RED MAIDS has 14 entries: the 12 maids unchanged and in order, butler Akai (id red) 13th, Tetsu (id gray) 14th', mm[0] == TWELVE + ['red', 'gray'] and mm[1] == {'id': 'red', 'name': 'Akai', 'role': 'Butler', 'theme': '#d61f2b'}, mm[:2])
     check('RED a saved "red" selection picks Red; his sheets load (1408x256, run8 1024 wide); all 14 run sheets loaded', mm[2] == 'red' and mm[3:6] == [1408, 256, 1024] and all(mm[6]), mm[2:])
     pl = await pg.evaluate("""() => { const out = {}; (%s)(); const used = new Set(); const grab = () => { window.__spy = []; window.__spyOn = true; draw(); window.__spyOn = false; for (const q of window.__spy) if (q.k.endsWith('_red')) used.add(q.k + ':' + q.r[0] / 128); };
@@ -556,7 +557,8 @@ async def tetsu(b, allerrs):
     check('TETSU both approved sheets are installed next to the red sheets (sha256 327b0479..., 59c545ab...)', hs == GRAY_SHA, hs)
     check('AKAI both approved revised sheets are installed (sha256 3250932b..., 9f02b2c1...)', hr == RED_SHA, hr)
     ctx, pg, errs = await new_page(b, maid='gray')
-    mm = await pg.evaluate("() => [MAIDS.length, MAIDS[13], MAIDS[12].id, curMaid().id, selectedMaid, IMG.maid_gray && IMG.maid_gray.naturalWidth, IMG.maid_gray && IMG.maid_gray.naturalHeight, IMG.run8_gray && IMG.run8_gray.naturalWidth, IMG.run8_gray && IMG.run8_gray.naturalHeight]")
+    # v0.4.3: MAIDS entries also carry perk / perkText (N8); this check compares id, name, role and theme only
+    mm = await pg.evaluate("() => [MAIDS.length, (({id, name, role, theme}) => ({id, name, role, theme}))(MAIDS[13]), MAIDS[12].id, curMaid().id, selectedMaid, IMG.maid_gray && IMG.maid_gray.naturalWidth, IMG.maid_gray && IMG.maid_gray.naturalHeight, IMG.run8_gray && IMG.run8_gray.naturalWidth, IMG.run8_gray && IMG.run8_gray.naturalHeight]")
     check('TETSU MAIDS entry 14 is {"id":"gray","name":"Tetsu","role":"Butler","theme":"#9fb0cc"}, after Akai; a saved "gray" selection picks him; his sheets load (1408x256, run8 1024x256)',
           mm == [14, {'id': 'gray', 'name': 'Tetsu', 'role': 'Butler', 'theme': '#9fb0cc'}, 'red', 'gray', 13, 1408, 256, 1024, 256], mm)
     pl = await pg.evaluate("""() => { const out = {}; (%s)(); const used = new Set(); const grab = () => { window.__spy = []; window.__spyOn = true; draw(); window.__spyOn = false; for (const q of window.__spy) if (q.k.endsWith('_gray')) used.add(q.k + ':' + q.r[0] / 128); };
