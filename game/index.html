@@ -5777,10 +5777,29 @@
 
       if (appVersion()) {                                 // v0.4.3: app version from package.json (game/version.js, written by tools/build/write_version.js)
         ctx.save(); ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.font = '11px monospace'; ctx.fillStyle = '#556677';
-        ctx.fillText('v' + appVersion(), MENU_W - 8, MENU_H - 8); ctx.restore();
+        const vr = titleVersionRect();                    // v0.4.4: just above the sound button, right-aligned with it (was bottom-right, hidden behind it)
+        ctx.fillText('v' + appVersion(), vr.x + vr.w, vr.y + vr.h - 2); ctx.restore();
       }
     }
     function appVersion() { return typeof window.MAIDRUN_VERSION === 'string' && window.MAIDRUN_VERSION ? window.MAIDRUN_VERSION : ''; }
+    // v0.4.4: the sound / mute button is a DOM element pinned to the bottom-right of the game container, so in menu units it moves with the
+    // window size. Returns its rect in menu (800x400) units.
+    function muteBtnMenuRect() {
+      const m = document.getElementById('muteBtn').getBoundingClientRect(), c = canvas.getBoundingClientRect();
+      const cw = canvas.clientWidth || c.width, ch = canvas.clientHeight || c.height;
+      const vx = (m.left - c.left - canvas.clientLeft) * VIEW_W / cw, vy = (m.top - c.top - canvas.clientTop) * VIEW_H / ch;
+      const a = viewToMenu(vx, vy), b = viewToMenu(vx + m.width * VIEW_W / cw, vy + m.height * VIEW_H / ch);
+      return { x: a.ux, y: a.uy, w: b.ux - a.ux, h: b.uy - a.uy };
+    }
+    // version text box in menu units: right edge aligned with the sound button's right edge, bottom 5 units above its top.
+    // On touch layouts the sound button moves to the bottom centre, so the version keeps the old bottom-right spot.
+    function titleVersionRect() {
+      ctx.save(); ctx.font = '11px monospace'; const w = ctx.measureText('v' + appVersion()).width; ctx.restore();
+      const h = 12, m = muteBtnMenuRect();
+      if (m.x + m.w / 2 < MENU_W * 0.75) return { x: MENU_W - 8 - w, y: MENU_H - 8 - (h - 2), w: w, h: h };
+      const right = Math.min(m.x + m.w, MENU_W - 2);
+      return { x: right - w, y: m.y - 5 - h, w: w, h: h };
+    }
 
     function drawTitleButton(x, y, w, h, text, color) {
       ctx.fillStyle = '#0d1117';

@@ -148,13 +148,53 @@ async def test_hint(b):
     check('hint: the version text is still drawn on the title', ('v' + v) in hint, v)
     await ctx.close()
 
+
+def overlap(a, b):
+    return a['x'] < b['x'] + b['w'] and b['x'] < a['x'] + a['w'] and a['y'] < b['y'] + b['h'] and b['y'] < a['y'] + a['h']
+
+GEOM = """() => { const v = titleVersionRect(), m = muteBtnMenuRect(), g = titleGridRects();
+  const top = viewToMenu(0, 0).uy, bot = viewToMenu(0, VIEW_H).uy;
+  return { v, m, grid: { x: g[0].x, y: g[0].y, w: g[1].x + g[1].w - g[0].x, h: g[2].y + g[2].h - g[0].y },
+           ctrl: { y: MENU_H - 36 }, view: { top, bot }, touch: document.getElementById('touchControls').classList.contains('show') }; }"""
+
+async def test_version(b):
+    sizes = [(960, 540, False), (1280, 720, False), (1920, 1080, False), (390, 844, False), (600, 1000, False), (480, 320, False), (300, 600, False), (844, 390, False), (1024, 768, False), (2560, 1080, False),
+             (844, 390, True), (390, 844, True)]
+    for w, h, touch in sizes:
+        tag = f'{w}x{h}' + (' touch' if touch else '')
+        ctx = await b.new_context(viewport={'width': w, 'height': h}, has_touch=touch); pg = await ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(URL); await pg.wait_for_timeout(500)
+        if touch:   # touch controls show once a run starts; go back to the title with the sound button in its touch position (bottom centre)
+            await pg.evaluate("gameState = 'playing'"); await pg.wait_for_timeout(100)
+        d = await pg.evaluate(GEOM)
+        if touch:
+            await pg.evaluate("gameState = 'title'")
+        v, m = d['v'], d['m']
+        drawn = await pg.evaluate("""() => { const out = []; const orig = ctx.fillText; ctx.fillText = function(t, x, y) { out.push([String(t), x, y]); return orig.call(this, t, x, y); };
+            if (gameState === 'title') drawTitleContent(); ctx.fillText = orig; return out.filter(o => /^v\\d/.test(o[0])); }""")
+        check(f'version {tag}: the version text is drawn on the title', len(drawn) == 1, drawn)
+        if drawn:
+            check(f'version {tag}: drawn at the computed rect (right edge / baseline)', abs(drawn[0][1] - (v['x'] + v['w'])) < 0.01 and abs(drawn[0][2] - (v['y'] + v['h'] - 2)) < 0.01, [drawn, v])
+        check(f'version {tag}: never overlaps the sound button', not overlap(v, m), [v, m, d['touch']])
+        inside = v['x'] >= 0 and v['x'] + v['w'] <= 800 and v['y'] >= d['view']['top'] and v['y'] + v['h'] <= d['view']['bot']
+        check(f'version {tag}: stays inside the screen', inside, [v, d['view']])
+        check(f'version {tag}: does not overlap the menu grid', not overlap(v, d['grid']), [v, d['grid']])
+        ctrl = {'x': 0, 'y': d['ctrl']['y'] - 7, 'w': 800, 'h': 14}
+        # the controls line is centred text ending at x 717; compare against its text span
+        span = await pg.evaluate("() => { ctx.save(); ctx.font = '13px monospace'; const w = ctx.measureText('\\u2190\\u2192 Move   SPACE/X/\\u2191 Jump   Z Punch   C Lightning Shot   \\u2193 Port   P Pause   M Mute').width; ctx.restore(); return w; }")
+        ctrl = {'x': 400 - span / 2, 'y': d['ctrl']['y'] - 7, 'w': span, 'h': 14}
+        check(f'version {tag}: does not overlap the controls line', not overlap(v, ctrl), [v, ctrl])
+        check(f'version {tag}: no page errors', not errs, errs[:2])
+        await ctx.close()
+
 async def main():
     srv = serve(); await asyncio.sleep(1)
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=CHROME)
             await test_layout(b); await test_keys(b); await test_enter(b)
-            await test_pointer(b, False); await test_pointer(b, True); await test_hint(b)
+            await test_pointer(b, False); await test_pointer(b, True); await test_hint(b); await test_version(b)
             await b.close()
     finally:
         srv.terminate()

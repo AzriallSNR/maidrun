@@ -66,7 +66,12 @@ async def test_endless(b):
     ctx, pg, errs = await new_page(b, 'endless')
     r = await pg.evaluate("() => { const xs = [0, 500, 3000, 9000, 20000, 60000]; return [gameMode, xs.map(pcbRedAt)]; }")
     check('Endless: board stays green everywhere', r[0] == 'endless' and all(v == 0 for v in r[1]), r)
-    st = await pg.evaluate("() => { %s %s const s = groundSegments.find(s => !s.bridge && !s.rot && s.width > 300); player.x = s.x + 150; player.y = world.groundY - player.height; player.velX = 0; player.velY = 0; player.onGround = true; camera.x = Math.max(0, player.x - VIEW_W * 0.35); PCB.busy = 0; PCB.pulses.length = 0; return [gameState, deathState.active]; }" % (CLEAN, SAFE))
+    # v0.4.4: deterministic sample. Before, the maid stood on the first wide segment of the randomly generated Endless track and the
+    # whole screen width was sampled, so random pits / gaps in view (and where the live frames before the freeze left her) showed the
+    # background instead of the green board: the green share varied from 0.33 to 0.89 between runs. Now the world is reset and replaced by
+    # one continuous floor across the view, camera at 0, so only the board itself is measured. Threshold unchanged.
+    st = await pg.evaluate("""() => { %s %s worldClockMs = 0; virusClockMs = 0; resetWorld(0); groundSegments.length = 0; groundSegments.push({ x: -200, width: 6000 }); platforms.length = 0;
+        player.x = 300; player.y = world.groundY - player.height; player.velX = 0; player.velY = 0; player.onGround = true; camera.x = 0; PCB.busy = 0; PCB.pulses.length = 0; return [gameState, deathState.active, groundSegments.length]; }""" % (CLEAN, SAFE))
     g = await pg.evaluate(FLOOR_RGB)
     check('screen pixels: Endless floor is mostly green', st[0] == 'playing' and not st[1] and g[3] > 0.55 and g[4] < 0.05, [st, g])
     check('no page errors (endless)', not errs, errs[:2]); await ctx.close()

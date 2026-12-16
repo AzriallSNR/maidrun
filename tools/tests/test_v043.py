@@ -264,6 +264,13 @@ async def title_version(b, port, shot=None):
     await ctx.close()
     return st, v, errs
 
+async def title_version_rect(b, port):
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 720}); pg = await ctx.new_page()
+    await pg.goto('http://127.0.0.1:%d/' % port); await pg.wait_for_timeout(500)
+    r = await pg.evaluate("({ v: titleVersionRect(), m: muteBtnMenuRect() })")
+    await ctx.close()
+    return r
+
 async def version(b):
     root_v = pkg_version(ROOT)
     js = open(os.path.join(BUILD, 'version.js'), encoding='utf-8').read()
@@ -285,7 +292,12 @@ async def version(b):
     check('game/version.js is committed (opening index.html directly shows the version)', ls.returncode == 0, ls.stderr.decode()[:200])
     os.makedirs(SHOTS, exist_ok=True)
     st, v, errs = await title_version(b, PORT, os.path.join(SHOTS, 'title_version.png'))
-    check('title screen shows "v%s" bottom-right (x 792, y 392), 11 px monospace, #556677' % root_v, st[0] == 'title' and len(v) == 1 and v[0]['t'] == 'v' + root_v and v[0]['x'] == 792 and v[0]['y'] == 392 and v[0]['font'].startswith('11px') and v[0]['col'].lower() == '#556677', [st, v])
+    # v0.4.4: the version moved from the bottom-right corner (x 792, y 392), where the sound button hid it, to just above the sound button,
+    # right-aligned with it; that spot depends on the window size, so check it against titleVersionRect() and that it clears the button.
+    vr = await title_version_rect(b, PORT)
+    ok_pos = len(v) == 1 and abs(v[0]['x'] - (vr['v']['x'] + vr['v']['w'])) < 0.01 and abs(v[0]['y'] - (vr['v']['y'] + vr['v']['h'] - 2)) < 0.01 \
+        and vr['v']['y'] + vr['v']['h'] <= vr['m']['y']
+    check('title screen shows "v%s" just above the sound button, right-aligned with it (v0.4.4; was bottom-right x 792, y 392), 11 px monospace, #556677' % root_v, st[0] == 'title' and len(v) == 1 and v[0]['t'] == 'v' + root_v and ok_pos and v[0]['font'].startswith('11px') and v[0]['col'].lower() == '#556677', [st, v, vr])
     check('no page errors (title)', not errs, errs[:3])
     # a temp copy: bump package.json, rerun the script -> the title changes; remove version.js -> no version, no error
     tmp = tempfile.mkdtemp(prefix='v043ver-')
