@@ -142,6 +142,7 @@
       </div>
     </div>
   </div>
+  <script src="version.js"></script>
   <script>
     // ============================================================
     // MAIDRUN — Bit by Bit
@@ -467,7 +468,7 @@
     }
 
     // --- MAIDRUN cast: one 1152x256 sheet per maid, 9 frames of 128x256 ---
-    const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}, {"id": "red", "name": "Akai", "role": "Butler", "theme": "#d61f2b"}, {"id": "gray", "name": "Tetsu", "role": "Butler", "theme": "#9fb0cc"}];   // v0.4.2: butler Akai (id and sheets stay "red") appended after Kurumi, so saved selections of the 12 maids keep their index
+    const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff", "perk": {"k": "wifiRange", "v": 180}, "perkText": "WI-FI pulls bits in from further away"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d", "perk": {"k": "burstCatch", "v": 22}, "perkText": "Virus bits home in from further away"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff", "perk": {"k": "repairFrames", "v": 69}, "perkText": "Corrupted files repair a little faster"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c", "perk": {"k": "aimErrMax", "v": 60}, "perkText": "Long-range bolts are more accurate"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3", "perk": {"k": "runSpeed", "v": 10.3}, "perkText": "Runs a little faster"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f", "perk": {"k": "shotCost", "v": 8}, "perkText": "Lightning bolts cost 8 bits, not 10"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b", "perk": {"k": "corruptSkip", "v": 16}, "perkText": "Missed bugs add 20% less corruption"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5", "perk": {"k": "pingFrames", "v": 720}, "perkText": "PING double jump lasts 2 seconds longer"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344", "perk": {"k": "camFrac", "v": 0.26}, "perkText": "Sees a little further ahead"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d", "perk": {"k": "milestoneBonus", "v": 2}, "perkText": "Bit milestones give 2 bonus bits"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff", "perk": {"k": "corruptKill", "v": 11}, "perkText": "Kills clean a little more corruption"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b", "perk": {"k": "graceFrames", "v": 90}, "perkText": "Safer 0.5 s longer after FIREWALL breaks"}, {"id": "red", "name": "Akai", "role": "Butler", "theme": "#d61f2b", "perk": {"k": "folderBonus", "v": 5}, "perkText": "Starts each folder with 5 bonus bits"}, {"id": "gray", "name": "Tetsu", "role": "Butler", "theme": "#9fb0cc", "perk": {"k": "corruptSkip", "v": 18}, "perkText": "Missed bugs add 10% less corruption"}];   // v0.4.2: butler Akai (id and sheets stay "red") appended after Kurumi, so saved selections of the 12 maids keep their index
     const MAID_FRAMES = ['stand','run1','run2','run3','run4','jump','attack','hurt','front','cast1','cast2'];
     const RUN_BOB = true;       // procedural bob + forward lean while running (D1: bob halved, the 8-frame run sheets carry their own ~3 px bob)
     // D1: 8-frame run cycles (spritesheet_maid_<id>_run8.png, 8 cells of 128x256, same anchor as the main sheet).
@@ -498,6 +499,9 @@
     let selectedMaid = 0;
     try { const saved = localStorage.getItem('maidrunMaid'); const idx = MAIDS.findIndex(m => m.id === saved); if (idx >= 0) selectedMaid = idx; } catch (e) {}
     function curMaid() { return MAIDS[selectedMaid]; }
+    // v0.4.3 item 1 (N8): one small always-on perk per character. perk(k, dflt) is the character's value for k, or exactly the v0.4.2 value
+    // dflt for everyone else. Never random, so seeded autopilot runs stay comparable.
+    function perk(k, dflt) { const p = curMaid().perk; return p && p.k === k ? p.v : dflt; }
 
     // --- Virus enemies sheet (512x384, 128x128 frames) ---
     const SV = {
@@ -1335,7 +1339,7 @@
             f.st = 'repair'; f.t = 0; SFX.menuBlip();
             if (maraWipes() && !wipe && !deathState.active) startWipe(f);   // v0.4.2 A3: only Mara-Jade kneels and wipes
           }
-        } else if (f.st === 'repair' && ++f.t >= CFILE_REPAIR_FRAMES) {
+        } else if (f.st === 'repair' && ++f.t >= perk('repairFrames', CFILE_REPAIR_FRAMES)) {   // v0.4.3 N8: Lyra 69 (Mara-Jade's wipe keeps 84)
           f.st = 'clean';
           const wiped = !!wipe && wipe.f === f;
           if (wiped) endWipe();                             // v0.4.2 A3: control back after the repair
@@ -1375,7 +1379,7 @@
         if (wipe && wipe.f === f) continue;                 // v0.4.2 A3: the wipe strip draws this file itself
         let fr = 7;
         if (f.st === 'corrupt') fr = (Math.floor(tm / 100) + f.ph) % 3;                      // 10 fps glitch loop
-        else if (f.st === 'repair') fr = 3 + Math.min(3, Math.floor(f.t / (CFILE_REPAIR_FRAMES / 4)));   // C4: 4 cells over 1.4 s (21 frames each)
+        else if (f.st === 'repair') fr = 3 + Math.min(3, Math.floor(f.t / (perk('repairFrames', CFILE_REPAIR_FRAMES) / 4)));   // C4: 4 cells over 1.4 s (21 frames each)
         // red floor glow under a corrupted file
         if (f.st === 'corrupt') { ctx.globalAlpha = 0.18 + 0.08 * Math.sin(tm / 160 + f.x); ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.ellipse(f.x, gy - 2, 22, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
         drawSprite(ctx, 'cfile', [fr * 128, 0, 128, 128], f.x - CFILE_DRAW / 2, cfileBottom() - CFILE_DRAW, CFILE_DRAW, CFILE_DRAW);
@@ -1425,7 +1429,7 @@
       if (speedBoostTimer <= 0) missing.push('speed');
       if (pingTimer <= 0) missing.push('ping');                                    // D4
       if (missing.length) return missing[Math.floor(Math.random() * missing.length)];
-      const left = [['magnet', magnetTimer / WIFI_FRAMES], ['speed', speedBoostTimer / OVERCLOCK_FRAMES], ['ping', pingTimer / PING_FRAMES]];
+      const left = [['magnet', magnetTimer / WIFI_FRAMES], ['speed', speedBoostTimer / OVERCLOCK_FRAMES], ['ping', pingTimer / perk('pingFrames', PING_FRAMES)]];
       left.sort((a, b) => a[1] - b[1]);                                            // all held: top up the one closest to running out
       return left[0][0];
     }
@@ -2038,10 +2042,11 @@
     // ============================================================
     // BIT MILESTONES (8, 16, 32 ... 1024): banner + chiptune + bit-counter era
     // ============================================================
-    function checkBitMilestone() {
+    function checkBitMilestone(fromBonus) {
+      let reached = 0;
       while (bitEra < BIT_MILESTONES.length && ringCount >= BIT_MILESTONES[bitEra]) {
         const m = BIT_MILESTONES[bitEra];
-        bitEra++;
+        bitEra++; reached++;
         milestoneLog.push(m);
         milestoneBanner = { text: m + '-BIT!', timer: 100, max: 100, era: bitEra };
         SFX.milestone(bitEra);
@@ -2052,6 +2057,13 @@
           trailParticles.push({ x: player.x + player.width / 2, y: player.y + player.height / 2, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
             alpha: 1, life: 30 + Math.random() * 20, maxLife: 50, size: 2 + Math.random() * 3, color: col });
         }
+      }
+      // v0.4.3 N8: Lexi gets +2 wallet bits per newly reached milestone (bitsTotal unchanged); a milestone reached by the bonus gives none
+      const mb = fromBonus ? 0 : perk('milestoneBonus', 0);
+      if (mb && reached) {
+        ringCount += mb * reached;
+        scorePopups.push({ x: player.x + player.width / 2, y: player.y - 48, text: '+' + (mb * reached) + ' BONUS', timer: 50, dy: -1.0, color: ERA_COL[Math.min(bitEra, ERA_COL.length - 1)] });
+        checkBitMilestone(true);
       }
     }
 
@@ -2161,7 +2173,7 @@
     function aimFalloff(d) { return Math.max(0, Math.min(1, (d - AIM_SURE) / (AIM_FAR - AIM_SURE))); }
     function aimSpread(d, roll) {             // roll 0..1 (0.5 = dead centre); returns { k, steer, off }
       const k = aimFalloff(d);
-      return { k, steer: HOMING_STEER * (1 - AIM_STEER_LOSS * k), off: (roll * 2 - 1) * AIM_ERR_MAX * Math.pow(k, 1.3) };
+      return { k, steer: HOMING_STEER * (1 - AIM_STEER_LOSS * k), off: (roll * 2 - 1) * perk('aimErrMax', AIM_ERR_MAX) * Math.pow(k, 1.3) };   // v0.4.3 N8: Sera 60
     }
     // true when the segment (x0,y0)-(x1,y1) passes through the rectangle (strictly inside, like the old point test); sampled every <= 5 units
     function segHitsRect(x0, y0, x1, y1, rx, ry, rw, rh) {
@@ -2205,15 +2217,16 @@
     function fireHomingRing() {
       if (castState.timer > 0) return;                 // one cast at a time
       if (wipe) return;                                // v0.4.2 A3: no shot while Mara-Jade is kneeling at a file
-      if (ringCount < SHOT_COST) {                     // not enough bits (a nibble): small cue, no cast
+      const shotCost = perk('shotCost', SHOT_COST);   // v0.4.3 N8: Hera 8
+      if (ringCount < shotCost) {                      // not enough bits (a nibble): small cue, no cast
         if (ringDenyTimer <= 0) {
           SFX.denied();
           ringDenyTimer = 24;
-          scorePopups.push({ x: player.x + player.width / 2, y: player.y - 6, text: 'NEED ' + SHOT_COST + ' BITS', timer: 34, dy: -1.0, color: '#ff4757' });
+          scorePopups.push({ x: player.x + player.width / 2, y: player.y - 6, text: 'NEED ' + shotCost + ' BITS', timer: 34, dy: -1.0, color: '#ff4757' });
         }
         return;
       }
-      ringCount -= SHOT_COST;
+      ringCount -= shotCost;
       ringPopTimer = 15;
       castState.timer = CAST_TOTAL; castState.fired = false;
       SFX.castCharge();
@@ -2490,7 +2503,7 @@
       SFX.shieldBlock();
       player.glowTimer = 20;
       player.hurtTimer = 18;
-      player.invulnTimer = GRACE_FRAMES;
+      player.invulnTimer = perk('graceFrames', GRACE_FRAMES);   // v0.4.3 N8: Kurumi 90
       // D8: the bubble pops (drawFirewallBurst counts t up through the pop cells); the fallback flames count it down from 18
       const cx = player.x + player.width / 2, feet = player.y + player.height;
       firewallBurst = { x: cx, y: feet, t: fwBubbleOk() ? 0 : 18 };
@@ -2724,6 +2737,7 @@
       camera.stretch = 1;
       resetWorld(0);
       if (inFolders()) beginRun();                       // round 19: a fresh run starts in Desktop
+      else perkFolderBonus();                            // v0.4.3 N8 Akai: Endless gets +5 once at the run start
       generateWorld();
     }
 
@@ -2804,11 +2818,13 @@
         holdWipe();                                       // v0.4.2 A3: Mara-Jade kneels beside the file for the repair
       } else if (keys.left && !keys.right) {
         player.velX -= ACCEL;
-        if (player.velX < -RUN_SPEED) player.velX = -RUN_SPEED;
+        const runCap = perk('runSpeed', RUN_SPEED);     // v0.4.3 N8: Iris 10.3
+        if (player.velX < -runCap) player.velX = -runCap;
         player.facing = -1;
       } else if (keys.right && !keys.left) {
         player.velX += ACCEL;
-        if (player.velX > RUN_SPEED) player.velX = RUN_SPEED;
+        const runCap = perk('runSpeed', RUN_SPEED);
+        if (player.velX > runCap) player.velX = runCap;
         player.facing = 1;
       } else {
         if (Math.abs(player.velX) < FRICTION) player.velX = 0;
@@ -2881,7 +2897,7 @@
       prevOnGround = player.onGround;
 
       // --- Camera (with speed stretch) ---
-      const targetCamX = player.x - VIEW_W * 0.30;   // maid at 30% (288 units in); the extra width goes ahead of her
+      const targetCamX = player.x - VIEW_W * perk('camFrac', 0.30);   // maid at 30% (288 units in; Suki 26%, v0.4.3 N8); the extra width goes ahead of her
       camera.x = Math.max(0, targetCamX);
       if (arenaLocked) camera.x = arenaX;                // round 19: boss arena = one locked screen
       // Speed stretch: widen camera slightly at high speed
@@ -3201,7 +3217,7 @@
 
       // --- Attract rings with magnet ---
       if (magnetTimer > 0) {
-        const magnetRange = 150;
+        const magnetRange = perk('wifiRange', 150);     // v0.4.3 N8: Mara-Jade 180 (track bits only); the force falloff scales with it
         for (let i = rings.length - 1; i >= 0; i--) {
           const r = rings[i];
           if (r.collected) continue;
@@ -3282,7 +3298,7 @@
           if (shieldActive <= 0) shieldActive = 1; // FIREWALL: armed until it blocks one hit; a second pickup adds nothing
           break;
         case 'ping':
-          pingTimer = PING_FRAMES; // D4 PING: 10 s of double jump; a re-pickup tops it back up to 10 s
+          pingTimer = perk('pingFrames', PING_FRAMES); // v0.4.3 N8: Vess 720. D4 PING: 10 s of double jump; a re-pickup tops it back up to 10 s
           break;
         case 'speed':
           speedBoostTimer = OVERCLOCK_FRAMES; // OVERCLOCK: world at half speed for 8 seconds (refreshes, no stacking)
@@ -3308,8 +3324,9 @@
       spawnBitBurst(kind, e);
       pcbKick(e.x + e.width / 2, 'kill');                // round 21: pulses burst out along the floor traces
       if (folderStats) folderStats.squashed++;           // round 19
-      if (corruption > 0) scorePopups.push({ x: e.x + e.width / 2, y: e.y + e.height / 2 - 46, text: '-' + CORRUPT_KILL + '% CORRUPTION', timer: 50, dy: -1.1, color: '#2ee59d' });
-      addCorruption(-CORRUPT_KILL);
+      const killAmt = perk('corruptKill', CORRUPT_KILL);   // v0.4.3 N8: Taka 11
+      if (corruption > 0) scorePopups.push({ x: e.x + e.width / 2, y: e.y + e.height / 2 - 46, text: '-' + killAmt + '% CORRUPTION', timer: 50, dy: -1.1, color: '#2ee59d' });
+      addCorruption(-killAmt);
     }
 
     // ============================================================
@@ -3339,7 +3356,7 @@
         b.age++;
         if (b.age <= BURST_SCATTER) { b.x += b.vx; b.y += b.vy; b.vx *= 0.88; b.vy = b.vy * 0.88 + 0.12; }
         else { const k = Math.min(0.6, 0.10 + 0.035 * (b.age - BURST_SCATTER)); b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; }
-        if ((b.age > BURST_SCATTER && Math.hypot(tx - b.x, ty - b.y) < BURST_CATCH) || b.age >= BURST_MAX_AGE) {
+        if ((b.age > BURST_SCATTER && Math.hypot(tx - b.x, ty - b.y) < perk('burstCatch', BURST_CATCH)) || b.age >= BURST_MAX_AGE) {
           burstBits.splice(i, 1);
           collectBurstBit();
         }
@@ -3378,9 +3395,10 @@
         for (const v of arr) {
           if (!v.skipped && v.x + v.width < edge) {
             v.skipped = true; if (folderStats) folderStats.skipped++;                                   // left the screen behind her alive
-            scorePopups.push({ x: player.x + player.width / 2, y: player.y - 30, text: '+' + CORRUPT_SKIP + '% CORRUPTION', timer: 50, dy: -1.1, color: '#ff2bd6' });
+            const skipAmt = perk('corruptSkip', CORRUPT_SKIP);                                        // v0.4.3 N8: Aria 16, Tetsu 18
+            scorePopups.push({ x: player.x + player.width / 2, y: player.y - 30, text: '+' + skipAmt + '% CORRUPTION', timer: 50, dy: -1.1, color: '#ff2bd6' });
             SFX.streakLost();
-            addCorruption(CORRUPT_SKIP);
+            addCorruption(skipAmt);
           }
         }
       }
@@ -3423,6 +3441,7 @@
       return { score: pts, bits: bitsTotal, dist: runDist(), id: null, mode: gameMode, level: inFolders() ? (runVictory ? 6 : folderIdx + 1) : 0,
                retries: inFolders() ? runRetries : 0, run: inFolders() ? runId : '', victory: inFolders() && runVictory };
     }
+    function perkFolderBonus() { const fb = perk('folderBonus', 0); if (fb) ringCount += fb; }   // v0.4.3 N8 Akai (bitsTotal unchanged)
     function takeCarry() { return { score, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), shieldActive, usbCount, usbFound }; }
     function beginRun() {
       runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -3437,6 +3456,7 @@
         milestoneLog = carry.milestoneLog.slice(); shieldActive = carry.shieldActive; usbCount = carry.usbCount; usbFound = !!carry.usbFound;   // D6: folder-entry state (Retry) / carried state (next folder)
       }
       corruption = 0; corruptDrain = 0;                    // corruption resets per folder; score + bits carry over
+      if (!(carry && carry === folderEntry)) perkFolderBonus();   // v0.4.3 N8 Akai: +5 on a fresh entry; Retry replays folderEntry, which already holds it
       folderEntry = takeCarry();
       folderStats = { frames: 0, bits0: bitsTotal, score0: score, squashed: 0, skipped: 0, corrPeak: 0 };
       folderCard = FOLDER_CARD;
@@ -4891,7 +4911,7 @@
       if (magnetTimer > 0) puHudRow('magnet', PU_INFO.magnet, 100, magnetTimer / WIFI_FRAMES, Math.ceil(magnetTimer / 60));
       if (shieldActive > 0) puHudRow('shield', PU_INFO.shield, 120, null, 0);
       if (speedBoostTimer > 0) puHudRow('speed', PU_INFO.speed, 80, speedBoostTimer / OVERCLOCK_FRAMES, Math.ceil(speedBoostTimer / 60));
-      if (pingTimer > 0) puHudRow('ping', PU_INFO.ping, 90, pingTimer / PING_FRAMES, Math.ceil(pingTimer / 60));   // D4
+      if (pingTimer > 0) puHudRow('ping', PU_INFO.ping, 90, pingTimer / perk('pingFrames', PING_FRAMES), Math.ceil(pingTimer / 60));   // D4
       ctx.globalAlpha = 1;
 
       // Score HUD
@@ -5745,7 +5765,13 @@
       ctx.fillStyle = '#3a4a5a';
       ctx.fillStyle = '#556678';
       ctx.fillText('Made with care by Suki & Sama   \u2022   \u00a9 2026 AzriallSNR. MIT / CC BY 4.0', MENU_W / 2, MENU_H - 11);
+
+      if (appVersion()) {                                 // v0.4.3: app version from package.json (game/version.js, written by tools/build/write_version.js)
+        ctx.save(); ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.font = '11px monospace'; ctx.fillStyle = '#556677';
+        ctx.fillText('v' + appVersion(), MENU_W - 8, MENU_H - 8); ctx.restore();
+      }
     }
+    function appVersion() { return typeof window.MAIDRUN_VERSION === 'string' && window.MAIDRUN_VERSION ? window.MAIDRUN_VERSION : ''; }
 
     function drawTitleButton(x, y, w, h, text, color) {
       ctx.fillStyle = '#0d1117';
@@ -5774,6 +5800,12 @@
     // v0.4.2: 7 columns x 2 rows (100-wide cards, gap 8, SEL_X0 26) so the 13th card (Akai) and 14th card (Tetsu) fit without a third row
     const SEL_COLS = 7, SEL_W = 100, SEL_H = 134, SEL_X0 = (800 - SEL_COLS * SEL_W - (SEL_COLS - 1) * 8) / 2, SEL_Y0 = 48;
     let selectIdleTimer = null;
+    let selHover = -1;                                   // v0.4.3: card under the mouse on the select screen (-1 = none)
+    function selPerkIdx() { return selHover >= 0 && selHover < MAIDS.length ? selHover : selectedMaid; }
+    function selCardAt(mx, my) {
+      for (let i = 0; i < MAIDS.length; i++) { const r = selCardRect(i); if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return i; }
+      return -1;
+    }
     function selCardRect(i) {
       const c = i % SEL_COLS, r = Math.floor(i / SEL_COLS);
       return { x: SEL_X0 + c * (SEL_W + 8), y: SEL_Y0 + r * (SEL_H + 8), w: SEL_W, h: SEL_H };
@@ -5794,6 +5826,7 @@
         ctx.fillRect(r.x, r.y, r.w, r.h);
         ctx.strokeStyle = sel ? '#ff6bd6' : '#2a3a5a'; ctx.lineWidth = sel ? 3 : 1.5;
         ctx.strokeRect(r.x, r.y, r.w, r.h);
+        if (i === selHover && !sel) { ctx.strokeStyle = m.theme; ctx.lineWidth = 2; ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3); }   // v0.4.3: the card whose perk line is shown
         const bob = sel ? Math.sin(t * 5) * 2 : 0;
         // front frame: figure occupies the lower ~60% of the 128x256 cell
         drawSprite(ctx, 'maid_' + m.id, maidFrame('front'), r.x + r.w / 2 - 36, r.y - 44 + bob, 72, 144);
@@ -5807,10 +5840,12 @@
       const m = curMaid();
       ctx.fillStyle = '#ffd6f4'; ctx.font = 'bold 16px monospace';
       ctx.fillText(m.name + '  \u2014  ' + m.role, MENU_W / 2, 348);
+      { const pm = MAIDS[selPerkIdx()];                   // v0.4.3: perk line of the card under the mouse, else of the selected card
+        if (pm.perkText) { ctx.fillStyle = pm.theme; ctx.font = '12px monospace'; ctx.fillText(pm.perkText, MENU_W / 2, 363); } }
       ctx.fillStyle = '#667788'; ctx.font = '12px monospace';
-      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose  \u2022  ENTER / tap again to start  \u2022  ESC back', MENU_W / 2, 370);
+      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose  \u2022  ENTER / tap again to start  \u2022  ESC back', MENU_W / 2, 378);
       ctx.fillStyle = '#7788aa'; ctx.font = '11px monospace';
-      ctx.fillText('In game:  \u2190 \u2192 Move   \u2022   SPACE / X / \u2191 Jump   \u2022   Z Punch   \u2022   C Lightning Shot   \u2022   P Pause', MENU_W / 2, 388);
+      ctx.fillText('In game:  \u2190 \u2192 Move   \u2022   SPACE / X / \u2191 Jump   \u2022   Z Punch   \u2022   C Lightning Shot   \u2022   P Pause', MENU_W / 2, 392);
     }
     function chooseMaid(i) {
       selectedMaid = (i + MAIDS.length) % MAIDS.length;
@@ -5838,13 +5873,9 @@
       clearTimeout(selectIdleTimer);
     }
     function selectPointer(mx, my) {
-      for (let i = 0; i < MAIDS.length; i++) {
-        const r = selCardRect(i);
-        if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-          if (i === selectedMaid) confirmMaid(); else chooseMaid(i);
-          return;
-        }
-      }
+      const i = selCardAt(mx, my);
+      if (i < 0) return;
+      if (i === selectedMaid) confirmMaid(); else chooseMaid(i);
     }
 
     // ============================================================
@@ -5856,6 +5887,7 @@
       gameMode = titleMode;                               // round 19: mode chosen on the title screen
       resetWorld(0);
       if (inFolders()) beginRun();
+      else perkFolderBonus();                             // v0.4.3 N8 Akai: Endless gets +5 once at the run start
       generateWorld();
       fadeState.active = true;
       fadeState.phase = 'out';
@@ -5911,6 +5943,12 @@
     startOverlay.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; handlePointer(t.clientX, t.clientY); }, {passive: false});
     canvas.addEventListener('touchstart', (e) => { if (gameState === 'playing') return; e.preventDefault(); const t = e.changedTouches[0]; handlePointer(t.clientX, t.clientY); }, {passive: false});
     canvas.addEventListener('click', (e) => handlePointer(e.clientX, e.clientY));
+    canvas.addEventListener('mousemove', (e) => {       // v0.4.3: hover a select card to read its perk (touch has no hover: the selected card's line shows)
+      if (gameState !== 'select') { selHover = -1; return; }
+      const { mx, my } = canvasPoint(e.clientX, e.clientY), { ux, uy } = viewToMenu(mx, my);
+      selHover = selCardAt(ux, uy);
+    });
+    canvas.addEventListener('mouseleave', () => { selHover = -1; });
     canvas.addEventListener('pointerdown', (e) => { if (portChoice && gameState === 'playing') { e.preventDefault(); portChoiceTap(e.clientX, e.clientY); } });
 
     function titlePointer(mx, my) {

@@ -12,10 +12,15 @@
   "license": "MIT",
   "private": true,
   "scripts": {
+    "prestart": "node tools/build/write_version.js",
     "start": "electron .",
+    "predist": "node tools/build/write_version.js",
     "dist": "electron-builder --publish never",
+    "predist:win": "node tools/build/write_version.js",
     "dist:win": "electron-builder --win --publish never",
+    "predist:linux": "node tools/build/write_version.js",
     "dist:linux": "electron-builder --linux --publish never",
+    "presmoke": "node tools/build/write_version.js",
     "smoke": "electron . --no-sandbox"
   },
   "build": {

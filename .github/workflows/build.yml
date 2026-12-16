@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Write game/version.js from package.json
+        run: node tools/build/write_version.js
       - name: Package desktop app
         run: npx electron-builder ${{ matrix.target }} --publish never
         env:

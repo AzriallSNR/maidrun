@@ -197,6 +197,7 @@ The Windows **portable exe** and the Linux **`.tar.gz`** don't update themselves
 Open `game/index.html` directly, or serve the folder:
 
 ```bash
+node tools/build/write_version.js   # refreshes game/version.js (the title-screen version) from package.json
 python3 -m http.server 8080 -d game
 # then open http://localhost:8080/
 ```
@@ -204,6 +205,7 @@ python3 -m http.server 8080 -d game
 ### Docker
 
 ```bash
+node tools/build/write_version.js
 docker build -f docker/Dockerfile -t maidrun .
 docker run -d --name maidrun --restart unless-stopped -p 8090:80 maidrun
 # then open http://localhost:8090/
