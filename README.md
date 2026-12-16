@@ -36,6 +36,19 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.2
+
+- **TROJAN.EXE without the bow.** The TROJAN.EXE boss is redrawn without the bow.
+- **Folder-node clusters.** Each folder has a folder hub raised above the floor, with 3 to 5 files per folder. Corrupted files stay on the floor.
+- **Mara-Jade stocking wipe.** Mara-Jade (only her) kneels and wipes a corrupted file while she cleans it, in her stocking sprite.
+- **Hera stocking ninja run.** Hera runs with her stocking ninja run.
+- **Escape / P pause menu.** Escape or P opens a pause menu with Resume, Restart and Return to title.
+- **Lightning bolt costs 10 bits.** A shot now costs 10 bits (was 4), and a shot without enough bits shows "NEED 10 BITS".
+- **Broken-heart notice removed.** The broken-heart "xN lost!" landing notice and its sound are gone.
+- **One-way raised platforms.** Raised platforms can be jumped onto from below and dropped through. Under each one is a full circuit-board support across the whole platform width, in the floor's green or red, and you can go back to earlier parts of the level.
+- **Butlers Akai and Tetsu.** Akai and Tetsu join as butlers. Tetsu is the 14th character.
+- **7x2 select grid.** The maid select screen is a 7 by 2 grid with all 14 characters.
+
 ### v0.4.1
 
 - **USB chooser from the action buttons (C1).** While the USB port chooser is open, punch (Z or PUNCH) moves to the next power-up, the lightning shot button (C or the star button) moves to the previous one, and jump (Space, X, ↑ or JUMP) confirms. 1/2/3/4, ←/→, A/D, Enter and Esc still work. While the chooser is open these buttons do not punch, jump or fire, and holding the confirm button does not make her jump as it closes. The game still freezes while you choose, and the 3-second auto-pick is unchanged.
@@ -133,7 +146,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 - **Bits instead of rings.** Collectibles are now glowing bits that flip between 1 and 0 on the spot, and the HUD has a bit counter. Scattered bits fly out when you're hit.
 - **Milestones** at 8, 16, 32, 64, 128, 256, 512 and 1024 bits. Each one shows a banner, plays a short SID-style chiptune jingle, and changes the bit counter's style through the computer eras (C64, Amiga/Mega Drive, PS1, N64, then neon). The counter keeps the highest era reached in a run.
-- **Lightning shot costs 4 bits** (a nibble). With fewer than 4 the game shows "NEED 4 BITS".
+- **Lightning shot costs 10 bits.** With fewer than 10 the game shows "NEED 10 BITS".
 - **New power-ups:** WI-FI (pulls bits in, was the magnet), FIREWALL (blocks one hit, was the shield) and OVERCLOCK (was the speed shoes), each with its own original icon.
 - **No third-party art left.** The last Kenney Platformer Pack sheets were removed and replaced with original art.
 - Collecting 100 bits no longer resets the counter, so the higher milestones can be reached.
@@ -145,7 +158,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | ← / → | Move |
 | Space, X or ↑ | Jump (press again in mid-air while PING is active) |
 | Z | Punch |
-| C | Lightning shot (costs 4 bits) |
+| C | Lightning shot (costs 10 bits) |
 | ↓ or S | Use a USB port terminal: buy a power-up for 30 bits (carried USB sticks plug in automatically) |
 | 1 / 2 / 3 / 4, ← → or A / D, Z / C, Enter / Space / X / ↑, Esc | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING directly, move (Z = next, C = previous), confirm, cancel a purchase |
 | P | Pause |
