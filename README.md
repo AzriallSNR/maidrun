@@ -36,6 +36,26 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.3
+
+- **Character perks.** Every character now has one small perk that is always on. There is no new button or cooldown.
+  - **Aria:** a bug you miss adds 16% corruption instead of 20%.
+  - **Hera:** a lightning bolt costs 8 bits instead of 10, and the warning reads "NEED 8 BITS".
+  - **Mara-Jade:** WI-FI pulls in bits from 180 units away instead of 150. Her kneel-and-wipe is unchanged.
+  - **Sera:** long-range bolts drift up or down by at most 60 units instead of 80.
+  - **Iris:** her top speed is 10.3 instead of 10.
+  - **Lyra:** corrupted files repair in 1.15 s instead of 1.4 s.
+  - **Kira:** bits dropped by viruses are caught from 22 units away instead of 18.
+  - **Vess:** the PING double jump lasts 12 s instead of 10 s.
+  - **Suki:** the camera keeps her further left, so she sees about 38 units further ahead.
+  - **Lexi:** each new bit milestone (8-BIT, 16-BIT and so on) gives her 2 bonus bits.
+  - **Taka:** squashing a virus removes 11% corruption instead of 10%.
+  - **Kurumi:** after her FIREWALL breaks she is safe for 1.5 s instead of 1 s.
+  - **Akai:** he starts each folder with 5 bonus bits. Retry does not add them again, and Endless gives them once at the start.
+  - **Tetsu:** a bug you miss adds 18% corruption instead of 20%.
+- **Perk line on the select screen.** Under the name and role, one line describes a perk in the character's colour. With a mouse it shows the perk of the card you point at. With the keyboard or a touch screen it shows the perk of the highlighted card.
+- **Version on the title screen.** The game version is shown in the bottom-right corner of the title screen.
+
 ### v0.4.2
 
 - **TROJAN.EXE without the bow.** The TROJAN.EXE boss is redrawn without the bow.
