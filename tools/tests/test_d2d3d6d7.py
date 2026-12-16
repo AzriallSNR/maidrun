@@ -50,7 +50,8 @@ MEASURE = r"""(n) => {
       arena += arenaX; en += patrollers.length + brutes.length + flyers.length;
       const segs=groundSegments.filter(g=>!g.arena).sort((a,b)=>a.x-b.x); for (let k=1;k<segs.length;k++){ if (segs[k].x-(segs[k-1].x+segs[k-1].width) > 1) gaps++; }
       traps += corrupts.length + groundSegments.filter(g=>g.bridge).length + groundSegments.filter(g=>g.rot).length;
-      nRings += rings.length; picks += pickups.length; }
+      const PL = typeof platforms === 'undefined' ? [] : platforms;   // v0.4.2 B3: bits on the new raised platforms are extra by design, not folder length
+      nRings += rings.filter(r => !PL.some(p => r.x >= p.x && r.x <= p.x + p.w && Math.abs(r.y - (p.top - RING_FLOAT - RING_SIZE / 2)) < 0.01)).length; picks += pickups.length; }
     const F=FOLDERS[i];
     out.push({ name: F.name, len: F.len, trapStart: F.trapStart, pickupStart: F.pickupStart, termStart: F.termStart, termEvery: F.termEvery,
       arena: Math.round(arena/n), enemies: +(en/n).toFixed(2), gaps: +(gaps/n).toFixed(2), traps: +(traps/n).toFixed(2), bits: +(nRings/n).toFixed(1), pickups: +(picks/n).toFixed(2) }); }

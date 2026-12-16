@@ -8,7 +8,7 @@ PORT='8782'; URL=f'http://127.0.0.1:{PORT}/'; OUT='/workspace/sonic/maidrun-buil
 BASE={'apex':108.75,'airFrames':59,'maxGapCleared':589}
 SIM = r'''
 () => {
-  const SAFE = () => { groundSegments.length=0; patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; scatterRings && (scatterRings.length=0); corpses && (corpses.length=0); lastGenX=1e9; keys.left=keys.right=keys.jump=keys.jumpPressed=false; shieldActive=0; magnetTimer=0; speedBoostTimer=0; player.invulnTimer=0; player.hurtTimer=0; hitStop=0; deathState.active=false; };
+  const SAFE = () => { groundSegments.length=0; (typeof platforms!=='undefined') && (platforms.length=0); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; scatterRings && (scatterRings.length=0); corpses && (corpses.length=0); lastGenX=1e9; keys.left=keys.right=keys.jump=keys.jumpPressed=false; shieldActive=0; magnetTimer=0; speedBoostTimer=0; player.invulnTimer=0; player.hurtTimer=0; hitStop=0; deathState.active=false; };
   const out = {};
   // apex (feet height above ground) and airtime of a held jump from standing
   SAFE(); groundSegments.push({x:-1000,width:100000}); player.x=5000; player.velX=0; player.velY=0; player.y=world.groundY-player.height; player.onGround=true;
@@ -58,10 +58,10 @@ async def main():
             if not d: bad.append((e['i'],'not drawn')); continue
             x,y,w,h=d; figTop=y+h*0.41; figBottom=y+h*0.99; figL=x+w*0.2; figR=x+w*0.8
             if not (figL>=c['x'] and figR<=c['x']+c['w'] and figTop>=c['y'] and figBottom<=c['y']+c['h']-26): bad.append((e['i'],d,c))
-        check('select_cards_figure_inside_card_all_12', not bad and len(r)==12, bad[:2])
+        check('select_cards_figure_inside_card_all_13', not bad and len(r)==13, bad[:2])   # v0.4.2: 12 maids + butler Akai
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
         # ---------- scale + hitbox + ground alignment ----------
-        await pg.evaluate("() => { groundSegments.length=0; groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; powerups.length=0; lastGenX=1e9; keys.left=keys.right=false; player.velX=0; player.x=5000; player.velY=0; player.y=world.groundY-player.height; player.onGround=true; }")
+        await pg.evaluate("() => { groundSegments.length=0; (typeof platforms!=='undefined') && (platforms.length=0); groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; powerups.length=0; lastGenX=1e9; keys.left=keys.right=false; player.velX=0; player.x=5000; player.velY=0; player.y=world.groundY-player.height; player.onGround=true; }")
         await pg.wait_for_timeout(200)
         g=await pg.evaluate("""() => { const calls=[]; const orig=ctx.drawImage.bind(ctx); const mk=IMG['maid_'+curMaid().id];
           ctx.drawImage=function(img,...a){ if (img===mk && a.length===8 && a[6]>=MAID_W-1) calls.push(a.slice(4)); return orig(img,...a); };
@@ -79,7 +79,7 @@ async def main():
         # ---------- real-update jumps over generated obstacles (brute 40x44, patroller, lowest flyer) ----------
         r=await pg.evaluate("""() => {
           const out={};
-          const run=(kind)=>{ groundSegments.length=0; patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; scatterRings.length=0; powerups.length=0; lastGenX=1e9; shieldActive=0; player.invulnTimer=0; player.hurtTimer=0; deathState.active=false;
+          const run=(kind)=>{ groundSegments.length=0; (typeof platforms!=='undefined') && (platforms.length=0); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; scatterRings.length=0; powerups.length=0; lastGenX=1e9; shieldActive=0; player.invulnTimer=0; player.hurtTimer=0; deathState.active=false;
             groundSegments.push({x:-1000,width:100000}); const x0=7000; player.x=x0; player.velX=0; player.velY=0; player.y=world.groundY-player.height; player.onGround=true; keys.right=true; keys.jump=false; keys.jumpPressed=false;
             const ex=x0+260; if(kind==='brute') brutes.push({x:ex,y:world.groundY-40,width:44,height:40,minX:ex,maxX:ex,speed:0,dir:1}); else if(kind==='ground') patrollers.push({x:ex,y:world.groundY-30,width:30,height:30,minX:ex,maxX:ex,speed:0,dir:1});
             let jumped=false, alive=true; for(let i=0;i<160;i++){ if(!jumped && player.x+player.width>=ex-110){ keys.jumpPressed=true; keys.jump=true; jumped=true; } if(jumped && player.y>world.groundY-player.height-0 && i>12) keys.jump=false; update(); if(deathState.active){alive=false;break;} if(player.x>ex+200) break; }
@@ -93,7 +93,7 @@ async def main():
           const bodyTopAtApex = world.groundY - apexIn - player.height;   // lowest y the hitbox top reaches at the top of a jump
           for (let seed=1; seed<=300; seed++){
             Math.random=mul(seed*7919);
-            groundSegments.length=0; rings.length=0; patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; lastGenX=0; genCount=0; camera.x=30000;
+            groundSegments.length=0; (typeof platforms!=='undefined') && (platforms.length=0); rings.length=0; patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; lastGenX=0; genCount=0; camera.x=30000;
             generateWorld(); o.seeds++;
             for (let i=1;i<groundSegments.length;i++){ const gap=groundSegments[i].x-(groundSegments[i-1].x+groundSegments[i-1].width); if(gap>0){ o.gaps++; o.maxGap=Math.max(o.maxGap,gap); } }
             for (const e of patrollers.concat(brutes)) o.maxEnemyH=Math.max(o.maxEnemyH,e.height);
@@ -107,7 +107,7 @@ async def main():
         check('seeds_300_flyers_walk_under_clearance', r['flyers']>20 and r['minFlyerClear']>=15, r)
         # ---------- stomp from above, WI-FI range, pickups ----------
         r=await pg.evaluate("""() => {
-          const SAFE=()=>{ groundSegments.length=0; groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; scatterRings.length=0; powerups.length=0; lastGenX=1e9; keys.left=keys.right=keys.jump=false; shieldActive=0; magnetTimer=0; player.invulnTimer=0; player.hurtTimer=0; deathState.active=false; player.velX=0; player.x=9000; camera.x=8712; };
+          const SAFE=()=>{ groundSegments.length=0; (typeof platforms!=='undefined') && (platforms.length=0); groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; scatterRings.length=0; powerups.length=0; lastGenX=1e9; keys.left=keys.right=keys.jump=false; shieldActive=0; magnetTimer=0; player.invulnTimer=0; player.hurtTimer=0; deathState.active=false; player.velX=0; player.x=9000; camera.x=8712; };
           const out={};
           for (const kind of ['brute','flyer']) { SAFE(); const e = kind==='brute' ? {x:9000-6,y:world.groundY-40,width:44,height:40,minX:8000,maxX:9500,speed:0,dir:1} : {x:9000-6,y:world.groundY-110,baseY:world.groundY-110,width:30,height:26,minX:8900,maxX:9100,speed:0,dir:1,phase:0};
             (kind==='brute'?brutes:flyers).push(e); player.y=e.y-player.height-40; player.velY=3; player.onGround=false; let n=0; while(n<60 && (kind==='brute'?brutes:flyers).length){ update(); n++; if(deathState.active) break; }
@@ -130,7 +130,7 @@ async def main():
         async def frame():
             d=await pg.evaluate("() => { window.requestAnimationFrame=()=>0; draw(); return canvas.toDataURL('image/png'); }")
             return Image.open(io.BytesIO(base64.b64decode(d.split(',')[1]))).convert('RGB')
-        await pg.evaluate("() => { Date.now=()=>5e6; Math.random=()=>0.5; skyMs=33000; groundSegments.length=0; groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; player.x=3000; camera.x=2712; player.velX=0; player.y=world.groundY-player.height; keys.left=keys.right=false; milestoneBanner=null; window.__sky=drawSkyScenery; if (typeof pcbAdvance === 'function') pcbAdvance=function(){}; }")   # round 21: freeze the animated floor so the two frames differ only by the sky
+        await pg.evaluate("() => { Date.now=()=>5e6; Math.random=()=>0.5; skyMs=33000; groundSegments.length=0; (typeof platforms!=='undefined') && (platforms.length=0); groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; player.x=3000; camera.x=2712; player.velX=0; player.y=world.groundY-player.height; keys.left=keys.right=false; milestoneBanner=null; window.__sky=drawSkyScenery; if (typeof pcbAdvance === 'function') pcbAdvance=function(){}; }")   # round 21: freeze the animated floor so the two frames differ only by the sky
         for oc in (False, True):
             await pg.evaluate(f"() => {{ speedBoostTimer={480 if oc else 0}; if (!{str(oc).lower()}) speedBoostTimer=0; ringFullFlash=0; shotFlash=0; }}")
             on=await frame()

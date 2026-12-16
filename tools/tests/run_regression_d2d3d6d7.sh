@@ -2,6 +2,8 @@
 # Full regression for the D2/D3/D6/D7 build (sequential: several tests share ports). Run from anywhere.
 #   phase 2 (2026-12-15): test_art_hookups covers the art hookups D1 / D4 / D5 / D7 sprites / D8
 #   playtest pass (2026-12-15): test_playtest_c1_c6 covers C1 chooser buttons, C2 (files on the floor), C3 drops, C4 repair, C5 severity, C6 bolt accuracy
+#   v0.4.2 (2026-12-16): test_v042 covers A1 TROJAN no bow, A2 folder nodes, A3 Mara wipe, A4 Hera stocking ninja run, Escape menu, B1 bolt 10,
+#     B2 no broken heart, B3 platforms + no deletion behind the camera, butler Red
 #   usage: tools/tests/run_regression_d2d3d6d7.sh [logdir]      TESTS="test_d2d3d6d7 test_round19" runs a subset
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
 PY=${PY:-/workspace/sonic/.venv-art/bin/python}
@@ -13,7 +15,7 @@ run() { local name=$1; shift; local t0=$(date +%s); timeout 2400 $PY "$@" > "$LO
   local p=$(grep -c '^PASS\|PASS ' "$LOG/$name.log"); local f=$(grep -c '^FAIL\|FAIL ' "$LOG/$name.log");
   echo "$name rc=$rc pass=$p fail=$f secs=$(( $(date +%s) - t0 ))" >> "$LOG/summary.txt"; }
 : > "$LOG/summary.txt"
-for t in ${TESTS:-test_playtest_c1_c6 test_d2d3d6d7 test_art_hookups test_round23 test_round22 test_round21 test_round20 test_round19 test_round18 test_drop_overclock test_traps_pickups test_firewall test_powerups test_bits test_shoot test_homing test_gameover test_keys test_keys2 test_build test_resolution test_bigmaid_sky test_run_anim test_realuser test_fix_flow test_stretch test_stretch_stop}; do
+for t in ${TESTS:-test_v042 test_playtest_c1_c6 test_d2d3d6d7 test_art_hookups test_round23 test_round22 test_round21 test_round20 test_round19 test_round18 test_drop_overclock test_traps_pickups test_firewall test_powerups test_bits test_shoot test_homing test_gameover test_keys test_keys2 test_build test_resolution test_bigmaid_sky test_run_anim test_realuser test_fix_flow test_stretch test_stretch_stop}; do
   case $t in
     test_fix_flow) run $t test_fix_flow.py http://127.0.0.1:8772/ d2flow ;;
     test_stretch) run $t test_stretch.py d2 ;;

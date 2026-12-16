@@ -92,6 +92,16 @@
         <div style="color:#667; font-size:12px; margin-top:8px;">ENTER save &middot; ESC cancel</div>
       </div>
     </div>
+    <!-- v0.4.2: Escape / P pause menu (Resume, Restart, Return to title). Above the folder-complete overlay (z 11). -->
+    <div id="pauseMenu" style="display:none; position:absolute; left:0; top:0; width:100%; height:100%; background:rgba(4,6,12,0.72); z-index:12; font-family:monospace; color:#f5f6fa;">
+      <div id="pmBox" style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(var(--ui-scale,1)); width:320px; text-align:center; border:3px solid #00d4ff; background:#0d1117; padding:20px 24px 16px; box-shadow:0 0 30px rgba(0,212,255,0.25);">
+        <h2 style="margin:0 0 14px; font-size:34px; letter-spacing:4px; color:#00d4ff;">PAUSED</h2>
+        <button class="pmItem" data-i="0" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Resume</button>
+        <button class="pmItem" data-i="1" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Restart</button>
+        <button class="pmItem" data-i="2" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Return to title</button>
+        <div style="color:#8899aa; font-size:12px; margin-top:10px;">&uarr;/&darr; or W/S move &middot; ENTER / SPACE / Z select &middot; ESC or P resume</div>
+      </div>
+    </div>
     <div id="folderOverlay" style="display:none; position:absolute; left:0; top:0; width:100%; height:100%; background:rgba(8,10,18,0.90); z-index:11; font-family:monospace; color:#f5f6fa;">
       <div id="foBox" style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(var(--ui-scale,1)); width:540px; text-align:center; border:3px solid #00d4ff; background:#0d1117; padding:22px 26px; box-shadow:0 0 30px rgba(0,212,255,0.25);">
         <div id="foKicker" style="font-size:12px; letter-spacing:3px; color:#8899aa;"></div>
@@ -430,7 +440,7 @@
     };
 
     // --- Bit economy, milestones and bit-counter eras ---
-    const SHOT_COST = 4;                                     // a nibble per lightning shot
+    const SHOT_COST = 10;                                    // v0.4.2 B1 (Master 2026-12-16): 10 bits per lightning shot (was 4, a nibble); refusal reads NEED 10 BITS
     const BIT_MILESTONES = [8, 16, 32, 64, 128, 256, 512, 1024];
     const ERA_COL = ['#ffc23a', '#a59dff', '#ff8800', '#ffffff', '#ffc20e', '#ff2bd6', '#ff2bd6', '#ff2bd6', '#ff2bd6'];
     let bitEra = 0;              // highest milestone reached this run (0 = none, 1 = 8-bit ... 8 = 1024-bit); kept when bits are lost
@@ -457,7 +467,7 @@
     }
 
     // --- MAIDRUN cast: one 1152x256 sheet per maid, 9 frames of 128x256 ---
-    const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}];
+    const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}, {"id": "red", "name": "Akai", "role": "Butler", "theme": "#d61f2b"}];   // v0.4.2: butler Akai (id and sheets stay "red") appended after Kurumi, so saved selections of the 12 maids keep their index
     const MAID_FRAMES = ['stand','run1','run2','run3','run4','jump','attack','hurt','front','cast1','cast2'];
     const RUN_BOB = true;       // procedural bob + forward lean while running (D1: bob halved, the 8-frame run sheets carry their own ~3 px bob)
     // D1: 8-frame run cycles (spritesheet_maid_<id>_run8.png, 8 cells of 128x256, same anchor as the main sheet).
@@ -520,6 +530,8 @@
       sheets.cfile = 'assets/Spritesheets/spritesheet_corrupted_file.png';        // D5: 8 cells of 128 (3 corrupt, 4 repair, 1 clean)
       sheets.bosses = 'assets/Spritesheets/spritesheet_bosses.png';               // D7: rows adware..mega, 6 cells of 192
       sheets.fwBubble = 'assets/Spritesheets/spritesheet_firewall_bubble.png';    // D8: 256 cells, row 0 loop x8, row 1 pop x6
+      sheets.fileNodes = 'assets/Spritesheets/spritesheet_file_nodes.png';        // v0.4.2 A2: 7 cells of 128: folder (endless), desktop, downloads, documents, program files, system32, normal file
+      sheets.maraWipe = 'assets/Spritesheets/spritesheet_maid_mara_wipe.png';     // v0.4.2 A3: Mara-Jade's cleaning wipe (stocking strip), 16 cells of 192x256, facing right, ground row 255
       let loaded = 0;
       const total = Object.keys(sheets).length;
       const onload = () => { if (++loaded === total) callback(); };
@@ -1000,7 +1012,7 @@
       if (portChoice) return;
       if (e.repeat && chooserHeld.has(e.key.length === 1 ? e.key.toLowerCase() : e.key)) { e.preventDefault(); return; }   // C1: still held from the chooser
       if (gameState === 'playing' && (e.key === 'p' || e.key === 'P') && !e.repeat && !deathState.active && !folderOverlayOpen && document.getElementById('scoreOverlay').style.display !== 'block') {
-        gamePaused = !gamePaused; SFX.menuBlip(); return;
+        openPauseMenu(); return;                          // v0.4.2: P pauses with the pause menu (the open menu itself handles P = resume)
       }
       if (gameState === 'playing' && deathState.active) { if (e.key === ' ' || e.key.indexOf('Arrow') === 0) e.preventDefault(); return; }   // round 18: keys are ignored while the death animation plays
       if (gameState === 'playing' && (e.key === 'r' || e.key === 'R') && !e.repeat) { restartRun(); return; }
@@ -1110,6 +1122,29 @@
       for (const f of flyers) hz.push([Math.min(f.x, f.minX), Math.max(f.x + f.width, f.maxX + f.width)]);
       return hz;
     }
+    // v0.4.2 B3: a port on a platform keeps the same fairness rules as a floor port (no trap / gap / bridge within 300, no virus range within 100).
+    // The next segment is not generated when the platform is made, so the port waits (pending) until the world is built 400 past it, then stays or is removed.
+    const PORT_TRAP_CLEAR = 300, PORT_VIRUS_CLEAR = 100;
+    function settlePlatformPorts() {
+      if (!terminals.some(t => t.pending)) return;
+      const traps = [];
+      for (const c of corrupts) traps.push([c.x, c.x + c.w]);
+      const segs = groundSegments;
+      for (let i = 0; i < segs.length; i++) {
+        const g = segs[i], n = segs[i + 1];
+        if (g.rot || g.bridge) traps.push([g.x, g.x + g.width]);
+        if (n && !n.bridge && !g.bridge && n.x > g.x + g.width + 0.01) traps.push([g.x + g.width, n.x]);
+      }
+      const foes = patrollers.concat(brutes).map(e => [e.minX, e.maxX + e.width]).concat(flyers.map(f => [f.minX, f.maxX + f.width]));
+      terminals = terminals.filter(t => {
+        if (!t.pending || lastGenX < t.x + t.w + 400) return true;
+        t.pending = false;
+        const a = t.x, b = t.x + t.w;
+        const ok = !traps.some(([l, r]) => r > a - PORT_TRAP_CLEAR && l < b + PORT_TRAP_CLEAR) && !foes.some(([l, r]) => r > a - PORT_VIRUS_CLEAR && l < b + PORT_VIRUS_CLEAR);
+        if (!ok && t.plat) t.plat.port = false;
+        return ok;
+      });
+    }
     function pickupClearance(p, hz) {
       let best = 1e9;
       for (const [a, b] of hz) { const d = p.x < a ? a - p.x : p.x > b ? p.x - b : 0; if (d < best) best = d; }
@@ -1117,11 +1152,17 @@
     }
     function pickupOnGround(p) { return groundSegments.some(s => !s.bridge && !s.rot && p.x >= s.x && p.x <= s.x + s.width); }
     function settlePickups() {
+      settlePlatformPorts();
       if (!pickups.some(p => p.pending)) return;
       const hz = hazardSpans();
       pickups = pickups.filter(p => {
         if (!p.pending || lastGenX < p.x + 360) return true;          // later hazards not generated yet
         p.pending = false;
+        if (p.plat) {                                                  // v0.4.2 B3: a platform pickup keeps the same 160 clearance from every hazard
+          const ok = pickupClearance(p, hz) >= PICKUP_CLEAR;           //   (its own platform has no virus); it just does not need floor under it
+          if (!ok) p.plat.pickup = false;
+          return ok;
+        }
         return pickupOnGround(p) && pickupClearance(p, hz) >= PICKUP_CLEAR;
       });
     }
@@ -1131,7 +1172,8 @@
     // C2 (playtest 2026-12-15) was tried as a 90-unit lift and then withdrawn by Master (20:57 London): the damaged file stays on the floor,
     //   because the kneeling cleaning art is drawn beside a file on the floor (the thing that goes higher is the folder in the node mockup, not in
     //   the game yet). CFILE_LIFT is kept as the single knob for the file height and is 0, so files sit on the floor exactly as in v0.4.0.
-    // C4: repair takes 84 frames (1.4 s, was 36 / 0.6 s); the same 4 repair cells are stretched across it (21 frames each). No wipe animation yet.
+    // C4: repair takes 84 frames (1.4 s, was 36 / 0.6 s); the same 4 repair cells are stretched across it (21 frames each).
+    //   v0.4.2 A3: Mara-Jade (only her) kneels and wipes the file for those 84 frames instead of running on (see the WIPE_* block below).
     // C3: the floppy / USB pops out, falls back beside the file and lies there (see updateCorruptedFiles). It is collected only on touch and
     //   is lost once it scrolls off the left of the screen. A USB counts as found (D6, noteUsbFound) only when it is actually picked up.
     const CFILE_CLEAR = 160, CFILE_DRAW = 40, CFILE_REPAIR_FRAMES = 84, CFILE_SCORE = 100, CFILE_MIN = 3, CFILE_MAX = 5;
@@ -1149,25 +1191,138 @@
       if (pickups.some(p => Math.abs(p.x - x) < 60)) return false;
       return !cfiles.some(f => Math.abs(f.x - x) < 400);
     }
-    function addCfile(x) { cfiles.push({ x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }); }
+    function addCfile(x) { const f = { x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }; cfiles.push(f); return f; }
+
+    // ------------------------------------------------------------------
+    // v0.4.2 A2 folder-node clusters (T2 mockup v2, approved by Master 2026-12-16).
+    //   The corrupted files now come in clusters: one folder hub (decoration: not solid, not a platform) with its bottom NODE_FOLDER_BOTTOM
+    //   above the ground, 1 or 2 corrupted files and 4 normal files joined to it by node lines. The corrupted files are ordinary cfiles
+    //   (on the floor, CFILE_LIFT 0, same touch / 84-frame repair / +100 / C3 drop as v0.4.1) and still obey cfileSpotOk (no hazard or
+    //   gap, CFILE_CLEAR from traps / viruses, clear of terminals and pickups, 400 from the files of other clusters).
+    //   Normal files are decoration only (no touch, not repair targets). They sit on the floor or float as in the mockup; a floor slot
+    //   that would land over a hazard, gap or terminal is lifted into the air instead.
+    //   The total per folder stays CFILE_MIN..CFILE_MAX (3-5). Endless gets the same clusters with the plain folder.png icon.
+    const NODE_FOLDER = 60, NODE_FOLDER_BOTTOM = 90, NODE_FOLDER_SOLID = 54;   // hub drawn 60x60; its art's solid bottom is row 54 of 60
+    const NODE_PORT_Y = NODE_FOLDER * 82 / 128;                               // lines leave the folder here (mockup v2)
+    const NODE_FILE = 36, NODE_FILE_SOLID = 33, NODE_FILE_CELL = 6;            // normal file drawn 36x36, solid bottom row 33 of 36, sheet cell 6
+    const NODE_CLUSTER_GAP = 720, NODE_BAD_GAP = 150;                          // hub to hub; between the two corrupted files of one cluster
+    const NODE_LINE = '#aacdff', NODE_LINE_BAD = '#ff2e78';                    // thin solid light blue / dashed hot pink
+    // layouts: [dx from the hub centre, height of the file bottom above the ground]; height 0 is a floor slot (corrupted files only go on those).
+    // 5 slots for a 1-corrupted cluster, 6 for a 2-corrupted one, so there are always 4 normal files. Each layout is also mirrored and jittered.
+    const NODE_LAYOUTS5 = [
+      [[-120, 0], [-78, 78], [0, 164], [80, 0], [122, 0]],                    // mockup v2 cluster A
+      [[-142, 0], [-98, 104], [-44, 0], [64, 86], [118, 0]],
+      [[-128, 0], [-60, 0], [40, 162], [92, 96], [136, 0]],
+      [[-112, 0], [-84, 120], [-6, 170], [70, 0], [128, 64]]
+    ];
+    const NODE_LAYOUTS6 = [
+      [[-126, 0], [-92, 74], [-34, 122], [40, 120], [96, 0], [130, 0]],      // mockup v2 cluster B
+      [[-140, 0], [-104, 92], [-58, 0], [10, 168], [70, 110], [118, 0]],
+      [[-132, 0], [-74, 66], [-30, 158], [48, 0], [96, 116], [140, 0]],
+      [[-118, 0], [-80, 0], [-50, 124], [52, 132], [100, 70], [136, 0]]
+    ];
+    let fclusters = [];
+    function nodeFloorOk(x, hz) {        // a normal file on the floor: on solid ground, not over a hazard / gap, not on a terminal
+      if (!groundSegments.some(sg => !sg.bridge && !sg.rot && !sg.arena && x - 18 >= sg.x && x + 18 <= sg.x + sg.width)) return false;
+      if (pickupClearance({ x }, hz) < 30) return false;
+      return !terminals.some(t => x > t.x - 40 && x < t.x + t.w + 40);
+    }
+    function makeCluster(hx, k, hz, lo, hi) {
+      if (fclusters.some(c => Math.abs(c.x - hx) < NODE_CLUSTER_GAP)) return null;
+      const set = k === 2 ? NODE_LAYOUTS6 : NODE_LAYOUTS5, L = set[Math.floor(Math.random() * set.length)], flip = Math.random() < 0.5 ? -1 : 1;
+      const slots = L.map(([dx, up]) => ({ dx: Math.round(flip * dx + Math.random() * 16 - 8), up: up ? Math.max(56, Math.round(up + Math.random() * 16 - 8)) : 0 }));
+      const span = [hx + Math.min(...slots.map(sl => sl.dx)) - 20, hx + Math.max(...slots.map(sl => sl.dx)) + 20];
+      if (!platClear(Math.min(span[0], hx - NODE_FOLDER / 2), Math.max(span[1], hx + NODE_FOLDER / 2), PLAT_CLUSTER_GAP)) return null;   // v0.4.2 B3
+      const cand = slots.filter(sl => !sl.up && cfileSpotOk(hx + sl.dx, hz, lo, hi));
+      for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+      const bad = [];
+      for (const sl of cand) if (bad.length < k && bad.every(b => Math.abs(b.dx - sl.dx) >= NODE_BAD_GAP)) bad.push(sl);
+      if (bad.length < k) return null;
+      const c = { x: hx, icon: inFolders() ? 1 + Math.max(0, Math.min(folderIdx, FOLDERS.length - 1)) : 0, files: [] };
+      for (const sl of slots) {
+        if (bad.includes(sl)) { const f = addCfile(hx + sl.dx); f.cl = c; c.files.push({ dx: sl.dx, up: 0, f }); }
+        else c.files.push({ dx: sl.dx, up: sl.up || (nodeFloorOk(hx + sl.dx, hz) ? 0 : 60 + Math.round(Math.random() * 30)), f: null });
+      }
+      fclusters.push(c);
+      return c;
+    }
     function placeFolderFiles() {
       cfilesPlaced = true;
       const hz = hazardSpans(), lo = LV().pickupStart, hi = curFolder().len - 400 - CFILE_CLEAR;
       if (hi <= lo) return;
-      const n = CFILE_MIN + Math.floor(Math.random() * (CFILE_MAX - CFILE_MIN + 1)), band = (hi - lo) / n;
-      for (let i = 0; i < n; i++) {                     // spread: one try-band per file
-        for (let k = 0; k < 60; k++) { const x = Math.round(lo + band * (i + Math.random())); if (cfileSpotOk(x, hz, lo, hi)) { addCfile(x); break; } }
+      const n = CFILE_MIN + Math.floor(Math.random() * (CFILE_MAX - CFILE_MIN + 1));
+      const ks = []; for (let left = n; left > 0;) { const k = left >= 2 && Math.random() < 0.5 ? 2 : 1; ks.push(k); left -= k; }   // clusters of 1 or 2
+      const band = (hi - lo) / ks.length;
+      for (let i = 0; i < ks.length; i++) {             // spread: one try-band per cluster
+        for (let t = 0; t < 80; t++) { const hx = Math.round(lo + band * (i + Math.random())); if (makeCluster(hx, ks[i], hz, lo, hi)) break; }
       }
-      for (let k = 0; k < 400 && cfiles.length < n; k++) {   // a band with no safe floor: try anywhere in the folder
-        const x = Math.round(lo + Math.random() * (hi - lo)); if (cfileSpotOk(x, hz, lo, hi)) addCfile(x);
+      for (let t = 0; t < 600 && cfiles.length < n; t++) {   // a band with no safe floor: try anywhere (late tries split a 2 into 1s)
+        const k = n - cfiles.length >= 2 && t < 300 ? 2 : 1;
+        makeCluster(Math.round(lo + Math.random() * (hi - lo)), k, hz, lo, hi);
       }
-      cfiles.sort((a, b) => a.x - b.x);
+      cfiles.sort((a, b) => a.x - b.x); fclusters.sort((a, b) => a.x - b.x);
     }
     function placeEndlessFiles() {
-      if (lastGenX < cfileNextX + 1200) return;          // wait until the hazards around the candidate stretch exist
-      const hz = hazardSpans();
-      for (let k = 0; k < 40; k++) { const x = Math.round(cfileNextX + Math.random() * 1000); if (cfileSpotOk(x, hz, cfileNextX, cfileNextX + 1000)) { addCfile(x); break; } }
-      cfileNextX += CFILE_ENDLESS_EVERY + Math.random() * 3000;
+      if (lastGenX < cfileNextX + 1500) return;          // wait until the hazards around the candidate stretch (cluster included) exist
+      const hz = hazardSpans(); let k = Math.random() < 0.5 ? 2 : 1, c = null;
+      for (let t = 0; t < 60 && !c; t++) c = makeCluster(Math.round(cfileNextX + 150 + Math.random() * 1000), k, hz, cfileNextX, cfileNextX + 1300);
+      if (!c && k === 2) { k = 1; for (let t = 0; t < 60 && !c; t++) c = makeCluster(Math.round(cfileNextX + 150 + Math.random() * 1000), 1, hz, cfileNextX, cfileNextX + 1300); }
+      // same number of corrupted files per distance as v0.4.1; a stretch with no room (hazards, platforms) is retried 1000 further on
+      cfileNextX += c ? (CFILE_ENDLESS_EVERY + Math.random() * 3000) * k : 1000;
+    }
+    function drawFileClusters() {
+      const im = IMG.fileNodes; if (!im || !im.complete || !im.naturalWidth) return;
+      const gy = world.groundY;
+      for (const c of fclusters) {
+        if (c.x - 220 > camera.x + VIEW_W || c.x + 220 < camera.x) continue;
+        const fy = gy - NODE_FOLDER_BOTTOM - NODE_FOLDER_SOLID, px = c.x, py = fy + NODE_PORT_Y;
+        // node lines first, so they sit behind the folder and every file
+        ctx.save(); ctx.lineCap = 'round';
+        for (const n of c.files) {
+          const bad = !!n.f && n.f.st !== 'clean';          // a repaired file's line turns into a normal one
+          const cx = c.x + n.dx, cy = n.f ? cfileBottom() - CFILE_DRAW * 0.45 : gy - n.up - NODE_FILE_SOLID + NODE_FILE * 0.55;
+          ctx.setLineDash(bad ? [7, 7] : []);
+          ctx.globalAlpha = 0.3; ctx.strokeStyle = bad ? '#ff7ab0' : '#96beff'; ctx.lineWidth = bad ? 5 : 4;
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, cy); ctx.stroke();
+          ctx.globalAlpha = bad ? 1 : 0.9; ctx.strokeStyle = bad ? NODE_LINE_BAD : NODE_LINE; ctx.lineWidth = bad ? 2 : 1.2;
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, cy); ctx.stroke();
+        }
+        ctx.restore();
+        drawSprite(ctx, 'fileNodes', [c.icon * 128, 0, 128, 128], c.x - NODE_FOLDER / 2, fy, NODE_FOLDER, NODE_FOLDER);
+        for (const n of c.files) if (!n.f) drawSprite(ctx, 'fileNodes', [NODE_FILE_CELL * 128, 0, 128, 128], c.x + n.dx - NODE_FILE / 2, gy - n.up - NODE_FILE_SOLID, NODE_FILE, NODE_FILE);
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // v0.4.2 A3 Mara-Jade's cleaning wipe (T3 trial). Only when the current maid is Mara-Jade: touching a corrupted file holds her
+    //   kneeling beside it for the whole 84-frame repair (no run / jump / punch / shot), then gives control back. The 16 cells of the strip
+    //   are stretched evenly over the 84 frames (5.25 each). The strip already contains the file, so during the wipe neither her normal
+    //   sprite nor the separate corrupted-file sprite is drawn. The strip's file (79 px per 128-cell) is scaled to the 40-unit game file
+    //   and centred on the real file; the strip's ground row 255 sits on the ground. Hits still count (no invulnerability).
+    //   Other maids: unchanged v0.4.1 repair on the run.
+    const WIPE_N = 16, WIPE_FW = 192, WIPE_FH = 256;
+    const WIPE_SCALE = CFILE_DRAW / 79;   // 0.506, about the maid scale (65/128)
+    const WIPE_FILE_CX = 72 + 79 / 2;     // centre of the file drawn in each strip cell (cell x)
+    const WIPE_MAID_CX = 63;              // her body centre in the strip cell (cell x): the hitbox is held there
+    let wipe = null;                      // { f, side } while Mara-Jade wipes file f; side 1 = she kneels left of it facing right
+    function maraWipes() { return curMaid().id === 'mara'; }
+    function startWipe(f) {
+      const side = player.facing < 0 ? -1 : 1;
+      wipe = { f, side }; f.wipe = true;
+      holdWipe();
+    }
+    function holdWipe() {                 // pin her beside the file, on the ground, still
+      const cx = wipe.f.x - wipe.side * (WIPE_FILE_CX - WIPE_MAID_CX) * WIPE_SCALE;
+      player.x = cx - player.width / 2; player.y = world.groundY - player.height;
+      player.velX = 0; player.velY = 0; player.onGround = true; player.facing = wipe.side;
+      keys.jumpPressed = false; keys.attackPressed = false;
+    }
+    function endWipe() { if (wipe) wipe.f.wipe = false; wipe = null; }
+    function wipeCell() { return Math.min(WIPE_N - 1, Math.floor(wipe.f.t * WIPE_N / CFILE_REPAIR_FRAMES)); }
+    function drawWipe() {
+      const s = WIPE_SCALE, dw = WIPE_FW * s, dh = WIPE_FH * s;
+      const dx = wipe.side > 0 ? wipe.f.x - WIPE_FILE_CX * s : wipe.f.x - (WIPE_FW - WIPE_FILE_CX) * s;
+      drawSprite(ctx, 'maraWipe', [wipeCell() * WIPE_FW, 0, WIPE_FW, WIPE_FH], dx, world.groundY - dh, dw, dh, wipe.side < 0);
     }
     function updateCorruptedFiles() {
       const gy = world.groundY;
@@ -1178,9 +1333,12 @@
           // touch: the file's middle 80 % in x; in y the v0.4.0 test (her feet below the file's top + 4), also bounded by the file's bottom
           if (player.x + player.width > f.x - hw && player.x < f.x + hw && player.y < fb && player.y + player.height > ft + 4) {
             f.st = 'repair'; f.t = 0; SFX.menuBlip();
+            if (maraWipes() && !wipe && !deathState.active) startWipe(f);   // v0.4.2 A3: only Mara-Jade kneels and wipes
           }
         } else if (f.st === 'repair' && ++f.t >= CFILE_REPAIR_FRAMES) {
           f.st = 'clean';
+          const wiped = !!wipe && wipe.f === f;
+          if (wiped) endWipe();                             // v0.4.2 A3: control back after the repair
           const kind = Math.random() < 0.5 ? 'floppy' : 'usb';
           const type = kind === 'floppy' ? POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)] : null;
           score += CFILE_SCORE;
@@ -1188,7 +1346,7 @@
           // C3: the reward drops out of the file. Rest height matches the track pickups (floppy centre 16, USB centre 32 above the floor).
           //   (D6: no noteUsbFound() here any more; collectTrackPickup() calls it when she actually picks the stick up.)
           cfileRewards.push({ kind, type, x: f.x, y: ft + CFILE_DRAW / 2, vx: CFILE_DROP_DX / 24, vy: CFILE_DROP_VY, t: 0, landed: false,
-            restY: gy - (kind === 'usb' ? 32 : 16), restX: f.x + CFILE_DROP_DX, w: kind === 'usb' ? 34 : 22, h: kind === 'usb' ? 16 : 22 });
+            restY: gy - (kind === 'usb' ? 32 : 16), restX: f.x + CFILE_DROP_DX, w: kind === 'usb' ? 34 : 22, h: kind === 'usb' ? 16 : 22, wiped });
         }
       }
       // C3: the reward is NOT pulled to her (no fly-in, no WI-FI pull). It pops up, falls back beside the file and stays.
@@ -1204,7 +1362,8 @@
         }
         if (r.x + r.w / 2 < camera.x) { cfileRewards.splice(i, 1); continue; }            // ran past it: forgotten
         // touch collects it; not in its first 6 frames, so the pop out of the file is always seen even when she stands right at the file
-        if (r.t > 6 && Math.abs(pcx - r.x) < player.width / 2 + r.w / 2 && Math.abs(pcy - r.y) < player.height / 2 + r.h / 2) {
+        // v0.4.2 A3: after Mara-Jade's wipe she kneels right beside the file, so that drop waits until it has landed (C3: it stays, touch only)
+        if (r.t > 6 && (!r.wiped || r.landed) && Math.abs(pcx - r.x) < player.width / 2 + r.w / 2 && Math.abs(pcy - r.y) < player.height / 2 + r.h / 2) {
           cfileRewards.splice(i, 1); collectTrackPickup({ kind: r.kind, type: r.type, x: r.x, y: r.y });
         }
       }
@@ -1213,6 +1372,7 @@
       const gy = world.groundY, tm = worldClockMs;
       for (const f of cfiles) {
         if (f.x > camera.x + VIEW_W + 40 || f.x < camera.x - 40) continue;
+        if (wipe && wipe.f === f) continue;                 // v0.4.2 A3: the wipe strip draws this file itself
         let fr = 7;
         if (f.st === 'corrupt') fr = (Math.floor(tm / 100) + f.ph) % 3;                      // 10 fps glitch loop
         else if (f.st === 'repair') fr = 3 + Math.min(3, Math.floor(f.t / (CFILE_REPAIR_FRAMES / 4)));   // C4: 4 cells over 1.4 s (21 frames each)
@@ -1391,7 +1551,8 @@
         if (t.flash > 0) t.flash--;
         if (t.deny > 0) t.deny--;
         if (t.plug > 0 && --t.plug === 0) openPortChoice(t);
-        const touching = player.x + player.width > t.x - 8 && player.x < t.x + t.w + 8 && feet > gy - t.h - 30;
+        const tb = t.by || gy;                              // v0.4.2 B3: a port may stand on a platform (t.by = its top)
+        const touching = player.x + player.width > t.x - 8 && player.x < t.x + t.w + 8 && feet > tb - t.h - 30 && feet <= tb + 4;
         if (!touching || t.used) continue;
         near = t;
         if (usbCount > 0) { usbCount--; t.used = true; t.via = 'usb'; t.plug = PLUG_FRAMES; SFX.menuBlip(); }
@@ -1432,7 +1593,7 @@
         ctx.globalAlpha = glow * 0.28; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y + bob, 19, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
         if (p.kind === 'floppy') drawFloppy(p.x, p.y + bob, p.type);
         else {
-          ctx.globalAlpha = 0.28; ctx.fillStyle = '#7df9ff'; ctx.beginPath(); ctx.ellipse(p.x, world.groundY - 1, 11 - bob, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;   // hover shadow
+          ctx.globalAlpha = 0.28; ctx.fillStyle = '#7df9ff'; ctx.beginPath(); ctx.ellipse(p.x, (p.plat ? p.plat.top : world.groundY) - 1, 11 - bob, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;   // hover shadow
           drawUsb(p.x, p.y + bob, 1.3, Math.floor(tm * 1.5 + p.bob) % 2 ? '#7df9ff' : '#2a6f8a');
         }
       }
@@ -1505,7 +1666,7 @@
       const gy = world.groundY;
       for (const t of terminals) {
         if (t.x > camera.x + VIEW_W + 80 || t.x + t.w < camera.x - 80) continue;
-        const x = t.x, y = gy - t.h, w = t.w, h = t.h, pulse = 0.5 + 0.5 * Math.sin(worldClockMs / 200 + x);
+        const x = t.x, y = (t.by || gy) - t.h, w = t.w, h = t.h, pulse = 0.5 + 0.5 * Math.sin(worldClockMs / 200 + x);
         ctx.fillStyle = '#141a33'; ctx.fillRect(x, y, w, h);
         ctx.fillStyle = '#2b3768'; ctx.fillRect(x, y, w, 4); ctx.fillRect(x, y, 3, h);
         ctx.fillStyle = '#0b0f20'; ctx.fillRect(x + w - 3, y, 3, h);
@@ -1580,6 +1741,8 @@
       player.invulnTimer = 0; player.hurtTimer = 0; player.animPhase = 0;
       genCount = 0;
       cfiles = []; cfileRewards = []; cfilesPlaced = false; cfileNextX = PICKUP_START_X + 1500;   // D5
+      fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
+      platforms = [];                                                                             // v0.4.2 B3
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
       lastGenX = Math.max(0, seedX - 200);
@@ -1630,6 +1793,74 @@
     }
 
     const FLYER_LIFT = 134;   // was 120: keeps the walk-under clearance (24 -> 21 units) now that the maid's hitbox is 73 tall
+    // ------------------------------------------------------------------
+    // v0.4.2 B3 raised platforms (Master 2026-12-16: "dual floors with bits ... like Sonic's multiple platforms").
+    //   One-way circuit-board slabs, walking surface PLAT_RISE above the ground (a held jump rises ~116, a tap ~51). She passes up through
+    //   them and lands only when falling onto the top; walking off an end drops her to the floor. The supports are drawn behind the floor
+    //   and are not solid, so the floor route under them stays open. One per eligible ground segment at most, never in the 3-segment safe
+    //   opening, the quiet run-up / boss arena, over a gap, bridge, bit rot, trap or port, or on a segment with a flyer (the flyers hover at
+    //   head height of a maid standing up there, which would make the floor route's difficulty differ). Folder-node clusters keep
+    //   PLAT_CLUSTER_GAP from them (checked when the clusters are placed). On top: a bit row always; sometimes the segment's own ground
+    //   virus walks up there instead of on the floor (moved, not added, so virus density is unchanged); sometimes a floppy / USB stick or,
+    //   once a USB has been found (D6), a port. Corrupted files never go on platforms.
+    const PLAT_RISE = 80, PLAT_THICK = 8, PLAT_MIN_W = 180, PLAT_MAX_W = 320, PLAT_EDGE = 30, PLAT_CHANCE = 0.42, PLAT_SPACING = 160;
+    const PLAT_VIRUS_CHANCE = 0.55, PLAT_PICKUP_CHANCE = 0.22, PLAT_PORT_CHANCE = 0.12, PLAT_CLUSTER_GAP = 40;
+    let platforms = [];
+    function platTop() { return world.groundY - PLAT_RISE; }
+    function platClear(a, b, m) { return !platforms.some(p => p.x < b + m && p.x + p.w > a - m); }
+    function makePlatform(segX, segW, feat, safeZone, flyerHere, patIdx, bruIdx) {
+      if (safeZone || flyerHere || (feat !== null && feat !== 'calm') || segW < PLAT_MIN_W + 2 * PLAT_EDGE) return;
+      if (inFolders() && folderFinale(segX, segW)) return;           // quiet run-up to the boss arena (the arena itself is never generated here)
+      const last = platforms[platforms.length - 1];
+      if (Math.random() >= PLAT_CHANCE) return;
+      const w = Math.round(PLAT_MIN_W + Math.random() * (Math.min(PLAT_MAX_W, segW - 2 * PLAT_EDGE) - PLAT_MIN_W));
+      const x = Math.round(segX + PLAT_EDGE + Math.random() * (segW - 2 * PLAT_EDGE - w));
+      if (last && x < last.x + last.w + PLAT_SPACING) return;
+      const top = platTop(), p = { x, w, top };
+      platforms.push(p);
+      // bits along the top (same float height as the floor rows)
+      const n = 3 + Math.floor(Math.random() * 3), sp = (w - 40) / (n - 1);
+      for (let i = 0; i < n; i++) rings.push({ x: x + 20 + sp * i, y: top - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: Math.random() * Math.PI * 2, glintOff: Math.random() * Math.PI * 2 });
+      // the segment's ground virus may walk up here instead (moved, not added)
+      if (Math.random() < PLAT_VIRUS_CHANCE) {
+        const e = patIdx >= 0 ? patrollers[patIdx] : bruIdx >= 0 ? brutes[bruIdx] : null;
+        if (e) { e.minX = x; e.maxX = x + w; e.x = x + 4 + Math.random() * (w - e.width - 8); e.y = top - e.height; e.plat = p; p.virus = true; }
+      }
+      if (p.virus || !trackFeaturesOn || segX < LV().pickupStart) return;
+      if (usbFound && segX >= LV().termStart && Math.random() < PLAT_PORT_CHANCE && !terminals.some(t => Math.abs(t.x - x) < 1500)) {
+        terminals.push({ x: Math.round(x + w / 2 - 20), w: 40, h: 64, by: top, pending: true, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null, plat: p });
+        p.port = true; return;
+      }
+      if (Math.random() < PLAT_PICKUP_CHANCE) {
+        const kind = randomPickupKind(), px = x + 30 + Math.random() * (w - 60);
+        addPickup(kind, px, kind === 'usb' ? top - 32 : top - 16); pickups[pickups.length - 1].plat = p; p.pickup = true;
+      }
+    }
+    function drawPlatformSupports() {                    // behind the floor; not solid
+      const gy = world.groundY;
+      for (const p of platforms) {
+        if (p.x > camera.x + VIEW_W + 40 || p.x + p.w < camera.x - 40) continue;
+        const red = pcbRedAt(p.x + p.w / 2);
+        ctx.save(); ctx.globalAlpha = 0.55;
+        for (const sx of [p.x + 18, p.x + p.w - 30]) {
+          ctx.fillStyle = red > 0.5 ? '#3a0c0c' : '#08301e'; ctx.fillRect(sx, p.top + PLAT_THICK, 12, gy - p.top - PLAT_THICK);
+          ctx.fillStyle = red > 0.5 ? '#6e1a1a' : '#11603c'; ctx.fillRect(sx + 2, p.top + PLAT_THICK, 2, gy - p.top - PLAT_THICK);
+        }
+        ctx.restore();
+      }
+    }
+    function drawPlatforms() {                            // the slab: same green / red solder-mask colours as the floor
+      for (const p of platforms) {
+        if (p.x > camera.x + VIEW_W + 40 || p.x + p.w < camera.x - 40) continue;
+        const pal = pcbRedAt(p.x + p.w / 2) > 0.5 ? PCB_PAL.red : PCB_PAL.green;
+        ctx.fillStyle = '#05070d'; ctx.fillRect(p.x - 1, p.top - 1, p.w + 2, PLAT_THICK + 3);
+        ctx.fillStyle = pal.mask; ctx.fillRect(p.x, p.top, p.w, PLAT_THICK);
+        ctx.fillStyle = pal.mask2; ctx.fillRect(p.x, p.top + PLAT_THICK - 2, p.w, 2);
+        ctx.fillStyle = pal.rail; ctx.fillRect(p.x, p.top, p.w, 2);
+        ctx.fillStyle = pal.pour; ctx.fillRect(p.x + 6, p.top + 4, p.w - 12, 1);
+        ctx.fillStyle = '#d9b44a'; for (let k = p.x + 12; k < p.x + p.w - 8; k += 24) ctx.fillRect(k, p.top + 3, 4, 3);
+      }
+    }
     function generateWorld() {
       const viewRight = inFolders() ? 1e11 : camera.x + VIEW_W + 800;     // round 19: a folder is generated whole, up to its boss arena
       const L = LV();
@@ -1661,6 +1892,7 @@
         }
 
         // Enemies
+        const nPat0 = patrollers.length, nBru0 = brutes.length, nFly0 = flyers.length;   // v0.4.2 B3: which ones this segment spawned
         if (!safeZone && !feat && segW > 250 && Math.random() < L.pat) {
           const margin = 30;
           patrollers.push({
@@ -1693,6 +1925,7 @@
         }
 
         applyFeature(feat, segX, segW);
+        makePlatform(segX, segW, feat, safeZone, flyers.length > nFly0, patrollers.length > nPat0 ? nPat0 : -1, brutes.length > nBru0 ? nBru0 : -1);   // v0.4.2 B3
 
         // Gap with ring arc
         if (Math.random() < L.gapChance) {
@@ -1719,18 +1952,14 @@
     }
 
     function cleanupWorld() {
+      // v0.4.2 B3: nothing of the current folder / Endless run is deleted behind the camera any more (was camera.x - 600), so going back
+      //   finds the ground, platforms, bits, bugs, files, drops and ports that were there. Collected bits are dropped from the list (they
+      //   stay collected); killed viruses were already removed when killed; repaired files keep their state. Only the short-lived
+      //   effects below are trimmed. resetWorld() still clears everything for a new folder / run.
       const killX = camera.x - 600;
-      groundSegments = groundSegments.filter(s => s.x + s.width > killX);
-      patrollers = patrollers.filter(p => p.x + p.width > killX);
-      brutes = brutes.filter(b => b.x + b.width > killX);
-      flyers = flyers.filter(f => f.maxX + f.width > killX);
-      rings = rings.filter(r => !r.collected && r.x + r.size > killX);
+      rings = rings.filter(r => !r.collected);
       scatterRings = scatterRings.filter(s => s.alpha > 0 && s.x > killX);
       trailParticles = trailParticles.filter(p => p.alpha > 0);
-      corrupts = corrupts.filter(c => c.x + c.w > killX);
-      pickups = pickups.filter(p => p.x + 20 > killX);
-      cfiles = cfiles.filter(f => f.x + CFILE_DRAW > killX);
-      terminals = terminals.filter(t => t.x + t.w > killX || t.plug > 0);
     }
 
     // ============================================================
@@ -1957,6 +2186,7 @@
     }
     function fireHomingRing() {
       if (castState.timer > 0) return;                 // one cast at a time
+      if (wipe) return;                                // v0.4.2 A3: no shot while Mara-Jade is kneeling at a file
       if (ringCount < SHOT_COST) {                     // not enough bits (a nibble): small cue, no cast
         if (ringDenyTimer <= 0) {
           SFX.denied();
@@ -2276,6 +2506,7 @@
         if (shieldActive > 0) { breakFirewall(); return; }
       }
       SFX.death();
+      endWipe();                                                                    // v0.4.2 A3: a fatal hit ends Mara-Jade's wipe (the repair itself carries on)
       magnetTimer = 0; speedBoostTimer = 0; pingTimer = 0; pingJumpUsed = false;   // D4: PING ends on death like WI-FI
       // Reset streak
       if (streak > 0) streak = 0;
@@ -2550,7 +2781,10 @@
       cleanupWorld();
 
       // --- Horizontal movement ---
-      if (keys.left && !keys.right) {
+      if (wipe && (deathState.active || !cfiles.includes(wipe.f) || wipe.f.st !== 'repair')) endWipe();   // v0.4.2 A3 safety release
+      if (wipe) {
+        holdWipe();                                       // v0.4.2 A3: Mara-Jade kneels beside the file for the repair
+      } else if (keys.left && !keys.right) {
         player.velX -= ACCEL;
         if (player.velX < -RUN_SPEED) player.velX = -RUN_SPEED;
         player.facing = -1;
@@ -2608,20 +2842,21 @@
           }
         }
       }
+      if (!onSegment && player.velY >= 0) {                         // v0.4.2 B3: one-way platforms, landed on only when falling onto the top
+        const cx = player.x + player.width / 2, feet = player.y + player.height;
+        for (const p of platforms) {
+          if (cx > p.x && cx < p.x + p.w && feet >= p.top && feet - player.velY < p.top + 5) { player.y = p.top - player.height; player.velY = 0; onSegment = true; break; }
+        }
+      }
       player.onGround = onSegment;
       if (onSegment) pingJumpUsed = false;                          // D4: landing gives the PING jump back
       updateTrackFeatures(standSeg);
 
       // --- Streak: reset on landing ---
+      // v0.4.2 B2 (Master 2026-12-16): the landing notice (broken heart + "xN lost!") and its streakLost sound are gone; he read the heart as
+      //   lost health. No replacement text. The combo itself is unchanged: airborne pickups build it, landing ends it.
+      //   SFX.streakLost() is still used by corruption (a skipped virus, bits draining at full corruption).
       if (!prevOnGround && player.onGround && streak > 0) {
-        if (streak >= 5) {
-          // Lost a good streak — play sad sound
-          SFX.streakLost();
-          scorePopups.push({
-            x: player.x + player.width / 2, y: player.y - 10,
-            text: '💔 x' + streak + ' lost!', timer: 50, dy: -2, color: '#ff4466'
-          });
-        }
         streak = 0;
         streakPopTimer = 0;
       }
@@ -3146,6 +3381,7 @@
     // Restart the current run (R key / Restart button)
     function restartRun() {
       releaseAllKeys();
+      if (pauseMenuOpen) closePauseMenu();              // v0.4.2
       closeGameOverChoices();
       closeNameEdit(false);
       document.getElementById('scoreOverlay').style.display = 'none';
@@ -3555,7 +3791,7 @@
     const pcbR = pcbRng(0x5eed21);
     function pcbSmooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
     function folderGoalX() { return arenaX > 0 ? arenaX + VIEW_W * 0.30 : curFolder().len; }
-    function folderProgAt(x) { return Math.max(0, Math.min(1, (x - SPAWN_X) / (folderGoalX() - SPAWN_X))); }
+    function folderProgAt(x) { return Math.max(0, Math.min(1, Math.round((x - SPAWN_X) / (folderGoalX() - SPAWN_X) * 1e9) / 1e9)); }   // v0.4.2: rounded to 1e-9 so a float error at exactly 45 % cannot tint the board (seen as 3e-32 red)
     // 0 = green board, 1 = red board, for the floor at world x. Endless stays green; the boss arena is fully red.
     function pcbRedAt(x) {
       if (!inFolders()) return 0;
@@ -4310,6 +4546,7 @@
       // --- Ground segments: round 21 circuit-board floor (pre-rendered PCB tiles), clipped to the real segment width ---
       const TILE = world.groundHeight;
       pcbFrame();
+      drawPlatformSupports();                             // v0.4.2 B3: platform supports sit behind the floor
       PCB.spans.length = 0;
       for (let si = 0; si < groundSegments.length; si++) {
         const seg = groundSegments[si];
@@ -4323,6 +4560,7 @@
         drawPcbSpan(seg.x, seg.width, (joinL ? 0 : 1) | (joinR ? 0 : 2));
       }
       drawPcbPulses();                                    // round 21: light pulses along the traces
+      drawPlatforms();                                    // v0.4.2 B3
 
       drawFolderFloor();                                  // round 19: folder floor tint + accent
       drawCorrupts();
@@ -4338,6 +4576,7 @@
       ctx.globalAlpha = 1;
 
       drawTrackPickups();
+      drawFileClusters();                                       // v0.4.2 A2: node lines, folder hub, normal files (behind the corrupted files)
       drawCorruptedFiles();                                     // D5
       // --- Power-up pickups (WI-FI / FIREWALL / OVERCLOCK icons) ---
       const puTime = worldClockMs / 300;
@@ -4502,8 +4741,14 @@
         const sy = player.y + player.height - MAID_H;
         const [mKey, mRect] = maidSprite(curMaid().id, frame);                       // D1: run frames come from the run8 sheet
         if (shieldActive > 0) drawFirewallBubble(false);                             // D8: fire bubble (behind her)
-        if (frame === 'cast2' && castState.timer > CAST_TOTAL - CAST_WINDUP - 3) {   // tiny forward lunge on release
+        if (!wipe && frame === 'cast2' && castState.timer > CAST_TOTAL - CAST_WINDUP - 3) {   // tiny forward lunge on release (v0.4.2: not while wiping)
           drawSprite(ctx, mKey, mRect, sx + (player.facing < 0 ? -4 : 4), sy, MAID_W, MAID_H, player.facing < 0);
+          if (shieldActive > 0) drawFirewallBubble(true);
+        } else if (wipe) {                                                           // v0.4.2 A3: the wipe strip replaces her sprite
+          ctx.save();
+          if (player.invulnTimer > 0 && ((player.invulnTimer >> 2) & 1)) ctx.globalAlpha = 0.35;
+          drawWipe();
+          ctx.restore();
           if (shieldActive > 0) drawFirewallBubble(true);
         } else {
           ctx.save();
@@ -4682,7 +4927,7 @@
       drawMilestoneBanner();
 
       // Paused overlay
-      if (gamePaused && !folderOverlayOpen && document.getElementById('scoreOverlay').style.display !== 'block') {
+      if (gamePaused && !pauseMenuOpen && !folderOverlayOpen && document.getElementById('scoreOverlay').style.display !== 'block') {   // v0.4.2: the pause menu replaces this
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
         ctx.fillRect(0, 0, VIEW_W, VIEW_H);
         ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -4970,6 +5215,94 @@
       else return;
       e.preventDefault(); e.stopPropagation();
     }, true);
+
+    // ============================================================
+    // v0.4.2 PAUSE MENU (Master 2026-12-16: "During gameplay if I press escape I expect a menu ... restart or return to title").
+    //   Escape (or P) during play opens it and freezes the game: Resume / Restart (= the R key, same maid) / Return to title (no leaderboard
+    //   entry; the board is still written only when a run ends by death or victory). Up/Down or W/S move, Enter / Space / Z confirm,
+    //   Escape or P resume, items can be clicked. Escape on the USB port chooser still only cancels the chooser. Escape on the
+    //   folder-complete screen opens the menu over it (Resume goes back to that screen). Not during the death animation or game over.
+    //   The key handler is a window capture listener, so it runs before the folder-overlay and game-over capture listeners on document.
+    // ============================================================
+    let pauseMenuOpen = false, pauseSel = 0;
+    function pauseMenuAllowed() {
+      return gameState === 'playing' && !portChoice && !deathState.active && !gameOverChoicesOpen && !nameEditOpen &&
+        document.getElementById('scoreOverlay').style.display !== 'block';
+    }
+    function setPauseSel(i) {
+      pauseSel = ((i % 3) + 3) % 3;
+      document.querySelectorAll('#pauseMenu .pmItem').forEach((b, k) => {
+        const on = k === pauseSel;
+        b.style.borderColor = on ? '#00d4ff' : '#2a3442'; b.style.background = on ? '#0b2a36' : '#0d1117';
+        b.style.boxShadow = on ? '0 0 0 2px #fff6, 0 0 16px #00d4ff' : 'none';
+      });
+    }
+    function openPauseMenu() {
+      if (pauseMenuOpen || !pauseMenuAllowed()) return false;
+      releaseAllKeys();
+      pauseMenuOpen = true; gamePaused = true;
+      setPauseSel(0);
+      document.getElementById('pauseMenu').style.display = 'block';
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      SFX.menuBlip();
+      return true;
+    }
+    function closePauseMenu() {
+      pauseMenuOpen = false;
+      document.getElementById('pauseMenu').style.display = 'none';
+    }
+    function pauseResume() {
+      if (!pauseMenuOpen) return;
+      closePauseMenu(); releaseAllKeys();
+      gamePaused = folderOverlayOpen;                   // back to the folder-complete screen if it was open, else play on
+      SFX.menuBlip();
+    }
+    function closeFolderOverlayForMenu() {
+      if (!folderOverlayOpen) return;
+      folderOverlayOpen = false; document.getElementById('folderOverlay').style.display = 'none';
+    }
+    function pauseRestart() {
+      if (!pauseMenuOpen) return;
+      closePauseMenu(); closeFolderOverlayForMenu();
+      SFX.menuBlip();
+      restartRun();                                     // exactly the R key: new run, same maid
+    }
+    function pauseToTitle() {
+      if (!pauseMenuOpen) return;
+      closePauseMenu(); closeFolderOverlayForMenu();
+      releaseAllKeys();
+      portChoice = null; endWipe();
+      gamePaused = false;
+      deathState.active = false; deathState.pieces = []; deathState.digits = [];
+      pendingScore = 0; score = 0; lastRun = null;      // the run is abandoned: nothing is submitted to the leaderboard
+      fadeState.active = false; fadeState.alpha = 0; fadeState.rate = 0.017;
+      titleFocus = 0;
+      gameState = 'title';
+      SFX.menuBlip();
+    }
+    function pauseConfirm(i) { const k = i == null ? pauseSel : i; if (k === 0) pauseResume(); else if (k === 1) pauseRestart(); else pauseToTitle(); }
+    window.addEventListener('keydown', function pauseMenuKeys(e) {
+      if (isTyping(e)) return;
+      const k = e.key;
+      if (pauseMenuOpen) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        const up = k === 'ArrowUp' || k === 'w' || k === 'W', down = k === 'ArrowDown' || k === 's' || k === 'S';
+        if (up || down) { setPauseSel(pauseSel + (up ? -1 : 1)); SFX.menuBlip(); return; }
+        if (e.repeat) return;
+        if (k === 'Enter' || k === ' ' || k === 'Spacebar' || k === 'z' || k === 'Z') { chooserHeld.add(k.length === 1 ? k.toLowerCase() : k); pauseConfirm(); }   // its auto-repeat must not jump / punch afterwards
+        else if (k === 'Escape' || k === 'p' || k === 'P') pauseResume();
+        return;
+      }
+      if (k === 'Escape' && !e.repeat && pauseMenuAllowed()) { e.preventDefault(); e.stopImmediatePropagation(); openPauseMenu(); }
+    }, true);
+    window.addEventListener('keyup', function pauseMenuKeyUp(e) { if (pauseMenuOpen) e.stopImmediatePropagation(); }, true);
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('#pauseMenu .pmItem').forEach(b => {
+        const i = parseInt(b.dataset.i, 10);
+        b.addEventListener('mouseenter', () => setPauseSel(i));
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pauseConfirm(i); });
+      });
+    });
 
     function restartGame() {
       document.getElementById('scoreOverlay').style.display = 'none';
@@ -5420,11 +5753,17 @@
     // ============================================================
     // MAID SELECT SCREEN
     // ============================================================
-    const SEL_COLS = 6, SEL_W = 116, SEL_H = 134, SEL_X0 = (800 - SEL_COLS * SEL_W - (SEL_COLS - 1) * 8) / 2, SEL_Y0 = 48;
+    // v0.4.2: 7 columns x 2 rows (100-wide cards, gap 8, SEL_X0 26) so the 13th card (Akai) fits without a third row
+    const SEL_COLS = 7, SEL_W = 100, SEL_H = 134, SEL_X0 = (800 - SEL_COLS * SEL_W - (SEL_COLS - 1) * 8) / 2, SEL_Y0 = 48;
     let selectIdleTimer = null;
     function selCardRect(i) {
       const c = i % SEL_COLS, r = Math.floor(i / SEL_COLS);
       return { x: SEL_X0 + c * (SEL_W + 8), y: SEL_Y0 + r * (SEL_H + 8), w: SEL_W, h: SEL_H };
+    }
+    function selFitFont(text, maxW, size, weight) {      // v0.4.2: largest font <= size (min 7) that fits the 100-wide card
+      let px = size; ctx.font = weight + px + 'px monospace';
+      while (px > 7 && ctx.measureText(text).width > maxW) { px -= 0.5; ctx.font = weight + px + 'px monospace'; }
+      return px;
     }
     function drawSelectScreen() {
       const t = Date.now() / 1000;
@@ -5440,11 +5779,12 @@
         const bob = sel ? Math.sin(t * 5) * 2 : 0;
         // front frame: figure occupies the lower ~60% of the 128x256 cell
         drawSprite(ctx, 'maid_' + m.id, maidFrame('front'), r.x + r.w / 2 - 36, r.y - 44 + bob, 72, 144);
-        ctx.fillStyle = sel ? '#ffd6f4' : '#e6edf3'; ctx.font = 'bold 14px monospace';
+        ctx.fillStyle = sel ? '#ffd6f4' : '#e6edf3'; selFitFont(m.name, r.w - 6, 14, 'bold ');
         ctx.fillText(m.name, r.x + r.w / 2, r.y + r.h - 24);
-        ctx.fillStyle = '#8fa3b8'; ctx.font = '10px monospace';
+        ctx.fillStyle = '#8fa3b8';
         const shortRole = m.role.split('\u2022').pop().trim();
-        ctx.fillText(shortRole.length > 19 ? shortRole.slice(0, 18) + '\u2026' : shortRole, r.x + r.w / 2, r.y + r.h - 9);
+        selFitFont(shortRole, r.w - 6, 10, '');           // v0.4.2: a long role shrinks on its own card instead of spilling onto the next
+        ctx.fillText(shortRole, r.x + r.w / 2, r.y + r.h - 9);
       }
       const m = curMaid();
       ctx.fillStyle = '#ffd6f4'; ctx.font = 'bold 16px monospace';

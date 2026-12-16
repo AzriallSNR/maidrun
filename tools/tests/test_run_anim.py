@@ -64,7 +64,7 @@ async def main():
         b=await p.chromium.launch(executable_path='/usr/bin/google-chrome')
         ctx,pg,errs=await start(b,'suki')
         maids=await pg.evaluate("() => MAIDS.map(m=>m.id)"); await ctx.close()
-        check('twelve_maids_found', len(maids)==12, maids)
+        check('thirteen_characters_found', len(maids)==13 and maids[-1]=='red', maids)   # v0.4.2: the 12 maids + butler Red
         # ---- every maid, with and without OVERCLOCK: frames cycle run1..run4 in order, pixels change, OVERCLOCK changes nothing ----
         for m in maids:
             A,e1=await capture(b,m,False); B,e2=await capture(b,m,True)

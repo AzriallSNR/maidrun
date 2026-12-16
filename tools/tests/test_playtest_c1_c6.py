@@ -110,7 +110,7 @@ async def c1(b, allerrs):
 
 # ------------------------------------------------------------------ C2 / C3 / C4
 async def files(b, allerrs):
-    ctx, pg, errs = await new_page(b)
+    ctx, pg, errs = await new_page(b, maid='kira')   # v0.4.2 A3: Mara-Jade now kneels for the repair; the run-on repair is checked on another maid (test_v042 covers Mara)
     k = await pg.evaluate("() => [CFILE_LIFT, CFILE_DRAW, CFILE_REPAIR_FRAMES, CFILE_SCORE, CFILE_MIN, CFILE_MAX, world.groundY - cfileBottom()]")
     check('C2/C4 tunables: CFILE_LIFT 0 (files on the floor, C2 lift withdrawn), 40-unit file, repair 84 frames, +100, 3-5 per folder', k == [0, 40, 84, 100, 3, 5, 0], k)
     dr = await pg.evaluate("""() => { (%s)(); cfiles.push({ x: player.x + 300, st: 'corrupt', t: 0, ph: 0 }); const rec = []; const o = drawSprite;
@@ -281,10 +281,11 @@ def stockings():
         sh = Image.open(os.path.join(sp, 'spritesheet_maid_%s.png' % n)).convert('RGBA'); old = Image.open(ART + 'revert-current/spritesheet_maid_%s.png' % n).convert('RGBA')
         if px(sh.crop((0, 0, 128, 256))) != px(Image.open(ART + 'stand/%s_stand.png' % n)): bad_stand.append(n)
         if sh.size != old.size or px(sh.crop((128, 0, sh.size[0], 256))) != px(old.crop((128, 0, old.size[0], 256))): bad_rest.append(n)
-        if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s_run8.png' % n))) != px(Image.open(ART + 'run/spritesheet_maid_%s_run8.png' % n)): bad_run.append(n)
+        run_src = '/workspace/sonic/design/art/trials-20261215/T1_hera_ninja/stockings/hera_ninja_stockings_run8.png' if n == 'hera' else ART + 'run/spritesheet_maid_%s_run8.png' % n   # v0.4.2 A4: Hera has the stocking ninja run
+        if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s_run8.png' % n))) != px(Image.open(run_src)): bad_run.append(n)
     check('T5 the stand cell (first 128x256) of the 10 maids is the stocking trial art', not bad_stand, bad_stand)
     check('T5 every other cell of those sheets (jump, attack, hurt, front, cast...) is unchanged current art', not bad_rest, bad_rest)
-    check('T5 the 8-frame run sheets of the 10 maids are the stocking trial sheets', not bad_run, bad_run)
+    check('T5 the 8-frame run sheets of the 10 maids are the stocking trial sheets (Hera: the v0.4.2 stocking ninja run)', not bad_run, bad_run)
     same = [n for n in ('suki', 'lexi') for suf in ('', '_run8') if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s%s.png' % (n, suf)))) == px(Image.open(ART + 'revert-current/spritesheet_maid_%s%s.png' % (n, suf)))]
     check('T5 Suki and Lexi unchanged', len(same) == 4, same)
 
