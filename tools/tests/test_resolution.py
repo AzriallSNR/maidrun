@@ -59,9 +59,9 @@ async def main():
         r=await pg.evaluate('selCardRect(9)'); x,y=to_client(g, r['x']-4, r['y']+r['h']/2); await pg.mouse.click(x,y); await pg.wait_for_timeout(200)
         check('click_between_cards_selects_nothing', await pg.evaluate('selectedMaid')==4, await pg.evaluate('selectedMaid'))
         await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
-        # HIGH SCORES button (menu 400,325) after another resize to a portrait-ish window
+        # HIGH SCORES button after another resize to a portrait-ish window (v0.4.4 menu tidy: its centre moved from menu 400,325 to the left half of the bottom row)
         await pg.set_viewport_size({'width':900,'height':1000}); await pg.wait_for_timeout(300)
-        g=await pg.evaluate(GEOM); x,y=to_client(g,400,325)
+        g=await pg.evaluate(GEOM); hsr=await pg.evaluate('(() => { const r = titleGridRects()[2]; return [r.x + r.w / 2, r.y + r.h / 2]; })()'); x,y=to_client(g,*hsr)
         st0=await pg.evaluate('gameState')
         await pg.mouse.click(x,y); await pg.wait_for_timeout(300)
         check('click_highscores_after_resize', st0=='title' and await pg.evaluate("document.getElementById('scoreOverlay').style.display")=='block', [st0, g])

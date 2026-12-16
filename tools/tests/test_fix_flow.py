@@ -34,7 +34,8 @@ async def main():
                 if touch: await pg.touchscreen.tap(pt['x'], pt['y'])
                 else: await pg.mouse.click(pt['x'], pt['y'])
             # HIGH SCORES
-            await click(400,330); await pg.wait_for_timeout(400)
+            hsr=await pg.evaluate('(() => { const r = titleGridRects()[2]; return [r.x + r.w / 2, r.y + r.h / 2]; })()')   # v0.4.4 menu tidy: HIGH SCORES moved from menu (400,330) to the left half of the bottom row
+            await click(*hsr); await pg.wait_for_timeout(400)
             r['after_highscores_click']=await pg.evaluate("[gameState, document.getElementById('scoreOverlay').style.display]")
             await pg.screenshot(path=f'{OUT}/{PFX}_{name}_highscores.png')
             await pg.evaluate("document.getElementById('restartBtn').click()"); await pg.wait_for_timeout(300)

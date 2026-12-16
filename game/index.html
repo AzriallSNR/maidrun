@@ -4280,26 +4280,39 @@
       }
       ctx.restore();
     }
-    const MODE_BTN_W = 205, MODE_BTN_GAP = 20;
-    function modeBtnRects() {
-      const x0 = (MENU_W - (MODE_BTN_W * 2 + MODE_BTN_GAP)) / 2;
-      return [{ m: 'folders', x: x0, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'FOLDERS', sub: '5 folders \u00b7 5 bosses', col: '#00d4ff' },
-              { m: 'endless', x: x0 + MODE_BTN_W + MODE_BTN_GAP, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'ENDLESS', sub: 'the classic run', col: '#ffb347' }];
+    // v0.4.4 title menu tidy: one centred 2x2 grid of equal buttons (reading order FOLDERS, ENDLESS / HIGH SCORES, PLAY INTRO), equal gaps
+    const MODE_BTN_W = 205, MODE_BTN_GAP = 20, TITLE_GRID_GAP = MODE_BTN_GAP;
+    function titleGridRects() {
+      const x0 = (MENU_W - (MODE_BTN_W * 2 + TITLE_GRID_GAP)) / 2, y1 = TITLE_START_Y + TITLE_BTN_H + TITLE_GRID_GAP, x1 = x0 + MODE_BTN_W + TITLE_GRID_GAP;
+      return [{ i: 0, m: 'folders', x: x0, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'FOLDERS', sub: '5 folders \u00b7 5 bosses', col: '#00d4ff' },
+              { i: 1, m: 'endless', x: x1, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'ENDLESS', sub: 'the classic run', col: '#ffb347' },
+              { i: 2, m: 'scores',  x: x0, y: y1, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'HIGH SCORES', sub: 'top runs', col: '#ff3366' },
+              { i: 3, m: 'intro',   x: x1, y: y1, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'PLAY INTRO', sub: '[I] story intro', col: '#2ee59d' }];
     }
+    function modeBtnRects() { return titleGridRects().slice(0, 2); }
     function titleModeHit(mx, my) { for (const r of modeBtnRects()) if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return r.m; return null; }
+    function titleGridHit(mx, my) { for (const r of titleGridRects()) if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return r.i; return -1; }
+    // keyboard focus as a grid index 0..3: the top row follows the chosen mode (titleMode), the bottom row is titleFocus 1 / 2
+    function titleFocusIdx() { return titleFocus === 1 ? 2 : titleFocus === 2 ? 3 : (titleMode === 'endless' ? 1 : 0); }
+    function setTitleFocusIdx(i) {
+      i = ((i % 4) + 4) % 4;
+      if (i < 2) { titleFocus = 0; setTitleMode(i === 1 ? 'endless' : 'folders'); }
+      else titleFocus = i === 2 ? 1 : 2;
+    }
+    function drawTitleGridButton(r) {
+      const on = titleFocusIdx() === r.i;
+      ctx.fillStyle = '#0d1117'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (on) { ctx.globalAlpha = 0.16; ctx.fillStyle = r.col; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = r.col; ctx.lineWidth = on ? 3 : 1.5; ctx.globalAlpha = on ? 1 : 0.55; ctx.strokeRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = r.col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 20px monospace'; ctx.fillText((on ? '\u25B6 ' : '') + r.label, r.x + r.w / 2, r.y + 19);
+      ctx.font = '11px monospace'; ctx.fillStyle = on ? '#c8d3e0' : '#667788'; ctx.fillText(r.sub, r.x + r.w / 2, r.y + 38);
+      ctx.globalAlpha = 1;
+    }
     function drawModeButtons() {
-      for (const r of modeBtnRects()) {
-        const on = titleMode === r.m;
-        ctx.fillStyle = '#0d1117'; ctx.fillRect(r.x, r.y, r.w, r.h);
-        if (on) { ctx.globalAlpha = 0.16; ctx.fillStyle = r.col; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.globalAlpha = 1; }
-        ctx.strokeStyle = r.col; ctx.lineWidth = on ? 3 : 1.5; ctx.globalAlpha = on ? 1 : 0.55; ctx.strokeRect(r.x, r.y, r.w, r.h);
-        ctx.fillStyle = r.col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = 'bold 20px monospace'; ctx.fillText((on ? '\u25B6 ' : '') + r.label, r.x + r.w / 2, r.y + 19);
-        ctx.font = '11px monospace'; ctx.fillStyle = on ? '#c8d3e0' : '#667788'; ctx.fillText(r.sub, r.x + r.w / 2, r.y + 38);
-        ctx.globalAlpha = 1;
-      }
-      ctx.font = '11px monospace'; ctx.fillStyle = '#667788'; ctx.textAlign = 'center';
-      ctx.fillText(titleFocus ? '\u2190 \u2192 choose \u00b7 ENTER select \u00b7 \u2191 back' : '\u2190 \u2192 choose mode \u00b7 ENTER start \u00b7 \u2193 more', MENU_W / 2, TITLE_START_Y - 10);
+      for (const r of titleGridRects()) drawTitleGridButton(r);
+      ctx.font = '11px monospace'; ctx.fillStyle = '#667788'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose \u00b7 ENTER start', MENU_W / 2, TITLE_START_Y - 10);   // v0.4.4: matches the 2x2 grid controls
     }
 
     // --- Add powerup updates into the update() function ---
@@ -5371,7 +5384,7 @@
     const TITLE_BTN_H = 50;
     const TITLE_BTN_X = (MENU_W - TITLE_BTN_W) / 2;
     const TITLE_START_Y = 235;
-    const TITLE_SCORES_Y = 300;
+    const TITLE_SCORES_Y = 305;                   // v0.4.4: second row of the 2x2 title grid (TITLE_START_Y + TITLE_BTN_H + 20 gap)
 
     // ============================================================
     // ROUND 22: story intro. A calm boot log types itself out, finds the intrusion, wakes the maids, then the log is eaten by the
@@ -5652,23 +5665,11 @@
     }
 
     // ---- title menu: PLAY INTRO button (right of HIGH SCORES) + keyboard focus on the second row ----
-    const INTRO_BTN = { x: 540, y: TITLE_SCORES_Y, w: 180, h: TITLE_BTN_H, col: '#2ee59d' };
-    let titleFocus = 0;           // keyboard focus on the title: 0 = the FOLDERS / ENDLESS row, 1 = HIGH SCORES, 2 = PLAY INTRO (Down / Up move between rows)
+    const INTRO_BTN = titleGridRects()[3];        // v0.4.4: bottom-right of the 2x2 grid (was 180 wide, right of HIGH SCORES)
+    let titleFocus = 0;           // keyboard focus on the title: 0 = the FOLDERS / ENDLESS row, 1 = HIGH SCORES, 2 = PLAY INTRO (v0.4.4: grid index via titleFocusIdx)
     function introBtnHit(mx, my) { const r = INTRO_BTN; return mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h; }
-    function drawIntroButton() {
-      const r = INTRO_BTN, on = titleFocus === 2;
-      ctx.fillStyle = '#0d1117'; ctx.fillRect(r.x, r.y, r.w, r.h);
-      if (on) { ctx.globalAlpha = 0.16; ctx.fillStyle = r.col; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.globalAlpha = 1; }
-      ctx.strokeStyle = r.col; ctx.lineWidth = on ? 3 : 2; ctx.strokeRect(r.x, r.y, r.w, r.h);
-      ctx.fillStyle = r.col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 20px monospace';
-      ctx.fillText((on ? '\u25B6 ' : '') + 'PLAY INTRO', r.x + r.w / 2, r.y + 20);
-      ctx.font = '11px monospace'; ctx.fillStyle = on ? '#c8d3e0' : '#667788'; ctx.fillText('[I] story intro', r.x + r.w / 2, r.y + 39);
-    }
-    function drawTitleFocus() {       // HIGH SCORES gets the same "selected" look as the mode buttons when the keyboard focus is on it
-      if (titleFocus !== 1) return;
-      ctx.globalAlpha = 0.16; ctx.fillStyle = '#ff3366'; ctx.fillRect(TITLE_BTN_X, TITLE_SCORES_Y, TITLE_BTN_W, TITLE_BTN_H); ctx.globalAlpha = 1;
-      ctx.strokeStyle = '#ff3366'; ctx.lineWidth = 3; ctx.strokeRect(TITLE_BTN_X, TITLE_SCORES_Y, TITLE_BTN_W, TITLE_BTN_H);
-    }
+    function drawIntroButton() {}                 // v0.4.4: drawn with the grid in drawModeButtons
+    function drawTitleFocus() {}
     function playIntro() { if (gameState !== 'title') return; introStart('menu'); }
     function titleOverlayOpen() { return document.getElementById('scoreOverlay').style.display === 'block'; }
     // returns true when the key was used by the title's extra navigation
@@ -5679,10 +5680,19 @@
         return false;
       }
       if ((k === 'i' || k === 'I') && !e.repeat) { e.preventDefault(); SFX.menuBlip(); playIntro(); return true; }
-      if (k === 'ArrowDown') { e.preventDefault(); if (titleFocus === 0) { titleFocus = 1; SFX.menuBlip(); } return true; }
-      if (k === 'ArrowUp') { e.preventDefault(); if (titleFocus) { titleFocus = 0; SFX.menuBlip(); } return true; }
-      if (titleFocus === 0) return false;
-      if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd' || k === 'A' || k === 'D') { e.preventDefault(); titleFocus = titleFocus === 1 ? 2 : 1; SFX.menuBlip(); return true; }
+      const fi = titleFocusIdx(), row = fi >> 1, col = fi & 1;   // v0.4.4: 2x2 grid navigation in reading order
+      if (k === 'Tab') { e.preventDefault(); if (!e.repeat) { setTitleFocusIdx(fi + (e.shiftKey ? -1 : 1)); SFX.menuBlip(); } return true; }
+      if (k === 'ArrowDown') { e.preventDefault(); if (row === 0) { setTitleFocusIdx(fi + 2); SFX.menuBlip(); } return true; }
+      if (k === 'ArrowUp') { e.preventDefault(); if (row === 1) { setTitleFocusIdx(fi - 2); SFX.menuBlip(); } return true; }
+      if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd' || k === 'A' || k === 'D') {
+        const right = (k === 'ArrowRight' || k === 'd' || k === 'D');
+        if (row === 0) return false;            // top row: the existing handler below toggles FOLDERS <-> ENDLESS (unchanged shortcut)
+        e.preventDefault(); titleFocus = titleFocus === 1 ? 2 : 1; SFX.menuBlip(); return true;
+      }
+      if (titleFocus === 0) {
+        if (k === 'Escape') return false;
+        return false;
+      }
       if (k === 'Escape') { e.preventDefault(); titleFocus = 0; return true; }
       if (k === 'Enter' || k === ' ' || k === 'Space') {
         e.preventDefault(); if (e.repeat) return true; SFX.menuBlip();
@@ -5739,7 +5749,6 @@
 
 
       drawModeButtons();                                  // round 19: FOLDERS | ENDLESS (replaces START)
-      drawTitleButton(TITLE_BTN_X, TITLE_SCORES_Y, TITLE_BTN_W, TITLE_BTN_H, 'HIGH SCORES', '#ff3366');
       drawTitleFocus(); drawIntroButton();                // round 22: keyboard focus ring + PLAY INTRO
       { const pn = getPlayerName();                                       // round 18: player name chip (N or click to change)
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px monospace';
@@ -5954,18 +5963,10 @@
     function titlePointer(mx, my) {
       if (my < 32 && mx > MENU_W - 300) { SFX.menuBlip(); openNameEdit(); return; }
       if (my < 32 && mx < 300) { SFX.menuBlip(); openServerSettings(); return; }
-      if (introBtnHit(mx, my)) { SFX.menuBlip(); playIntro(); return; }                // round 22
-      { const mb = titleModeHit(mx, my); if (mb) { setTitleMode(mb); startFromTitle('click-mode'); return; } }
-      if (mx >= TITLE_BTN_X && mx <= TITLE_BTN_X + TITLE_BTN_W) {
-        if (my >= TITLE_START_Y && my <= TITLE_START_Y + TITLE_BTN_H) {
-          startFromTitle('click-btn');
-          return;
-        } else if (my >= TITLE_SCORES_Y && my <= TITLE_SCORES_Y + TITLE_BTN_H) {
-          SFX.menuBlip();
-          viewHighScores();
-          return;
-        }
-      }
+      { const gi = titleGridHit(mx, my);                   // v0.4.4: each grid button over its full rectangle
+        if (gi === 3) { SFX.menuBlip(); playIntro(); return; }
+        if (gi === 2) { SFX.menuBlip(); viewHighScores(); return; }
+        if (gi === 0 || gi === 1) { setTitleMode(gi === 1 ? 'endless' : 'folders'); startFromTitle('click-mode'); return; } }
       // Click anywhere below the title area goes to maid select
       if (my > 210) {
         startFromTitle('click-anywhere');

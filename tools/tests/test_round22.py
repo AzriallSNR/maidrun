@@ -116,8 +116,11 @@ async def test_menu(b):
     check('seen profile: title screen, no intro', s['gameState'] == 'title' and s['starts'] == 0, s)
     geo = await pg.evaluate("[INTRO_BTN, TITLE_BTN_X, TITLE_SCORES_Y, TITLE_BTN_W, TITLE_BTN_H, MENU_W]")
     ib, bx, by, bw, bh, mw = geo
-    check('PLAY INTRO sits on the HIGH SCORES row, same height, no overlap, inside the menu', ib['y'] == by and ib['h'] == bh and ib['x'] > bx + bw and ib['x'] + ib['w'] <= mw, geo)
-    check('HIGH SCORES click point (400,325) still hits HIGH SCORES, not PLAY INTRO', not await pg.evaluate('introBtnHit(400, 325)') and await pg.evaluate('introBtnHit(%d, %d)' % (ib['x'] + 5, ib['y'] + 5)))
+    # v0.4.4 menu tidy: HIGH SCORES and PLAY INTRO are now equal-size halves of the bottom row of a centred 2x2 grid (TITLE_BTN_* is the old single HIGH SCORES button)
+    hs = await pg.evaluate("(() => { const r = titleGridRects()[2]; return [r.x, r.y, r.w, r.h]; })()")
+    hc = await pg.evaluate("(() => { const r = titleGridRects()[2]; return [r.x + r.w / 2, r.y + r.h / 2]; })()")
+    check('PLAY INTRO sits on the HIGH SCORES row, same height, same width, no overlap, inside the menu (v0.4.4 grid)', ib['y'] == hs[1] and ib['h'] == hs[3] and ib['w'] == hs[2] and ib['x'] > hs[0] + hs[2] and ib['x'] + ib['w'] <= mw, [geo, hs])
+    check('HIGH SCORES centre click point still hits HIGH SCORES, not PLAY INTRO (v0.4.4: centre moved from 400,325 to the left half)', not await pg.evaluate('introBtnHit(%f, %f)' % tuple(hc)) and await pg.evaluate('introBtnHit(%d, %d)' % (ib['x'] + 5, ib['y'] + 5)), hc)
     # mouse
     p = await pg.evaluate('(() => { const r = INTRO_BTN; return menuToClient(r.x + r.w / 2, r.y + r.h / 2); })()')
     await pg.mouse.click(p['x'], p['y']); await pg.wait_for_timeout(300)
@@ -159,8 +162,8 @@ async def test_menu(b):
     check('Enter on the top row still goes to maid select', await gs(pg) == 'select')
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
     # old click paths
-    p = await pg.evaluate('menuToClient(400, 325)'); await pg.mouse.click(p['x'], p['y']); await pg.wait_for_timeout(300)
-    check('mouse: HIGH SCORES click (menu 400,325) still opens the high scores', await pg.evaluate("document.getElementById('scoreOverlay').style.display") == 'block')
+    p = await pg.evaluate('(() => { const r = titleGridRects()[2]; return menuToClient(r.x + r.w / 2, r.y + r.h / 2); })()'); await pg.mouse.click(p['x'], p['y']); await pg.wait_for_timeout(300)   # v0.4.4: HIGH SCORES moved to the left half of the bottom row
+    check('mouse: HIGH SCORES click (centre of the button) still opens the high scores', await pg.evaluate("document.getElementById('scoreOverlay').style.display") == 'block')
     await pg.evaluate("document.getElementById('restartBtn').click()"); await pg.wait_for_timeout(200)
     p = await pg.evaluate('menuToClient(400, 260)'); await pg.mouse.click(p['x'], p['y']); await pg.wait_for_timeout(300)
     check('mouse: START area (menu 400,260) still goes to maid select', await gs(pg) == 'select')
