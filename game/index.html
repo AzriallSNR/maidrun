@@ -467,7 +467,7 @@
     }
 
     // --- MAIDRUN cast: one 1152x256 sheet per maid, 9 frames of 128x256 ---
-    const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}, {"id": "red", "name": "Akai", "role": "Butler", "theme": "#d61f2b"}];   // v0.4.2: butler Akai (id and sheets stay "red") appended after Kurumi, so saved selections of the 12 maids keep their index
+    const MAIDS = [{"id": "mara", "name": "Mara-Jade", "role": "Head Maid • Sysadmin Goddess", "theme": "#b46bff"}, {"id": "kira", "name": "Kira", "role": "Junior Maid • Family PC", "theme": "#2ee59d"}, {"id": "lyra", "name": "Lyra", "role": "Junior Maid • Ubuntu Desktop", "theme": "#c9a2ff"}, {"id": "sera", "name": "Sera", "role": "Junior Maid • Security & Judgment", "theme": "#ff3b5c"}, {"id": "iris", "name": "Iris", "role": "Junior Maid • Arch Specialist", "theme": "#2fd3d3"}, {"id": "hera", "name": "Hera", "role": "Junior Maid • Retro Gaming", "theme": "#ff8a1f"}, {"id": "aria", "name": "Aria", "role": "Submaid • Security Vanguard", "theme": "#d9a45b"}, {"id": "vess", "name": "Vess", "role": "Submaid • Creative", "theme": "#3fd0b5"}, {"id": "suki", "name": "Suki", "role": "Submaid • Coding", "theme": "#ff3344"}, {"id": "lexi", "name": "Lexi", "role": "Submaid • Teacher", "theme": "#ff4d6d"}, {"id": "taka", "name": "Taka", "role": "Submaid • Cooking Specialist", "theme": "#3aa8ff"}, {"id": "kurumi", "name": "Kurumi", "role": "Submaid • Playback & Eorzea", "theme": "#ff1f4b"}, {"id": "red", "name": "Akai", "role": "Butler", "theme": "#d61f2b"}, {"id": "gray", "name": "Tetsu", "role": "Butler", "theme": "#9fb0cc"}];   // v0.4.2: butler Akai (id and sheets stay "red") appended after Kurumi, so saved selections of the 12 maids keep their index
     const MAID_FRAMES = ['stand','run1','run2','run3','run4','jump','attack','hurt','front','cast1','cast2'];
     const RUN_BOB = true;       // procedural bob + forward lean while running (D1: bob halved, the 8-frame run sheets carry their own ~3 px bob)
     // D1: 8-frame run cycles (spritesheet_maid_<id>_run8.png, 8 cells of 128x256, same anchor as the main sheet).
@@ -1836,17 +1836,35 @@
         addPickup(kind, px, kind === 'usb' ? top - 32 : top - 16); pickups[pickups.length - 1].plat = p; p.pickup = true;
       }
     }
+    // platform support: one complete circuit board under each raised platform, across the full width of the platform (p.x .. p.x + p.w), from
+    //   the underside of the slab (p.top + PLAT_THICK) down to the ground line. Built from the floor's own pre-rendered PCB tiles, placed on
+    //   the floor's 240-unit tile grid so the traces line up with the floor below: solder mask, copper traces, gold pads / vias, chips.
+    //   The 64-row tile is stretched a little vertically to the 72-unit gap. Green or red with the floor (pcbRedAt), full opacity, deterministic (no time or random input). Behind the floor, never solid.
+    function drawSupportBoard(p, gy) {
+      pcbEnsure();
+      const y0 = p.top + PLAT_THICK, h = gy - y0, w = p.w;
+      if (h <= 0 || w <= 0) return;
+      const k = pcbRedAt(p.x + w / 2);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(p.x, y0, w, h); ctx.clip();
+      const put = (img, tx, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(img, tx, y0, PCB_TW + 0.6, h); ctx.globalAlpha = 1; };
+      for (let i = Math.floor(p.x / PCB_TW); i * PCB_TW < p.x + w; i++) {
+        const v = pcbVariantAt(i), tx = i * PCB_TW;
+        if (k < 0.995) put(PCB.green[v], tx, 1);
+        if (k > 0.005) put(PCB.red[v], tx, k);
+      }
+      // darker board edges down the left and right ends, FR4 edge line, and a thin shadow under the slab
+      const pal = k > 0.5 ? PCB_PAL.red : PCB_PAL.green;
+      ctx.fillStyle = pal.mask2; ctx.fillRect(p.x, y0, 3, h); ctx.fillRect(p.x + w - 3, y0, 3, h);
+      ctx.fillStyle = '#c9b57a'; ctx.fillRect(p.x, y0, 1.4, h); ctx.fillRect(p.x + w - 1.4, y0, 1.4, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(p.x, y0, w, 2);
+      ctx.restore();
+    }
     function drawPlatformSupports() {                    // behind the floor; not solid
       const gy = world.groundY;
       for (const p of platforms) {
         if (p.x > camera.x + VIEW_W + 40 || p.x + p.w < camera.x - 40) continue;
-        const red = pcbRedAt(p.x + p.w / 2);
-        ctx.save(); ctx.globalAlpha = 0.55;
-        for (const sx of [p.x + 18, p.x + p.w - 30]) {
-          ctx.fillStyle = red > 0.5 ? '#3a0c0c' : '#08301e'; ctx.fillRect(sx, p.top + PLAT_THICK, 12, gy - p.top - PLAT_THICK);
-          ctx.fillStyle = red > 0.5 ? '#6e1a1a' : '#11603c'; ctx.fillRect(sx + 2, p.top + PLAT_THICK, 2, gy - p.top - PLAT_THICK);
-        }
-        ctx.restore();
+        drawSupportBoard(p, gy);
       }
     }
     function drawPlatforms() {                            // the slab: same green / red solder-mask colours as the floor
@@ -5753,7 +5771,7 @@
     // ============================================================
     // MAID SELECT SCREEN
     // ============================================================
-    // v0.4.2: 7 columns x 2 rows (100-wide cards, gap 8, SEL_X0 26) so the 13th card (Akai) fits without a third row
+    // v0.4.2: 7 columns x 2 rows (100-wide cards, gap 8, SEL_X0 26) so the 13th card (Akai) and 14th card (Tetsu) fit without a third row
     const SEL_COLS = 7, SEL_W = 100, SEL_H = 134, SEL_X0 = (800 - SEL_COLS * SEL_W - (SEL_COLS - 1) * 8) / 2, SEL_Y0 = 48;
     let selectIdleTimer = null;
     function selCardRect(i) {

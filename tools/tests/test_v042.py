@@ -298,6 +298,10 @@ async def menu(b, allerrs):
     await pg.keyboard.press('Enter'); fn = await pg.evaluate(MST)
     check('MENU (folder-complete screen still works: Enter continues to the next folder)', not fn['fo'] and fn['folder'] == 1, fn)
     await pg.evaluate("() => { %s fadeState.active = false; folderClear(); }" % CLEAN)
+    # The earlier mouse click on "Return to title" leaves the pointer over that item. When the menu opens again under a
+    # stationary pointer, Chromium sometimes sends it a mouseenter, which highlights item 2; ArrowUp then lands on Restart (1)
+    # and z restarts the run. Park the pointer away from the menu so this stays a pure keyboard check (same keys, same assertion).
+    await pg.mouse.move(4, 4)
     await pg.keyboard.press('Escape'); await pg.keyboard.press('ArrowUp'); await pg.keyboard.press('z'); ft = await pg.evaluate(MST)
     check('MENU Return to title from the folder-complete screen closes it and shows the title', ft['state'] == 'title' and not ft['fo'] and not ft['open'] and await pg.evaluate("document.getElementById('folderOverlay').style.display") == 'none', ft)
     allerrs += errs; await ctx.close()
@@ -395,13 +399,29 @@ async def platbits(b, allerrs):
     check('B3 a platform virus walks on the platform and turns at its ends; she runs underneath unharmed', vp[0] >= -4 and vp[1] >= -4 and vp[2] is False and vp[3], vp)
     # going back
     gb = await pg.evaluate("""() => { %s freshFolderStart(0, null); %s const gy = world.groundY; player.invulnTimer = 99999;
-        const seg = groundSegments.find(s => !s.rot && !s.bridge && s.x > 1200 && s.width > 300); const n0 = [groundSegments.length, platforms.length, rings.filter(q => q.x < 10000).length, patrollers.length + brutes.length, pickups.length, cfiles.length, terminals.length];
+        // drop spot: x = 12000 if the floor is solid there (and 60 ahead), otherwise the nearest solid floor spot, so the drop does not
+        // end in a pit death (die('pit') ignores invulnerability; a dead maid then ignores the move back and the check failed with [False, -30, False])
+        const solid = (x) => groundSegments.some(g => !g.rot && !g.bridge && x >= g.x + 4 && x + player.width + 60 <= g.x + g.width);
+        let dx = 12000; for (let d = 0; d < 3000 && !solid(dx); d += 10) dx = 12000 + d;
+        // return spot: a solid segment in the earlier part, preferring one whose centre is left of 2000 so the unchanged camera.x < 2000 test is meaningful
+        //   (segments starting before 1200 are earlier parts too; some folders have no wide segment between 1200 and ~2200)
+        const cands = groundSegments.filter(s => !s.rot && !s.bridge && s.x > 300 && s.x < 9000 && s.width > 160).sort((a, b) => a.x - b.x);
+        const seg = cands.find(s => s.x + s.width / 2 - 288 < 1900) || cands[0];
+        const n0 = [groundSegments.length, platforms.length, rings.filter(q => q.x < 10000).length, patrollers.length + brutes.length, pickups.length, cfiles.length, terminals.length];
         const f = cfiles[0]; f.st = 'clean'; const r = rings.find(q => q.x > 1500); r.collected = true;
-        player.x = 12000; player.y = gy - 400; for (let k = 0; k < 60; k++) { update(); camera.x = player.x - 288; player.invulnTimer = 99999; } cleanupWorld();
-        const n1 = [groundSegments.length, platforms.length, rings.filter(q => q.x < 10000).length + 1, patrollers.length + brutes.length, pickups.length, cfiles.length, terminals.length];
-        player.x = seg.x + seg.width / 2 - player.width / 2; player.y = gy - player.height - 30; player.velY = 0; player.onGround = false; keys.left = true;
+        // pickups the maid collects herself while dropping in are gone for a legitimate reason: count them and add them back.
+        // A pickup removed any other way is not counted, so deletion behind the camera still fails the check.
+        let got = 0; const realCollect = collectTrackPickup; collectTrackPickup = (p) => { got++; return realCollect(p); };
+        // viruses the falling maid squashes herself (stomp) are gone for a legitimate reason too: count killed patrollers / brutes and add them back
+        let killed = 0; const realKill = killEnemy; killEnemy = (kind, e) => { if (kind !== 'flyer') killed++; return realKill(kind, e); };
+        player.x = dx; player.y = gy - 400; for (let k = 0; k < 60; k++) { update(); camera.x = player.x - 288; player.invulnTimer = 99999; } cleanupWorld();
+        collectTrackPickup = realCollect; killEnemy = realKill;
+        const n1 = [groundSegments.length, platforms.length, rings.filter(q => q.x < 10000).length + 1, patrollers.length + brutes.length + killed, pickups.length + got, cfiles.length, terminals.length];
+        const drop = [Math.round(dx), player.onGround, deathState.active, got, killed];
+        player.x = seg.x + seg.width / 2 - player.width / 2; player.y = gy - player.height; player.velY = 0; player.velX = 0; player.onGround = true; keys.left = true;
+        //   (placed standing on the floor: dropping her in from 30 above could land on a brute, and the stomp bounce (velY -9) left her airborne, [False, -97, True])
         for (let k = 0; k < 20; k++) { update(); player.invulnTimer = 99999; } keys.left = false;
-        return { n0, n1, back: [player.onGround, Math.round(player.y + player.height - gy), Math.round(camera.x) < 2000], file: [cfiles.includes(f), f.st], ring: rings.includes(r) }; }""" % (CLEAN, CLEAN))
+        return { n0, n1, drop, back: [player.onGround, Math.round(player.y + player.height - gy), Math.round(camera.x) < 2000], file: [cfiles.includes(f), f.st], ring: rings.includes(r) }; }""" % (CLEAN, CLEAN))
     check('B3 nothing behind the camera is deleted any more (ground, platforms, bits, viruses, pickups, files, ports all kept)', gb['n0'] == gb['n1'], gb)
     check('B3 moving back left returns to an earlier part of the folder and the ground is still there', gb['back'] == [True, 0, True], gb['back'])
     check('B3 a repaired file stays repaired and a collected bit stays collected after going back', gb['file'] == [True, 'clean'] and gb['ring'] is False, gb)
@@ -415,6 +435,63 @@ async def platbits(b, allerrs):
     st = await pg.evaluate("() => [player.onGround, Math.round(world.groundY - (player.y + player.height))]")
     check('B3 (screenshot setup) the maid is standing on a platform', st == [True, 80], st)
     await shot(pg, 'B3_maid_on_platform.png', "() => draw()", (0.2, 0.3, 0.8, 0.95), 2)
+    # B3 platform support = one complete circuit board under each raised platform (SPEC-code-042-platform-supports.md, 08:50)
+    bd = await pg.evaluate("""() => { const cv = document.getElementById('game'), g = cv.getContext('2d');
+        const snap = () => g.getImageData(0, 0, cv.width, cv.height).data;
+        const at = (d, wx, wy) => { const i = (Math.round((wy + WORLD_OY) * RES_SY) * cv.width + Math.round((wx - camera.x) * RES_SX)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+        const diff = (c, b) => Math.abs(c[0] - b[0]) + Math.abs(c[1] - b[1]) + Math.abs(c[2] - b[2]);
+        const clear = () => { patrollers.length = 0; brutes.length = 0; flyers.length = 0; rings.length = 0; pickups.length = 0; cfiles.length = 0; fclusters.length = 0; powerups.length = 0;
+          corrupts.length = 0; terminals.length = 0; fxParticles.length = 0; trailParticles.length = 0; PCB.busy = 0; PCB.pulses.length = 0; PCB.rings.length = 0; scatterRings.length = 0; corpses.length = 0; explosions.length = 0; scorePopups.length = 0; pingRings.length = 0; fxBursts.length = 0; homingRings.length = 0; gamePaused = true; };
+        const out = { rows: [] };
+        %s freshFolderStart(1, null); %s
+        const greens = platforms.filter(p => pcbRedAt(p.x + p.w / 2) === 0); let reds = platforms.filter(p => pcbRedAt(p.x + p.w / 2) > 0.9);
+        if (!reds.length) {   // some random folders have no generated platform on the red part: stage one on solid red floor before the quiet run-up
+          for (let x = Math.round(folderGoalX() - 2600); x < folderGoalX() - 900; x += 20) {
+            const w = 240; if (pcbRedAt(x + w / 2) > 0.9 && groundSegments.some(g => !g.rot && !g.bridge && x - 20 >= g.x && x + w + 20 <= g.x + g.width)) { const sp = { x, w, top: platTop() }; platforms.push(sp); reds = [sp]; break; } } }   // drawPlatformSupports draws platforms[], so the staged one must be in it
+        for (const [kind, p] of greens.map(p => ['green', p]).concat(reds.map(p => ['red', p]))) {   // every green-floor and every red-floor platform
+          clear(); const gy = world.groundY, y0 = p.top + PLAT_THICK, h = gy - y0;
+          camera.x = p.x + p.w / 2 - VIEW_W / 2; player.x = camera.x - 400; player.y = gy - player.height; player.invulnTimer = 0;
+          draw(); const withB = snap().slice(); draw(); const again = snap();
+          let same = true; for (let i = 0; same && i < withB.length; i++) if (withB[i] !== again[i]) same = false;
+          const real = drawPlatformSupports; drawPlatformSupports = () => {}; draw(); const noB = snap().slice(); drawPlatformSupports = real; draw();
+          // columns across the platform: a column is board where the pixels change when the support drawing is switched off
+          let covered = 0, n = 0; const cols = [], sums = [0, 0, 0]; let ns = 0;
+          for (let fx = 0.02; fx <= 0.981; fx += 0.02) { let hit = 0, m = 0;
+            for (let fy = 0.08; fy <= 0.95; fy += 0.06) { const wx = p.x + p.w * fx, wy = y0 + h * fy; m++; if (diff(at(withB, wx, wy), at(noB, wx, wy)) > 12) hit++;
+              const c = at(withB, wx, wy); sums[0] += c[0]; sums[1] += c[1]; sums[2] += c[2]; ns++; }
+            n++; cols.push(+(hit / m).toFixed(2)); if (hit / m >= 0.45) covered++; }   // dark chip bodies can match a dark background pixel; a missing column (narrow strip) changes ~0
+          // nothing of the support outside the platform span (a little margin for the outline)
+          let outside = 0; for (const wx of [p.x - 30, p.x - 12, p.x + p.w + 12, p.x + p.w + 30]) for (let fy = 0.1; fy < 0.95; fy += 0.1) if (diff(at(withB, wx, y0 + h * fy), at(noB, wx, y0 + h * fy)) > 12) outside++;
+          // floor bits and a floor virus in front of the board
+          const bx = p.x + p.w * 0.3, vx = p.x + p.w * 0.65;
+          rings.push({ x: bx, y: gy - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: 0, glintOff: 0 });
+          patrollers.push({ x: vx, y: gy - 30, width: 30, height: 30, minX: vx - 50, maxX: vx + 50, speed: 0, dir: -1 });
+          draw(); const objs = snap().slice(); rings.length = 0; patrollers.length = 0; draw();
+          let bitChanged = 0, virChanged = 0;
+          for (let dx = 0; dx <= RING_SIZE; dx += 1) for (let dy = -RING_SIZE; dy <= RING_SIZE; dy += 1) if (diff(at(objs, bx + dx, gy - RING_FLOAT - RING_SIZE / 2 + dy), at(withB, bx + dx, gy - RING_FLOAT - RING_SIZE / 2 + dy)) > 40) bitChanged++;
+          for (let dx = -6; dx <= 36; dx += 2) for (let dy = -40; dy <= -2; dy += 2) if (diff(at(objs, vx + dx, gy + dy), at(withB, vx + dx, gy + dy)) > 40) virChanged++;
+          const tot = sums[0] + sums[1] + sums[2];
+          out.rows.push({ kind, x: Math.round(p.x), w: p.w, red: +pcbRedAt(p.x + p.w / 2).toFixed(3), coveredFrac: +(covered / n).toFixed(3), minCol: Math.min(...cols), outside, same,
+            cols, avg: sums.map(v => Math.round(v / ns)), share: [sums[0] / tot, sums[1] / tot, sums[2] / tot].map(v => +v.toFixed(3)), bitChanged, virChanged });
+        }
+        gamePaused = false;
+        out.src = { strip: typeof drawSupportStrip !== 'undefined', board: typeof drawSupportBoard === 'function' };
+        // not solid: a staged flat floor with one platform; run along the floor from before it to past its end
+        (%s)(); const gy = world.groundY; platforms.push({ x: player.x + 120, w: 240, top: gy - 80 }); const p = platforms[0];
+        player.x = p.x - 100; player.y = gy - player.height; player.velX = 0; player.onGround = true; player.invulnTimer = 99999;
+        keys.right = true; let off = false; for (let k = 0; k < 90; k++) { update(); if (!player.onGround || Math.abs(player.y + player.height - gy) > 0.01) off = true; } keys.right = false;
+        out.run = [off, player.x > p.x + p.w + 20, Math.round(player.x - p.x)];
+        return out; }""" % (CLEAN, CLEAN, STAGE))
+    rows = bd['rows']
+    check('B3 support: the narrow support strips are gone and each platform support is drawn as one board', bd['src'] == {'strip': False, 'board': True}, bd['src'])
+    check('B3 support: under a platform on a green floor and on a red floor, the board covers the full platform width (every column from 2% to 98% is board) and nothing is drawn beside the platform',
+          len(rows) >= 2 and {r['kind'] for r in rows} == {'green', 'red'} and all(r['coveredFrac'] == 1 and r['outside'] == 0 for r in rows), [(r['kind'], r['x'], r['w'], r['coveredFrac'], r['minCol'], r['outside'], r['cols']) for r in rows])
+    gr = [r for r in rows if r['kind'] == 'green']; rd = [r for r in rows if r['kind'] == 'red']
+    check('B3 support: the board is green where the floor is green (green share > red share) and red where the floor is red (pcbRedAt > 0.9, red share > green share)',
+          bool(gr) and bool(rd) and all(r['share'][1] > r['share'][0] for r in gr) and all(r['red'] > 0.9 and r['share'][0] > r['share'][1] for r in rd), [(r['kind'], r['red'], r['share']) for r in rows])
+    check('B3 support: the board pattern is deterministic (two draws give identical pixels)', len(rows) >= 2 and all(r['same'] for r in rows), [r['same'] for r in rows])
+    check('B3 support: floor bits and a floor virus are drawn in front of the board', len(rows) >= 2 and all(r['bitChanged'] >= 8 and r['virChanged'] >= 20 for r in rows), [(r['kind'], r['bitChanged'], r['virChanged']) for r in rows])
+    check('B3 support: the full board is not solid, running along the floor passes through it', bd['run'][0] is False and bd['run'][1] is True, bd['run'])
     allerrs += errs; await ctx.close()
     ctx, pg, errs = await new_page(b, mode='endless')
     en = await pg.evaluate("() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 60000; cx += 500) { camera.x = cx; generateWorld(); cleanupWorld(); } return [platforms.length, platforms.every(p => world.groundY - p.top === 80), groundSegments[0].x, rings.some(r => r.x < 2000)]; }")
@@ -422,7 +499,7 @@ async def platbits(b, allerrs):
     allerrs += errs; await ctx.close()
 
 # ------------------------------------------------------------------ v0.4.2 butler Red (SPEC-code-042-red.md)
-RED_SHA = {'spritesheet_maid_red.png': 'e6a19ff5f92722a5829bdf68a577bc8d375756344bce845a43401a5bd71fe795', 'spritesheet_maid_red_run8.png': '45f4e6003bc54a6e08929d8efdc93be1c6dd60f1750eba5b39e3f7f1b1edc874'}
+RED_SHA = {'spritesheet_maid_red.png': '3250932bd2c031f2ff44803a800a5b3597a6002cbb0f2978d588a9f30a203f37', 'spritesheet_maid_red_run8.png': '9f02b2c19463a79625b3d720589159683c425d20d217a922651156e64a7e2f74'}
 TWELVE = ['mara', 'kira', 'lyra', 'sera', 'iris', 'hera', 'aria', 'vess', 'suki', 'lexi', 'taka', 'kurumi']
 async def red(b, allerrs):
     import hashlib
@@ -431,8 +508,8 @@ async def red(b, allerrs):
     check('RED both sheets are in the build unchanged (sha256 match)', hs == RED_SHA, hs)
     ctx, pg, errs = await new_page(b, maid='red')
     mm = await pg.evaluate("() => [MAIDS.map(m => m.id), MAIDS[12], curMaid().id, IMG.maid_red.naturalWidth, IMG.maid_red.naturalHeight, IMG.run8_red.naturalWidth, MAIDS.map(m => !!(IMG['run8_' + m.id] && IMG['run8_' + m.id].naturalWidth === 1024))]")
-    check('RED MAIDS has 13 entries: the 12 maids unchanged and in order, butler Akai (id red) last', mm[0] == TWELVE + ['red'] and mm[1] == {'id': 'red', 'name': 'Akai', 'role': 'Butler', 'theme': '#d61f2b'}, mm[:2])
-    check('RED a saved "red" selection picks Red; his sheets load (1408x256, run8 1024 wide); all 13 run sheets loaded', mm[2] == 'red' and mm[3:6] == [1408, 256, 1024] and all(mm[6]), mm[2:])
+    check('RED MAIDS has 14 entries: the 12 maids unchanged and in order, butler Akai (id red) 13th, Tetsu (id gray) 14th', mm[0] == TWELVE + ['red', 'gray'] and mm[1] == {'id': 'red', 'name': 'Akai', 'role': 'Butler', 'theme': '#d61f2b'}, mm[:2])
+    check('RED a saved "red" selection picks Red; his sheets load (1408x256, run8 1024 wide); all 14 run sheets loaded', mm[2] == 'red' and mm[3:6] == [1408, 256, 1024] and all(mm[6]), mm[2:])
     pl = await pg.evaluate("""() => { const out = {}; (%s)(); const used = new Set(); const grab = () => { window.__spy = []; window.__spyOn = true; draw(); window.__spyOn = false; for (const q of window.__spy) if (q.k.endsWith('_red')) used.add(q.k + ':' + q.r[0] / 128); };
         grab(); out.stand = playerFrameName(); keys.right = true; for (let k = 0; k < 24; k++) { update(); player.x = 600; camera.x = 300; grab(); } keys.right = false; player.velX = 0;
         keys.jumpPressed = true; keys.jump = true; update(); out.jump = playerFrameName(); grab(); keys.jump = false; for (let k = 0; k < 60; k++) update();
@@ -451,7 +528,7 @@ async def red(b, allerrs):
     rs = sel['rs']
     check('RED the select screen shows the butler as "Akai" (card and name line "Akai — Butler"); no "Red", "Testing" or "Gray" text', sel['akai'] and sel['noRed'], [sel['akai'], sel['noRed']])
     check('RED select grid: 7 columns x 2 rows, 100 wide, gap 8, SEL_X0 26, SEL_Y0 48, SEL_H 134; title unchanged', [sel['cols'], sel['w'], sel['x0'], sel['y0'], sel['h']] == [7, 100, 26, 48, 134] and sel['title'] and len(set(r['y'] for r in rs)) == 2, [sel['cols'], sel['w'], sel['x0'], sel['y0'], sel['h']])
-    check('RED all 13 cards inside the 800-wide menu, none overlapping, all above the name line (y 348) and controls', not sel['ov'] and all(r['x'] >= 0 and r['x'] + r['w'] <= 800 and r['y'] + r['h'] < 340 for r in rs), [sel['ov'], max(r['y'] + r['h'] for r in rs)])
+    check('RED all 14 cards inside the 800-wide menu, none overlapping, all above the name line (y 348) and controls', not sel['ov'] and all(r['x'] >= 0 and r['x'] + r['w'] <= 800 and r['y'] + r['h'] < 340 for r in rs), [sel['ov'], max(r['y'] + r['h'] for r in rs)])
     card_txt = [(t, w, x) for (t, w, x, y) in sel['texts'] if 40 < y < 335]
     spill = [t for (t, w, x) in card_txt if w > 96.01]
     check('RED every card name and role fits its 100-wide card (shrunk when needed, no spill onto neighbours)', card_txt and not spill, spill)
@@ -469,6 +546,85 @@ async def red(b, allerrs):
     await shot(pg, 'RED_akai_standing_in_level.png', "() => draw()", (0.15, 0.4, 0.5, 0.95), 3)
     allerrs += errs; await ctx.close()
 
+# ------------------------------------------------------------------ v0.4.2 butler Tetsu, 14th character (SPEC-code-042-add-tetsu.md)
+GRAY_SHA = {'spritesheet_maid_gray.png': '327b04793f9ee78879eec909e1b1dd901d22f7039ec508c4c496135c3282949d', 'spritesheet_maid_gray_run8.png': '59c545ab9afd227c492bd555bd5c33571361cb4f0201cac79b8b9b1561ad9a0b'}
+async def tetsu(b, allerrs):
+    import hashlib
+    sp = os.path.join(BUILD, 'assets', 'Spritesheets')
+    hs = {n: hashlib.sha256(open(os.path.join(sp, n), 'rb').read()).hexdigest() for n in GRAY_SHA}
+    hr = {n: hashlib.sha256(open(os.path.join(sp, n), 'rb').read()).hexdigest() for n in RED_SHA}
+    check('TETSU both approved sheets are installed next to the red sheets (sha256 327b0479..., 59c545ab...)', hs == GRAY_SHA, hs)
+    check('AKAI both approved revised sheets are installed (sha256 3250932b..., 9f02b2c1...)', hr == RED_SHA, hr)
+    ctx, pg, errs = await new_page(b, maid='gray')
+    mm = await pg.evaluate("() => [MAIDS.length, MAIDS[13], MAIDS[12].id, curMaid().id, selectedMaid, IMG.maid_gray && IMG.maid_gray.naturalWidth, IMG.maid_gray && IMG.maid_gray.naturalHeight, IMG.run8_gray && IMG.run8_gray.naturalWidth, IMG.run8_gray && IMG.run8_gray.naturalHeight]")
+    check('TETSU MAIDS entry 14 is {"id":"gray","name":"Tetsu","role":"Butler","theme":"#9fb0cc"}, after Akai; a saved "gray" selection picks him; his sheets load (1408x256, run8 1024x256)',
+          mm == [14, {'id': 'gray', 'name': 'Tetsu', 'role': 'Butler', 'theme': '#9fb0cc'}, 'red', 'gray', 13, 1408, 256, 1024, 256], mm)
+    pl = await pg.evaluate("""() => { const out = {}; (%s)(); const used = new Set(); const grab = () => { window.__spy = []; window.__spyOn = true; draw(); window.__spyOn = false; for (const q of window.__spy) if (q.k.endsWith('_gray')) used.add(q.k + ':' + q.r[0] / 128); };
+        grab(); out.stand = playerFrameName(); keys.right = true; for (let k = 0; k < 24; k++) { update(); player.x = 600; camera.x = 300; grab(); } keys.right = false; player.velX = 0;
+        keys.jumpPressed = true; keys.jump = true; update(); out.jump = playerFrameName(); grab(); keys.jump = false; for (let k = 0; k < 60; k++) update();
+        keys.attackPressed = true; update(); out.attack = playerFrameName(); grab(); for (let k = 0; k < 40; k++) update();
+        ringCount = 30; fireHomingRing(); update(); out.cast = [playerFrameName(), ringCount]; grab();
+        out.used = [...used].sort(); return out; }""" % STAGE)
+    runcells = sorted(set(u for u in pl['used'] if u.startswith('run8_gray')))
+    check('TETSU plays like Akai and the maids: stand, 8-frame run (all 8 run8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] == 'attack' and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 20 and 'maid_gray:0' in pl['used'], pl)
+    # the run uses his own run8 sheet: compare the drawn run cells with the sheet (and note it is the ninja run, like Akai)
+    sel = await pg.evaluate("""() => { gameState = 'select'; selectedMaid = 13; const rs = MAIDS.map((m, i) => selCardRect(i));
+        const texts = []; const ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push([String(t), x, y]); return ft.apply(this, arguments); }; draw(); ctx.fillText = ft;
+        return { tetsu: texts.some(t => t[0] === 'Tetsu') && texts.some(t => t[0] === 'Tetsu  \u2014  Butler'), gray: texts.filter(t => /gray/i.test(t[0])).map(t => t[0]), title: texts.some(t => t[0] === 'CHOOSE YOUR MAID'),
+          n: rs.length, cols: SEL_COLS, rows: new Set(rs.map(r => r.y)).size, last: rs[13], akai: rs[12], x6: rs[6].x }; }""")
+    check('TETSU select screen shows "Tetsu" (card and name line "Tetsu — Butler"), never the text "Gray"; title stays CHOOSE YOUR MAID', sel['tetsu'] and not sel['gray'] and sel['title'], sel)
+    check('TETSU 14 cards fill the 7x2 grid exactly (Tetsu bottom-right, last column, next to Akai)', sel['n'] == 14 and sel['cols'] == 7 and sel['rows'] == 2 and sel['last']['x'] == sel['akai']['x'] + sel['akai']['w'] + 8 and sel['last']['y'] == sel['akai']['y'] and sel['last']['x'] == sel['x6'], sel)
+    nav = await pg.evaluate("""() => { const ev = (k) => handleSelectKey({ key: k, preventDefault() {} }); const out = {};
+        // arrow keys: from card 0, Right 14 times visits every card and returns to 0; Left likewise
+        selectedMaid = 0; const rr = []; for (let k = 0; k < 14; k++) { ev('ArrowRight'); rr.push(selectedMaid); } out.right = rr;
+        const ll = []; for (let k = 0; k < 14; k++) { ev('ArrowLeft'); ll.push(selectedMaid); } out.left = ll;
+        const ud = []; for (let i = 0; i < 14; i++) { selectedMaid = i; ev('ArrowDown'); const d = selectedMaid; selectedMaid = i; ev('ArrowUp'); ud.push([i, d, selectedMaid]); } out.ud = ud;
+        return out; }""")
+    rr, ll, ud = nav['right'], nav['left'], nav['ud']
+    check('TETSU arrow keys reach all 14 cards with no wrap gaps: Right cycles 1..13,0; Left cycles 13..0; Down/Up move by 7 within the grid (top row <-> bottom row, same column)',
+          rr == list(range(1, 14)) + [0] and ll == list(range(13, -1, -1)) and all(d == (i + 7) % 14 and u == (i - 7) % 14 for i, d, u in ud), nav)
+    # mouse and touch: tap each card centre (first tap selects), all 14 reachable
+    mouse, touch = [], []
+    cdp = await ctx.new_cdp_session(pg)
+    for i in range(14):
+        pt = await pg.evaluate("(i) => { gameState = 'select'; selectedMaid = (i + 1) % 14; const r = selCardRect(i); return menuToClient(r.x + r.w / 2, r.y + r.h / 2); }", i)
+        await pg.mouse.click(pt['x'], pt['y']); mouse.append(await pg.evaluate("() => [selectedMaid, gameState]"))
+    for i in range(14):
+        pt = await pg.evaluate("(i) => { gameState = 'select'; selectedMaid = (i + 1) % 14; const r = selCardRect(i); return menuToClient(r.x + r.w / 2, r.y + r.h / 2); }", i)
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': pt['x'], 'y': pt['y']}]})
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        touch.append(await pg.evaluate("() => [selectedMaid, gameState]"))
+    check('TETSU mouse clicks reach all 14 cards', [m[0] for m in mouse] == list(range(14)) and all(m[1] == 'select' for m in mouse), mouse)
+    check('TETSU touch taps reach all 14 cards', [m[0] for m in touch] == list(range(14)) and all(m[1] == 'select' for m in touch), touch)
+    await shot(pg, 'TETSU_select_screen_14_cards_tetsu.png', "() => { gameState = 'select'; selectedMaid = 13; draw(); }", (0.0, 0.0, 1.0, 1.0), 2)
+    allerrs += errs; await ctx.close()
+    # old saves: every id at index 0-12 still loads the same maid
+    saved = {}
+    for i, m in enumerate(TWELVE + ['red']):
+        ctx, pg, errs = await new_page(b, maid=m); saved[m] = await pg.evaluate("() => [selectedMaid, curMaid().id]"); allerrs += errs; await ctx.close()
+    check('TETSU old saves for maid index 0-12 (all 12 maids and Akai) still load the same maid', saved == {m: [i, m] for i, m in enumerate(TWELVE + ['red'])}, saved)
+    # in game: mid-run and attack
+    ctx, pg, errs = await new_page(b, maid='gray')
+    await pg.evaluate("""() => { %s freshFolderStart(0, null); (%s)(); gameState = 'playing'; player.x = 900; player.y = world.groundY - player.height; player.onGround = true; player.invulnTimer = 0; patrollers.length = 0; brutes.length = 0; flyers.length = 0;
+        player.y = world.groundY - player.height; player.velY = 0; player.onGround = true; keys.right = true; for (let k = 0; k < 30; k++) { update(); player.y = world.groundY - player.height; player.velY = 0; player.onGround = true; camera.x = player.x - 288; } }""" % (CLEAN, STAGE))
+    fr = await pg.evaluate("() => [curMaid().id, player.onGround, Math.abs(player.velX) > 0]")
+    check('TETSU (screenshot setup) Tetsu is running in the level', fr == ['gray', True, True], fr)
+    await shot(pg, 'TETSU_mid_run_in_game.png', "() => draw()", (0.15, 0.4, 0.6, 0.95), 3)
+    await pg.evaluate("() => { keys.right = false; player.velX = 0; player.y = world.groundY - player.height; player.velY = 0; player.onGround = true; keys.attackPressed = true; update(); for (let k = 0; k < 3; k++) { update(); player.y = world.groundY - player.height; player.onGround = true; } }")
+    fa = await pg.evaluate("() => playerFrameName()")
+    check('TETSU (screenshot setup) Tetsu is attacking', fa == 'attack', fa)
+    await shot(pg, 'TETSU_attacking.png', "() => draw()", (0.15, 0.4, 0.6, 0.95), 3)
+    allerrs += errs; await ctx.close()
+    # Akai screenshots: select card, mid-run, standing
+    ctx, pg, errs = await new_page(b, maid='red')
+    await shot(pg, 'AKAI_select_card.png', "() => { gameState = 'select'; selectedMaid = 12; draw(); }", (0.0, 0.0, 1.0, 1.0), 2)
+    await pg.evaluate("""() => { %s freshFolderStart(0, null); (%s)(); gameState = 'playing'; player.x = 900; player.y = world.groundY - player.height; player.onGround = true; player.invulnTimer = 0; patrollers.length = 0; brutes.length = 0; flyers.length = 0;
+        player.y = world.groundY - player.height; player.velY = 0; player.onGround = true; keys.right = true; for (let k = 0; k < 30; k++) { update(); player.y = world.groundY - player.height; player.velY = 0; player.onGround = true; camera.x = player.x - 288; } }""" % (CLEAN, STAGE))
+    await shot(pg, 'AKAI_mid_run_in_game.png', "() => draw()", (0.15, 0.4, 0.6, 0.95), 3)
+    await pg.evaluate("() => { keys.right = false; player.velX = 0; for (let k = 0; k < 30; k++) { update(); player.y = world.groundY - player.height; player.velY = 0; player.onGround = true; } }")
+    await shot(pg, 'AKAI_standing_in_level.png', "() => draw()", (0.15, 0.4, 0.6, 0.95), 3)
+    allerrs += errs; await ctx.close()
+
 async def main():
     static()
     srv = serve(BUILD, PORT); await asyncio.sleep(1)
@@ -476,7 +632,7 @@ async def main():
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--autoplay-policy=no-user-gesture-required'])
             allerrs = []
-            for fn in (a2, a3, shots_misc, menu, platbits, red):
+            for fn in (a2, a3, shots_misc, menu, platbits, red, tetsu):
                 try: await fn(b, allerrs)
                 except Exception as e: check('%s ran without a test error' % fn.__name__, False, repr(e)[:600])
             check('no page errors in any v0.4.2 page', not allerrs, allerrs[:5])

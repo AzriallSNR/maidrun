@@ -58,7 +58,7 @@ async def main():
             if not d: bad.append((e['i'],'not drawn')); continue
             x,y,w,h=d; figTop=y+h*0.41; figBottom=y+h*0.99; figL=x+w*0.2; figR=x+w*0.8
             if not (figL>=c['x'] and figR<=c['x']+c['w'] and figTop>=c['y'] and figBottom<=c['y']+c['h']-26): bad.append((e['i'],d,c))
-        check('select_cards_figure_inside_card_all_13', not bad and len(r)==13, bad[:2])   # v0.4.2: 12 maids + butler Akai
+        check('select_cards_figure_inside_card_all_14', not bad and len(r)==14, bad[:2])   # v0.4.2: 12 maids + butlers Akai and Tetsu
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(2600)
         # ---------- scale + hitbox + ground alignment ----------
         await pg.evaluate("() => { groundSegments.length=0; (typeof platforms!=='undefined') && (platforms.length=0); groundSegments.push({x:-1000,width:100000}); patrollers.length=0; brutes.length=0; flyers.length=0; rings.length=0; powerups.length=0; lastGenX=1e9; keys.left=keys.right=false; player.velX=0; player.x=5000; player.velY=0; player.y=world.groundY-player.height; player.onGround=true; }")

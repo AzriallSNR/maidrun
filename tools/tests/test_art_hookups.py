@@ -71,7 +71,7 @@ async def d1(b, allerrs):
         const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 1024, 256).data;
         const cells = []; for (let k = 0; k < 8; k++) { let n = 0; for (let y = 0; y < 256; y += 2) for (let x = k * 128; x < k * 128 + 128; x += 2) if (d[(y * 1024 + x) * 4 + 3] > 40) n++; cells.push(n); }
         return [m.id, im.naturalWidth, im.naturalHeight, cells]; })""")
-    check('D1 all 13 characters (12 maids + v0.4.2 butler Red) have an 8-frame run sheet loaded (1024x256) with 8 non-empty cells', len(info) == 13 and info[12][0] == 'red' and all(i[1] == 1024 and i[2] == 256 and min(i[3]) > 500 for i in info), [(i[0], i[1], min(i[3]) if i[3] else 0) for i in info])
+    check('D1 all 14 characters (12 maids + v0.4.2 butlers Akai and Tetsu) have an 8-frame run sheet loaded (1024x256) with 8 non-empty cells', len(info) == 14 and info[12][0] == 'red' and all(i[1] == 1024 and i[2] == 256 and min(i[3]) > 500 for i in info), [(i[0], i[1], min(i[3]) if i[3] else 0) for i in info])
     seq = await pg.evaluate("""() => { (%s)(); keys.right = true; const names = []; for (let k = 0; k < 160; k++) { update(); player.x = 600; camera.x = 300; names.push(playerFrameName()); } keys.right = false; return names; }""" % STAGE)
     order = []
     for n in seq[30:]:
