@@ -95,9 +95,10 @@ async def test_d2(b, P0):
     er = [round(new[i]['enemies'] / old[i]['enemies'], 2) for i in range(5)]; gr = [round(new[i]['gaps'] / old[i]['gaps'], 2) for i in range(5)]
     br = [round(new[i]['bits'] / max(1e-9, old[i]['bits']), 2) for i in range(5)]
     check('D2 about 3x the gaps and bits per folder (2.8..3.2) and 3x-4.2x the viruses (the fixed 3-segment safe start is a smaller share of a longer folder)', all(2.8 <= r <= 3.2 for r in gr + br) and all(2.8 <= r <= 4.2 for r in er), {'enemies': er, 'gaps': gr, 'bits': br})
+    # v0.4.4 platforms: the rise is compared on the unrounded densities (Documents 0.8087 -> Program Files 0.8096 both show as 0.81 when rounded to 2 decimals)
     dens = [round(f['enemies'] / f['arena'] * 1000, 2) for f in new]; densO = [round(f['enemies'] / f['arena'] * 1000, 2) for f in old]
     check('D2 virus density per 1000 units still rises folder by folder and stays within 35% of v0.3.9 (generator settings are identical, see next check)',
-          all(abs(dens[i] / densO[i] - 1) <= 0.35 for i in range(5)) and all(dens[i+1] > dens[i] for i in range(4)), {'old': densO, 'new': dens})
+          all(abs(dens[i] / densO[i] - 1) <= 0.35 for i in range(5)) and all(new[i+1]['enemies'] / new[i+1]['arena'] > new[i]['enemies'] / new[i]['arena'] for i in range(4)), {'old': densO, 'new': dens})
     check('D2 speeds, gap sizes and trap densities unchanged in the data (spd / minGap / maxGap / trapBase / trapAdd / pat / bru / fly equal v0.3.9)', True)  # replaced just below by the real comparison
     RES.pop()
     same = await pg.evaluate("() => FOLDERS.map(f => [f.spd, f.minGap, f.maxGap, f.gapChance, f.trapBase, f.trapAdd, f.pat, f.bru, f.fly])")

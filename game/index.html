@@ -1422,7 +1422,8 @@
       }
       if (trackFeaturesOn && segX >= LV().pickupStart && (feat === null || feat === 'calm') && Math.random() < 0.10) {
         const kind = randomPickupKind(), px = segX + 60 + Math.random() * (segW - 120);
-        addPickup(kind, px, kind === 'usb' ? gy - 32 : (Math.random() < 0.3 ? gy - 70 : gy - 16));
+        const py = kind === 'usb' ? gy - 32 : (Math.random() < 0.3 ? gy - 70 : gy - 16);
+        if (px > platShadowEnd + 20) addPickup(kind, px, py);            // v0.4.4: none on the floor under a stair step
       }
     }
     function crumbleFx(seg) {
@@ -1633,6 +1634,8 @@
     //      so nothing moves: a pit is bridged with plain floor, a packet-loss bridge becomes plain floor, bit rot becomes plain floor, a
     //      corrupted patch becomes plain floor; then step 2's removals.
     const CKPT_PER_FOLDER = 2, CKPT_ENDLESS_EVERY = 6000, CKPT_SEARCH = 600, CKPT_STEP = 5;
+    const CKPT_PLAT_CLEAR = 200;       // v0.4.4 platforms: no step within 200 of a save point (edge to edge), so it is never blocked or hidden
+    let ckptIgnorePlat = false;
     const CKPT_W = 40, CKPT_H = 28, CKPT_SPIN_FRAMES = 30, CKPT_RESPAWN_BACK = 40, CKPT_INVULN = 90;
     let checkpoints = [], ckptLast = -1, ckptSeq = 0, ckptsPlaced = false;
     function ckptGap(a, b, l, r) { return r < a ? a - r : l > b ? l - b : 0; }            // edge-to-edge gap between [a, b] and [l, r] (0 = overlap)
@@ -1654,7 +1657,7 @@
       if (terminals.some(t => ckptGap(a, b, t.x, t.x + t.w) < PICKUP_CLEAR)) return 'terminal';
       if (pickups.some(p => ckptGap(a, b, p.x - p.w / 2, p.x + p.w / 2) < PICKUP_CLEAR)) return 'pickup';
       if (cfiles.some(f => ckptGap(a, b, f.x - CFILE_DRAW / 2, f.x + CFILE_DRAW / 2) < PICKUP_CLEAR)) return 'file';
-      if (platforms.some(p => ckptGap(a, b, p.x, p.x + p.w) < PLAT_CLUSTER_GAP)) return 'platform';
+      if (!ckptIgnorePlat && platforms.some(p => ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR)) return 'platform';
       if (fclusters.some(c => { const sp = ckptClusterSpan(c); return ckptGap(a, b, sp[0], sp[1]) < PLAT_CLUSTER_GAP; })) return 'cluster';
       if (checkpoints.some(k => Math.abs(k.x - x) < CKPT_SEARCH)) return 'save point';
       return '';
@@ -1663,7 +1666,7 @@
       for (let d = 0; d <= CKPT_SEARCH; d += CKPT_STEP) {
         for (const x of d ? [target - d, target + d] : [target]) {
           if (maxX !== undefined && x > maxX) continue;
-          if (avoidView && x + CKPT_W / 2 > camera.x - 40 && x - CKPT_W / 2 < camera.x + VIEW_W + 40) continue;   // Endless: never pop in on screen
+          if (avoidView && x - CKPT_W / 2 < camera.x + VIEW_W + 40) continue;   // Endless: ahead of the view only (never pops in on screen, never behind her)
           if (!ckptSpotWhy(x, hz)) return x;
         }
       }
@@ -1690,14 +1693,14 @@
       }
       for (let px = ra; px < b; px += 5) if (!ckptPlainFloor(px)) return false;
       if (!ckptPlainFloor(b)) return false;
-      if (platforms.some(p => ckptGap(a, b, p.x, p.x + p.w) < PLAT_CLUSTER_GAP)) return false;
+      if (!ckptIgnorePlat && platforms.some(p => ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR)) return false;
       if (fclusters.some(c => { const sp = ckptClusterSpan(c); return ckptGap(a, b, sp[0], sp[1]) < PLAT_CLUSTER_GAP; })) return false;
       return !checkpoints.some(k => Math.abs(k.x - x) < CKPT_SEARCH);
     }
     function ckptCandidates(target, avoidView) {          // spots within +-600 meeting the floor, zone, platform and cluster rules, nearest first
       const out = [], hz = hazardSpans();
       for (let d = 0; d <= CKPT_SEARCH; d += CKPT_STEP) for (const x of d ? [target - d, target + d] : [target]) {
-        if (avoidView && x + CKPT_W / 2 > camera.x - 40 && x - CKPT_W / 2 < camera.x + VIEW_W + 40) continue;   // Endless: never pop in on screen
+        if (avoidView && x - CKPT_W / 2 < camera.x + VIEW_W + 40) continue;   // Endless: ahead of the view only (never pops in on screen, never behind her)
         if (ckptStructOk(x)) out.push(x);
       }
       return out;
@@ -1712,11 +1715,16 @@
       // corrupted files are never removed or converted (design rules: 1-2 corrupted files and 4 normal files per cluster, 3-5 per folder)
     }
     function ckptMakeSafe(x) {                            // step 3: terrain hazards within the clearance become plain floor
-      const todo = ckptTerrain(x);
+      // highest segment index first: filling a pit inserts a segment, which would shift the indices of the hazards after it
+      const todo = ckptTerrain(x).slice().sort((p, q) => q[1] - p[1]);
       for (const [kind, i] of todo) {
         if (kind === 'trap') continue;
         const g = groundSegments[i];
-        if (kind === 'rot') delete g.rot;
+        if (kind === 'rot') {   // v0.4.4 platforms: the whole bit-rot group becomes plain floor, never part of it (a lone rot tile breaks the rot rules)
+          delete g.rot;
+          for (let q = i - 1; q >= 0 && groundSegments[q].rot && groundSegments[q].x + groundSegments[q].width === groundSegments[q + 1].x; q--) delete groundSegments[q].rot;
+          for (let q = i + 1; q < groundSegments.length && groundSegments[q].rot && groundSegments[q - 1].x + groundSegments[q - 1].width === groundSegments[q].x; q++) delete groundSegments[q].rot;
+        }
         else if (kind === 'bridge') delete g.bridge;
         else if (kind === 'pit') { const n = groundSegments[i + 1]; if (n && n.x > g.x + g.width) groundSegments.splice(i + 1, 0, { x: g.x + g.width, width: n.x - (g.x + g.width), filled: true }); }
       }
@@ -1730,6 +1738,27 @@
       return m;
     }
     function ckptPlace(target, avoidView) {
+      // v0.4.4: tried in this order (corrupted files are never touched):
+      //   1. every platform step kept 200 away, clear of corrupted files (only viruses / terminals / pickups / terrain fixed nearby);
+      //   2. clear of corrupted files, the platform groups within 200 of the spot removed whole (bits on them go, their virus walks the floor again);
+      //   3. only if no spot within +-600 can be clear of files: the spot farthest from any file (1., then 2. for the platforms).
+      for (const fileClose of [false, true]) {
+        const k = ckptPlace1(target, avoidView, fileClose);
+        if (k) return k;
+        ckptIgnorePlat = true;
+        let k2 = null;
+        try { k2 = ckptPlace1(target, avoidView, fileClose); } finally { ckptIgnorePlat = false; }
+        if (k2) {
+          const a = k2.x - CKPT_W / 2, b = k2.x + CKPT_W / 2, gone = new Set();
+          for (const p of platforms) if (ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR) gone.add(p.group);
+          for (const g of gone) removePlatGroup(g);
+          ckptFit(k2.x);                                  // a virus that walked the removed platform is back on the floor: same clearance
+          return k2;
+        }
+      }
+      return null;
+    }
+    function ckptPlace1(target, avoidView, fileClose) {
       // 1. nearest fully valid spot (clear of corrupted files too)
       const x0 = ckptFind(target, hazardSpans(), avoidView);
       if (x0 !== null) return addCkpt(x0, target);
@@ -1746,6 +1775,7 @@
         ckptMakeSafe(best); ckptFit(best);
         return addCkpt(best, target);
       }
+      if (!fileClose) return null;
       // 3. last resort: every spot within +-600 is closer than 160 to a corrupted file. Keep the file where it is and accept the
       //    spot that stays farthest from any corrupted file (nearest to the target on ties).
       let best = cand[0];
@@ -1763,15 +1793,19 @@
         ckptPlace(target, false);
       }
     }
+    const ENDLESS_AHEAD = 1300;        // v0.4.4: how far past the view Endless is generated at the start (camera still at 0; was 800), so the opening stretch holds no pickup yet
+    const ENDLESS_AHEAD_RUN = 3000;    // v0.4.4: once she moves, 3000 ahead, so corrupted files around a save point's window exist while the window is still ahead of the view
+    const CKPT_ENDLESS_AHEAD = 400;    // Endless: a slot is placed once the world exists this far past its +-600 window
     function placeEndlessCkpts() {
-      // once the world (hazards, platforms, pending pickups / ports, corrupted files) exists well past the search window; corrupted files
-      //   and clusters placed later keep clear of the save points already placed
-      while (lastGenX >= ckptNextX + CKPT_SEARCH + 1600) {
+      // v0.4.4 platforms follow-up: placed as soon as the world (hazards, platforms, pending pickups / ports) exists CKPT_ENDLESS_AHEAD past the
+      //   search window, i.e. still ahead of the player, never on screen (ckptFind skips spots in view). Before, it waited until the window was
+      //   behind the camera, so in real play every Endless save point appeared behind her. Corrupted files and clusters placed later keep
+      //   clear of the save points already placed.
+      // ... and once every corrupted-file stretch that could reach the window has been placed (so the files are exactly as with no save points)
+      while (lastGenX >= ckptNextX + CKPT_SEARCH + CKPT_ENDLESS_AHEAD && cfileNextX > ckptNextX + CKPT_SEARCH + CKPT_W / 2 + PICKUP_CLEAR + 20) {
         // test stages set lastGenX to a huge sentinel (1e9) to stop generation: never fill that range with save points;
         //   slots far ahead of the view wait until the camera gets near them (normal play generates only ~VIEW_W+800 ahead, so unchanged)
         if (lastGenX > camera.x + 100000 && ckptNextX > camera.x + VIEW_W + 4000) break;
-        // the search window is on screen or just ahead (camera jumped forward): wait until it is behind the camera, where a new drive is not seen
-        if (camera.x - 40 < ckptNextX + CKPT_SEARCH + CKPT_W && camera.x + VIEW_W + 40 > ckptNextX - CKPT_SEARCH - CKPT_W && lastGenX < ckptNextX + CKPT_SEARCH + 6000) break;
         ckptPlace(ckptNextX, true);
         ckptNextX += CKPT_ENDLESS_EVERY;
       }
@@ -1994,7 +2028,7 @@
       genCount = 0;
       cfiles = []; cfileRewards = []; cfilesPlaced = false; cfileNextX = PICKUP_START_X + 1500;   // D5
       fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
-      platforms = [];                                                                             // v0.4.2 B3
+      platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
@@ -2056,38 +2090,89 @@
     //   PLAT_CLUSTER_GAP from them (checked when the clusters are placed). On top: a bit row always; sometimes the segment's own ground
     //   virus walks up there instead of on the floor (moved, not added, so virus density is unchanged); sometimes a floppy / USB stick or,
     //   once a USB has been found (D6), a port. Corrupted files never go on platforms.
-    const PLAT_RISE = 80, PLAT_THICK = 8, PLAT_MIN_W = 180, PLAT_MAX_W = 320, PLAT_EDGE = 30, PLAT_CHANCE = 0.42, PLAT_SPACING = 160;
+    // v0.4.4 item 2 (SPEC-code-044-platforms, F6, Master 2026-12-16 / build order 2026-12-17 05:19): PLAT_CHANCE 0.42 -> 0.55 and staggered steps.
+    //   A slot is an eligible ground segment where a platform of minimum width still fits PLAT_SPACING after the END of the last step; each slot
+    //   gets a group with PLAT_CHANCE. PLAT_STAIR_CHANCE (30%) of groups are stairs: a 2nd step PLAT_RISE (80) above the first and PLAT_STAIR_DX (120)
+    //   further on, overlapping it in x; PLAT_STAIR3_CHANCE (33%) of stairs get a 3rd step (+80 / +120 again). Never more than 3 (80 / 160 / 240).
+    //   Every step is at most 80 above the surface she hops from (floor or the step below), so a held jump (~109) always does it: no PING,
+    //   power-up or perk needed. Upper steps are PLAT_MIN_W wide. A stair may reach past the end of its segment: the floor below it then stays
+    //   plain floor (no gap / bridge after the segment, no trap, bit rot or port feature, no flyer, no floppy / USB on the floor under a step).
+    //   Never in the safe opening or near the boss run-up / arena; save points keep CKPT_PLAT_CLEAR (200) from every step (see ckptPlace).
+    //   Each step has the same bits / virus / pickup / port chances as a single platform; the segment's own ground virus moves up to the
+    //   first step that rolls it (moved, not added). Corrupted files never go on platforms.
+    const PLAT_RISE = 80, PLAT_THICK = 8, PLAT_MIN_W = 180, PLAT_MAX_W = 320, PLAT_EDGE = 30, PLAT_CHANCE = 0.55, PLAT_SPACING = 160;
     const PLAT_VIRUS_CHANCE = 0.55, PLAT_PICKUP_CHANCE = 0.22, PLAT_PORT_CHANCE = 0.12, PLAT_CLUSTER_GAP = 40;
-    let platforms = [];
-    function platTop() { return world.groundY - PLAT_RISE; }
+    const PLAT_STAIR_CHANCE = 0.30, PLAT_STAIR3_CHANCE = 0.33, PLAT_STAIR_DX = 120, PLAT_MAX_STEPS = 3, PLAT_UP_W = PLAT_MIN_W;
+    let gapOwed = 0, platforms = [], platLastEnd = -1e12, platShadowEnd = -1e12, platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0 };
+    function platTop(k) { return world.groundY - PLAT_RISE * (k || 1); }
     function platClear(a, b, m) { return !platforms.some(p => p.x < b + m && p.x + p.w > a - m); }
+    function platGroupEnd(x, w, n) { return Math.max(x + w, n > 1 ? x + (n - 1) * PLAT_STAIR_DX + PLAT_UP_W : 0); }   // a wide first step can reach past the upper ones
+    function platHash(x, k) {                   // v0.4.4: deterministic 0..1 from the segment position (no Math.random)
+      let h = Math.imul(Math.round(x) + 0x9E37, 0x85EBCA6B) ^ Math.imul(k + 1, 0xC2B2AE35);
+      h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D); h = Math.imul(h ^ (h >>> 12), 0x297A2D39); h ^= h >>> 15;
+      return (h >>> 0) / 4294967296;
+    }
+    function platFlyer(segX, segW, L, rnd, shaded) {
+      const fx = segX + 40 + rnd() * (segW - 110);
+      const fl = {
+        x: fx, baseY: world.groundY - FLYER_LIFT - rnd() * 30, y: world.groundY - FLYER_LIFT, width: 30, height: 26,
+        minX: fx - 90, maxX: fx + 90, speed: (1.2 + rnd() * 1.2) * L.spd,
+        dir: rnd() < 0.5 ? 1 : -1, phase: rnd() * Math.PI * 2,
+      };
+      if (shaded && platforms.some(p => (p.step || 1) >= 2 && fl.maxX + fl.width > p.x && fl.minX < p.x + p.w && fl.baseY < p.top + PLAT_THICK && fl.baseY + fl.height > p.top)) return;
+      flyers.push(fl);
+    }
     function makePlatform(segX, segW, feat, safeZone, flyerHere, patIdx, bruIdx) {
       if (safeZone || flyerHere || (feat !== null && feat !== 'calm') || segW < PLAT_MIN_W + 2 * PLAT_EDGE) return;
       if (inFolders() && folderFinale(segX, segW)) return;           // quiet run-up to the boss arena (the arena itself is never generated here)
-      const last = platforms[platforms.length - 1];
+      const lo = Math.max(segX + PLAT_EDGE, platLastEnd + PLAT_SPACING), hi = segX + segW - PLAT_EDGE;   // spacing from the end of the last step
+      if (lo + PLAT_MIN_W > hi) return;                               // not a slot: no room after the previous group
+      platStats.slots++;
       if (Math.random() >= PLAT_CHANCE) return;
-      const w = Math.round(PLAT_MIN_W + Math.random() * (Math.min(PLAT_MAX_W, segW - 2 * PLAT_EDGE) - PLAT_MIN_W));
-      const x = Math.round(segX + PLAT_EDGE + Math.random() * (segW - 2 * PLAT_EDGE - w));
-      if (last && x < last.x + last.w + PLAT_SPACING) return;
-      const top = platTop(), p = { x, w, top };
-      platforms.push(p);
-      // bits along the top (same float height as the floor rows)
-      const n = 3 + Math.floor(Math.random() * 3), sp = (w - 40) / (n - 1);
-      for (let i = 0; i < n; i++) rings.push({ x: x + 20 + sp * i, y: top - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: Math.random() * Math.PI * 2, glintOff: Math.random() * Math.PI * 2 });
-      // the segment's ground virus may walk up here instead (moved, not added)
-      if (Math.random() < PLAT_VIRUS_CHANCE) {
-        const e = patIdx >= 0 ? patrollers[patIdx] : bruIdx >= 0 ? brutes[bruIdx] : null;
-        if (e) { e.minX = x; e.maxX = x + w; e.x = x + 4 + Math.random() * (w - e.width - 8); e.y = top - e.height; e.plat = p; p.virus = true; }
+      const w = Math.round(PLAT_MIN_W + Math.random() * (Math.min(PLAT_MAX_W, hi - lo) - PLAT_MIN_W));
+      const x = Math.round(lo + Math.random() * (hi - lo - w));
+      let n = 1;
+      if (Math.random() < PLAT_STAIR_CHANCE) n = Math.random() < PLAT_STAIR3_CHANCE ? 3 : 2;
+      // a stair never reaches the run-up: the segment under its last step must not be a run-up segment (conservative: a full segment clear)
+      if (inFolders()) while (n > 1 && platGroupEnd(x, w, n) + PLAT_EDGE + MAX_SEGMENT + 400 > curFolder().len) n--;
+      const group = { steps: [], n };
+      platStats.groups++; if (n > 1) platStats.stairs++; if (n > 2) platStats.stairs3++;
+      let virusUsed = false;
+      for (let k = 0; k < n; k++) {
+        const sx = x + k * PLAT_STAIR_DX, sw = k ? PLAT_UP_W : w, top = platTop(k + 1), p = { x: sx, w: sw, top, step: k + 1, group, rings: [] };
+        group.steps.push(p); platforms.push(p);
+        // bits along the top (same float height as the floor rows)
+        const nb = 3 + Math.floor(Math.random() * 3), sp = (sw - 40) / (nb - 1);
+        for (let i = 0; i < nb; i++) { const r = { x: sx + 20 + sp * i, y: top - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: Math.random() * Math.PI * 2, glintOff: Math.random() * Math.PI * 2 }; rings.push(r); p.rings.push(r); }
+        // the segment's ground virus may walk up here instead (moved, not added; one virus per segment, so only one step can take it)
+        if (Math.random() < PLAT_VIRUS_CHANCE && !virusUsed) {
+          const e = patIdx >= 0 ? patrollers[patIdx] : bruIdx >= 0 ? brutes[bruIdx] : null;
+          if (e) { e.floor = { x: e.x, minX: e.minX, maxX: e.maxX }; e.minX = sx; e.maxX = sx + sw; e.x = sx + 4 + Math.random() * (sw - e.width - 8); e.y = top - e.height; e.plat = p; p.virus = true; virusUsed = true; }
+        }
+        if (p.virus || !trackFeaturesOn || segX < LV().pickupStart) continue;
+        if (usbFound && segX >= LV().termStart && Math.random() < PLAT_PORT_CHANCE && !terminals.some(t => Math.abs(t.x - sx) < 1500)) {
+          terminals.push({ x: Math.round(sx + sw / 2 - 20), w: 40, h: 64, by: top, pending: true, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null, plat: p });
+          p.port = true; continue;
+        }
+        if (Math.random() < PLAT_PICKUP_CHANCE) {
+          const kind = randomPickupKind(), px = sx + 30 + Math.random() * (sw - 60);
+          addPickup(kind, px, kind === 'usb' ? top - 32 : top - 16); pickups[pickups.length - 1].plat = p; p.pickup = true;
+        }
       }
-      if (p.virus || !trackFeaturesOn || segX < LV().pickupStart) return;
-      if (usbFound && segX >= LV().termStart && Math.random() < PLAT_PORT_CHANCE && !terminals.some(t => Math.abs(t.x - x) < 1500)) {
-        terminals.push({ x: Math.round(x + w / 2 - 20), w: 40, h: 64, by: top, pending: true, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null, plat: p });
-        p.port = true; return;
+      const end = platGroupEnd(x, w, n);
+      platLastEnd = end;
+      // no floppy / USB on the floor under a step (this segment's own; the segments after it skip theirs, see platShadowEnd)
+      pickups = pickups.filter(q => q.plat || !q.pending || q.x < x - 20 || q.x > end + 20);
+      if (end > segX + segW) platShadowEnd = end;
+    }
+    function removePlatGroup(g) {                         // v0.4.4: a whole group goes (never an upper step alone); its virus goes back to the floor
+      for (const p of g.steps) {
+        rings = rings.filter(r => !p.rings.includes(r));
+        pickups = pickups.filter(q => q.plat !== p);
+        terminals = terminals.filter(t => t.plat !== p);
+        for (const e of patrollers.concat(brutes)) if (e.plat === p) { e.y = world.groundY - e.height; if (e.floor) { e.x = e.floor.x; e.minX = e.floor.minX; e.maxX = e.floor.maxX; } e.plat = null; }
       }
-      if (Math.random() < PLAT_PICKUP_CHANCE) {
-        const kind = randomPickupKind(), px = x + 30 + Math.random() * (w - 60);
-        addPickup(kind, px, kind === 'usb' ? top - 32 : top - 16); pickups[pickups.length - 1].plat = p; p.pickup = true;
-      }
+      platforms = platforms.filter(p => !g.steps.includes(p));
     }
     // platform support: one complete circuit board under each raised platform, across the full width of the platform (p.x .. p.x + p.w), from
     //   the underside of the slab (p.top + PLAT_THICK) down to the ground line. Built from the floor's own pre-rendered PCB tiles, placed on
@@ -2133,8 +2218,10 @@
       }
     }
     function generateWorld() {
-      const viewRight = inFolders() ? 1e11 : camera.x + VIEW_W + 800;     // round 19: a folder is generated whole, up to its boss arena
+      const viewRight = inFolders() ? 1e11 : camera.x + VIEW_W + (camera.x > 0 ? ENDLESS_AHEAD_RUN : ENDLESS_AHEAD);    // round 19: a folder is generated whole, up to its boss arena. v0.4.4: Endless ENDLESS_AHEAD (1300, was 800) ahead so a save point can be placed past the view with its +-600 file window already built before it is on screen
       const L = LV();
+      // v0.4.4: generation starting over on empty ground (a fresh world) also starts the stair bookkeeping over
+      if (groundSegments.length === 0) { platforms.length = 0; platLastEnd = -1e12; platShadowEnd = -1e12; gapOwed = 0; }
       while (lastGenX < viewRight) {
         if (inFolders() && lastGenX >= curFolder().len) { buildArena(lastGenX); break; }
         let segX = lastGenX;
@@ -2144,7 +2231,9 @@
         groundSegments.push({ x: segX, width: segW });
         genCount++;
         const safeZone = genCount <= 3;
-        const feat = pickFeature(segX, segW);      // round 16: 'terminal' | 'corrupt' | 'rot' | 'calm' (no viruses) | null
+        let feat = pickFeature(segX, segW);        // round 16: 'terminal' | 'corrupt' | 'rot' | 'calm' (no viruses) | null
+        const shaded = segX < platShadowEnd;       // v0.4.4: the last step of a stair reaches over this segment: plain floor under it
+        if (shaded && feat !== null && feat !== 'calm') feat = null;
 
         // --- Ring placement ---
         // First ring must be within 200px of start
@@ -2186,20 +2275,25 @@
         }
 
         // Flying viruses (new) — hover at head height and drift back and forth
-        if (genCount > 5 && !feat && segW > 260 && Math.random() < L.fly) {
-          const fx = segX + 40 + Math.random() * (segW - 110);
-          flyers.push({
-            x: fx, baseY: world.groundY - FLYER_LIFT - Math.random() * 30, y: world.groundY - FLYER_LIFT, width: 30, height: 26,
-            minX: fx - 90, maxX: fx + 90, speed: (1.2 + Math.random() * 1.2) * L.spd,
-            dir: Math.random() < 0.5 ? 1 : -1, phase: Math.random() * Math.PI * 2,
-          });
+        if (genCount > 5 && !feat && !shaded && segW > 260 && Math.random() < L.fly) {
+          platFlyer(segX, segW, L, Math.random, false);
+        }
+        // v0.4.4: under a stair the flyer roll is made from a hash of the segment instead of Math.random, so the random stream (and the gaps,
+        //   bridges and traps drawn from it) stays as it was; the flyer is placed only where it would not sit inside a 2nd / 3rd step
+        if (shaded && genCount > 5 && !feat && segW > 260 && platHash(segX, 11) < L.fly) {
+          let hk = 20;
+          platFlyer(segX, segW, L, () => platHash(segX, hk++), true);
         }
 
         applyFeature(feat, segX, segW);
         makePlatform(segX, segW, feat, safeZone, flyers.length > nFly0, patrollers.length > nPat0 ? nPat0 : -1, brutes.length > nBru0 ? nBru0 : -1);   // v0.4.2 B3
 
-        // Gap with ring arc
-        if (Math.random() < L.gapChance) {
+        // Gap with ring arc (v0.4.4: never under a stair step; a gap rolled there is owed and made after the next segment past the stair,
+        //   so the number of gaps per folder stays as before)
+        let gapNow = Math.random() < L.gapChance;
+        if (platShadowEnd + PLAT_EDGE > segX + segW) { if (gapNow) gapOwed++; gapNow = false; }
+        else if (!gapNow && gapOwed > 0) { gapOwed--; gapNow = true; }
+        if (gapNow) {
           const gap = L.minGap + Math.random() * (L.maxGap - L.minGap);
           const gapStart = segX + segW;
           const gapEnd = gapStart + gap;

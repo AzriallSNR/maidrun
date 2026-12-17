@@ -139,12 +139,13 @@ SWEEP = r'''
       if ((BRIDGE_SOLID+BRIDGE_WARN)*WALK_SPEED < s.width+player.width+40) bad('s'+seed,'bridge window too short');
       hz.push([s.x,s.x+s.width,'bridge']); }
     hz.sort((a,b)=>a[0]-b[0]); for (let i=1;i<hz.length;i++){ const d=hz[i][0]-hz[i-1][1]; o.minHazardSpacing=Math.min(o.minHazardSpacing,d); if (d<300) bad('s'+seed,'hazards too close '+hz[i-1][2]+'>'+hz[i][2]+' '+d); }
-    for (const t of terminals){ o.terminals++; o.first.terminal=Math.min(o.first.terminal,t.x);
-      if (!segs.some(g=>!g.bridge && !g.rot && g.x<=t.x-8 && g.x+g.width>=t.x+t.w+8)) o.terminalsNoGround++;
+    for (const t of terminals){ if (t.pending && lastGenX < t.x + t.w + 400) continue;   // v0.4.4: Endless is generated further ahead, so a platform port at the frontier is still pending (its trap / virus clearance is checked once the world exists 400 past it)
+      o.terminals++; o.first.terminal=Math.min(o.first.terminal,t.x);
+      if (!segs.some(g=>!g.bridge && !g.rot && g.x<=t.x-8 && g.x+g.width>=t.x+t.w+8) && !(t.plat && platforms.some(q => q === t.plat && t.x >= q.x - 1 && t.x + t.w <= q.x + q.w + 1 && Math.abs(t.by - q.top) < 1))) o.terminalsNoGround++;   // v0.4.4 platforms: a port on a step stands on that step (which may span two touching floor segments)
       if (hz.some(([a,b])=>b>t.x-300 && a<t.x+t.w+300)) bad('s'+seed,'terminal near trap '+t.x);
       if (nearEnemy(t.x,t.x+t.w,100)) bad('s'+seed,'terminal near virus '+t.x); }
     for (const p of pickups){ if(p.kind==='floppy') o.floppy++; else o.usb++; o.first.pickup=Math.min(o.first.pickup,p.x);
-      const rise=gy-p.y; if (rise - p.h/2 > apex + player.height - 10) o.unreachablePickups++;
+      const rise=gy-p.y; if (rise - p.h/2 > apex + player.height - 10 && !platforms.some(q => p.x >= q.x && p.x <= q.x + q.w && p.y < q.top && q.top - p.y <= apex + player.height)) o.unreachablePickups++;   // v0.4.4 platforms: a pickup on a platform step is reached from that step (each step is 80 above the one below)
       if (p.kind==='usb' && Math.abs(p.y-(gy-32))<0.01){ const bottom=rise-p.h/2; o.usbHover=[Math.min(o.usbHover[0],bottom), Math.max(o.usbHover[1],bottom)]; } }
     const cnt=(a,b)=>hz.filter(h=>h[0]>=a && h[0]<b).length;
     if (seed%2){ o.density.early0+=cnt(6000,20000); o.density.late0+=cnt(46000,60000); } else { o.density.early6+=cnt(6000,20000); o.density.late6+=cnt(46000,60000); }

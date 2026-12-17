@@ -331,7 +331,8 @@ PGEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F
   for (let i = 0; i < 5; i++) for (let s = 1; s <= n; s++) { Math.random = mul(s * 3571 + i * 17); folderIdx = i; resetWorld(0); usbFound = (s % 2 === 0); bitEra = 0; trackFeaturesOn = true; lastGenX = 0; generateWorld();
     const gy = world.groundY, segs = groundSegments.slice().sort((a, b) => a.x - b.x), safeEnd = segs.length > 2 ? segs[2].x + segs[2].width : 0;
     out.push({ i, plats: platforms.map(p => ({ x: p.x, w: p.w, rise: gy - p.top,
-      solid: segs.some(g => !g.rot && !g.bridge && !g.arena && p.x >= g.x && p.x + p.w <= g.x + g.width),
+      solid: (() => { for (let x = p.x; x <= p.x + p.w; x += 5) if (!segs.some(g => !g.rot && !g.bridge && !g.arena && x >= g.x && x <= g.x + g.width)) return false; return true; })(),   // v0.4.4: continuous plain floor (a stair step may reach over the next, gap-free segment)
+      below: platforms.some(q => q !== p && Math.abs(q.top - (p.top + 80)) < 0.01 && Math.abs(q.x - (p.x - 120)) < 0.01),   // v0.4.4 stairs: the step below this one
       safe: p.x < safeEnd, arena: !!arenaX && p.x + p.w > arenaX - 1,
       bits: rings.filter(r => !r.collected && r.x >= p.x && r.x <= p.x + p.w && Math.abs(r.y - (p.top - RING_FLOAT - RING_SIZE / 2)) < 0.01).length,
       virus: patrollers.concat(brutes).filter(e => e.plat === p && e.y + e.height === p.top && e.minX >= p.x && e.maxX <= p.x + p.w).length,
@@ -365,7 +366,8 @@ async def platbits(b, allerrs):
     g = await pg.evaluate(PGEN, [16])
     pl = [p for r in g for p in r['plats']]
     check('B3 platforms are generated in folder mode (80 folders)', len(pl) >= 80 and all(r['plats'] for r in g), [len(pl), min(len(r['plats']) for r in g)])
-    check('B3 every platform surface is 80 above the ground and 180-320 long', all(p['rise'] == 80 and 180 <= p['w'] <= 320 for p in pl), [p for p in pl if not (p['rise'] == 80 and 180 <= p['w'] <= 320)][:3])
+    # v0.4.4 platforms spec (F6): stairs add steps 160 and 240 up, each 80 above (and +120 from) the step below; single platforms / first steps stay at 80
+    check('B3 every platform surface is 80 above the ground (v0.4.4: or 160 / 240 with the step below it) and 180-320 long', all((p['rise'] == 80 or (p['rise'] in (160, 240) and p['below'])) and 180 <= p['w'] <= 320 for p in pl), [p for p in pl if not ((p['rise'] == 80 or (p['rise'] in (160, 240) and p['below'])) and 180 <= p['w'] <= 320)][:3])
     check('B3 the floor under every platform is solid (no gap, bridge or bit rot): she can run underneath', all(p['solid'] for p in pl), [p for p in pl if not p['solid']][:3])
     check('B3 none in the 3-segment safe opening, none in a boss arena', not any(p['safe'] or p['arena'] for p in pl))
     check('B3 every platform carries bits', all(p['bits'] >= 3 for p in pl), min(p['bits'] for p in pl))
@@ -461,7 +463,7 @@ async def platbits(b, allerrs):
               const c = at(withB, wx, wy); sums[0] += c[0]; sums[1] += c[1]; sums[2] += c[2]; ns++; }
             n++; cols.push(+(hit / m).toFixed(2)); if (hit / m >= 0.45) covered++; }   // dark chip bodies can match a dark background pixel; a missing column (narrow strip) changes ~0
           // nothing of the support outside the platform span (a little margin for the outline)
-          let outside = 0; for (const wx of [p.x - 30, p.x - 12, p.x + p.w + 12, p.x + p.w + 30]) for (let fy = 0.1; fy < 0.95; fy += 0.1) if (diff(at(withB, wx, y0 + h * fy), at(noB, wx, y0 + h * fy)) > 12) outside++;
+          let outside = 0; for (const wx of [p.x - 30, p.x - 12, p.x + p.w + 12, p.x + p.w + 30]) if (!platforms.some(q => q !== p && wx >= q.x - 30 && wx <= q.x + q.w + 30)) for (let fy = 0.1; fy < 0.95; fy += 0.1) if (diff(at(withB, wx, y0 + h * fy), at(noB, wx, y0 + h * fy)) > 12) outside++;
           // floor bits and a floor virus in front of the board
           const bx = p.x + p.w * 0.3, vx = p.x + p.w * 0.65;
           rings.push({ x: bx, y: gy - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: 0, glintOff: 0 });
@@ -494,7 +496,7 @@ async def platbits(b, allerrs):
     check('B3 support: the full board is not solid, running along the floor passes through it', bd['run'][0] is False and bd['run'][1] is True, bd['run'])
     allerrs += errs; await ctx.close()
     ctx, pg, errs = await new_page(b, mode='endless')
-    en = await pg.evaluate("() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 60000; cx += 500) { camera.x = cx; generateWorld(); cleanupWorld(); } return [platforms.length, platforms.every(p => world.groundY - p.top === 80), groundSegments[0].x, rings.some(r => r.x < 2000)]; }")
+    en = await pg.evaluate("() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 60000; cx += 500) { camera.x = cx; generateWorld(); cleanupWorld(); } return [platforms.length, platforms.every(p => world.groundY - p.top === 80 || platforms.some(q => q.top === p.top + 80 && q.x === p.x - 120)), groundSegments[0].x, rings.some(r => r.x < 2000)]; }")   # v0.4.4: stair steps 160 / 240 have the step below
     check('B3 Endless gets platforms too, and its ground behind the camera is kept (first segment still at 0)', en[0] >= 10 and en[1] and en[2] == 0 and en[3], en)
     allerrs += errs; await ctx.close()
 

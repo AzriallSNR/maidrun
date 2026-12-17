@@ -151,10 +151,10 @@ SWEEP = r'''
     for (let i=1;i<hz.length;i++){ const d=hz[i][0]-hz[i-1][1]; o.minHazardSpacing=Math.min(o.minHazardSpacing,d); if (d<300) bad('f'+fi+'s'+seed,'hazards too close '+d); }
     if (hz.some(h=>h[1] > A.x - 200)) bad('f'+fi+'s'+seed,'hazard at the arena door');
     for (const t of terminals){ o.terminals++;
-      if (!segs.some(g=>!g.bridge && !g.rot && !g.arena && g.x<=t.x-8 && g.x+g.width>=t.x+t.w+8)) o.terminalsNoGround++;
+      if (!segs.some(g=>!g.bridge && !g.rot && !g.arena && g.x<=t.x-8 && g.x+g.width>=t.x+t.w+8) && !(t.plat && platforms.some(q => q === t.plat && t.x >= q.x - 1 && t.x + t.w <= q.x + q.w + 1 && Math.abs(t.by - q.top) < 1))) o.terminalsNoGround++;   // v0.4.4 platforms: a port on a step stands on that step
       if (hz.some(([a,b])=>b>t.x-300 && a<t.x+t.w+300)) bad('f'+fi+'s'+seed,'terminal near trap '+t.x);
       if (nearEnemy(t.x,t.x+t.w,100)) bad('f'+fi+'s'+seed,'terminal near virus '+t.x); }
-    for (const p of pickups){ o.pickups++; const rise=gy-p.y; if (rise - p.h/2 > apex + player.height - 10) o.unreachablePickups++; }
+    for (const p of pickups){ o.pickups++; const rise=gy-p.y; if (rise - p.h/2 > apex + player.height - 10 && !platforms.some(q => p.x >= q.x && p.x <= q.x + q.w && p.y < q.top && q.top - p.y <= apex + player.height)) o.unreachablePickups++; }   // v0.4.4 platforms: a pickup on a platform step is reached from that step
   }
   Math.random=realRandom; bitEra=0; folderIdx=0;
   return o;
@@ -335,7 +335,7 @@ async def test_endless(b):
         groundSegments.length=0; groundSegments.push({x:-1000,width:400000}); lastGenX=1e9; player.x=60; let k=0; for (let i=0;i<1500;i++){ keys.right=true; update(); player.invulnTimer=99999; } keys.right=false;
         return [gameMode, arenaX, groundSegments.some(g=>g.arena), arenaLocked, !!boss, Math.round(player.x), folderStats === null || gameMode==='endless']; }""")
     check('Endless: no folders, no arena, no boss however far she runs', r[0] == 'endless' and r[1] == 0 and not r[2] and not r[3] and not r[4] and r[5] > 12000, r)
-    r = await pg.evaluate("""() => { resetWorld(0); camera.x = 0; lastGenX = 0; generateWorld(); const a = lastGenX; camera.x = 50000; generateWorld(); return [a < 3000, lastGenX > 50000, LV().gapChance === GAP_CHANCE, LV().trapStart === TRAP_START_X, LV().pat]; }""")
+    r = await pg.evaluate("""() => { resetWorld(0); camera.x = 0; lastGenX = 0; generateWorld(); const a = lastGenX; camera.x = 50000; generateWorld(); return [a < 3000 + 600,  /* v0.4.4: Endless starts 1300 ahead of the view instead of 800 */ lastGenX > 50000, LV().gapChance === GAP_CHANCE, LV().trapStart === TRAP_START_X, LV().pat]; }""")
     check('Endless keeps the streaming generator and its original tuning', r == [True, True, True, True, 0.3], r)
     await pg.evaluate("() => { score = 1234; runMaxX = SPAWN_X + 5000; }")
     await die_now(pg)
