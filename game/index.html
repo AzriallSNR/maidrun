@@ -121,6 +121,7 @@
           <input id="nameInput" type="text" maxlength="12" placeholder="Your name..." style="background:#161b22; border:2px solid #00d4ff; color:#f5f6fa; padding:8px 12px; font-size:18px; width:240px; text-align:center; outline:none;">
           <button id="submitBtn" style="background:#00d4ff; color:#0d1117; border:none; padding:8px 20px; margin-left:8px; font-size:18px; cursor:pointer; font-family:monospace;">Submit</button>
         </div>
+        <div id="retriedNote" style="display:none; margin:0 0 10px; padding:6px 10px; border:2px solid #ffb347; color:#ffb347; font-size:16px; font-weight:bold; letter-spacing:1px;">Retried run, no high score</div>
         <div id="leaderboardSection" style="display:none;">
           <h2 id="lbHeading" style="color:#ff3366; font-size:24px; margin-bottom:8px;">╔══ TOP 10 ══╗</h2>
           <div id="runStats"></div>
@@ -132,9 +133,10 @@
           <button id="restartBtn" style="background:#ff3366; color:#fff; border:none; padding:10px 40px; margin-top:15px; font-size:18px; cursor:pointer; font-family:monospace;">Restart</button>
           <div id="gameOverChoices" style="display:none; margin-top:14px;">
             <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
-              <button id="goRestartBtn" class="goChoice" data-i="0" style="background:#0d1117; color:#00d4ff; border:3px solid #00d4ff; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#8635; Restart<br><span style="font-size:12px; color:#8899aa;">R &middot; same maid</span></button>
-              <button id="goChangeMaidBtn" class="goChoice" data-i="1" style="background:#0d1117; color:#ff66cc; border:3px solid #ff66cc; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#9787; Change Maid<br><span style="font-size:12px; color:#8899aa;">M &middot; maid picker</span></button>
-              <button id="goRetryBtn" class="goChoice" data-i="2" style="display:none; background:#0d1117; color:#ffb347; border:3px solid #ffb347; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#8634; Retry folder<br><span style="font-size:12px; color:#8899aa;">F &middot; from folder start</span></button>
+              <button id="goSaveBtn" class="goChoice" data-c="save" style="display:none; background:#0d1117; color:#39ff9c; border:3px solid #39ff9c; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#9654; RETRY FROM SAVE<br><span style="font-size:12px; color:#8899aa;">S &middot; last save point</span></button>
+              <button id="goRestartBtn" class="goChoice" data-c="restart" data-i="0" style="background:#0d1117; color:#00d4ff; border:3px solid #00d4ff; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#8635; Restart<br><span style="font-size:12px; color:#8899aa;">R &middot; same maid</span></button>
+              <button id="goChangeMaidBtn" class="goChoice" data-c="maid" data-i="1" style="background:#0d1117; color:#ff66cc; border:3px solid #ff66cc; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#9787; Change Maid<br><span style="font-size:12px; color:#8899aa;">M &middot; maid picker</span></button>
+              <button id="goRetryBtn" class="goChoice" data-c="retry" data-i="2" style="display:none; background:#0d1117; color:#ffb347; border:3px solid #ffb347; border-radius:6px; padding:10px 22px; font-size:18px; cursor:pointer; font-family:monospace; min-width:170px;">&#8634; Retry folder<br><span style="font-size:12px; color:#8899aa;">F &middot; from folder start</span></button>
             </div>
             <div style="color:#667; font-size:12px; margin-top:8px;">&larr; &rarr; choose &middot; ENTER confirm &middot; R restart &middot; M change maid &middot; F retry folder</div>
           </div>
@@ -281,6 +283,10 @@
                       ]); },
       death()       { playTone(400, 60, 0.40, 'sawtooth', 0.12); },
       menuBlip()    { playTone(440, 440, 0.05, 'sine', 0.06); },
+      save()        { playLayered([                           // v0.4.4: HDD save point activated (short two-tone blip)
+                        {freq:660, endFreq:660, dur:0.05, type:'square', vol:0.05},
+                        {freq:990, endFreq:1480, dur:0.11, type:'sine', vol:0.07},
+                      ]); },
       ringFull()    { playLayered([
                         {freq:600, endFreq:900, dur:0.15, type:'sine', vol:0.10},
                         {freq:900, endFreq:1200, dur:0.20, type:'sine', vol:0.08},
@@ -1193,6 +1199,7 @@
       if (pickupClearance({ x }, hz) < CFILE_CLEAR) return false;
       if (terminals.some(t => x > t.x - 80 && x < t.x + t.w + 80)) return false;
       if (pickups.some(p => Math.abs(p.x - x) < 60)) return false;
+      if (checkpoints.some(k => ckptGap(k.x - CKPT_W / 2, k.x + CKPT_W / 2, x - CFILE_DRAW / 2, x + CFILE_DRAW / 2) < PICKUP_CLEAR)) return false;   // v0.4.4 (Endless)
       return !cfiles.some(f => Math.abs(f.x - x) < 400);
     }
     function addCfile(x) { const f = { x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }; cfiles.push(f); return f; }
@@ -1237,6 +1244,7 @@
       const slots = L.map(([dx, up]) => ({ dx: Math.round(flip * dx + Math.random() * 16 - 8), up: up ? Math.max(56, Math.round(up + Math.random() * 16 - 8)) : 0 }));
       const span = [hx + Math.min(...slots.map(sl => sl.dx)) - 20, hx + Math.max(...slots.map(sl => sl.dx)) + 20];
       if (!platClear(Math.min(span[0], hx - NODE_FOLDER / 2), Math.max(span[1], hx + NODE_FOLDER / 2), PLAT_CLUSTER_GAP)) return null;   // v0.4.2 B3
+      if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, Math.min(span[0], hx - NODE_FOLDER / 2), Math.max(span[1], hx + NODE_FOLDER / 2)) < PLAT_CLUSTER_GAP)) return null;   // v0.4.4 (Endless)
       const cand = slots.filter(sl => !sl.up && cfileSpotOk(hx + sl.dx, hz, lo, hi));
       for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
       const bad = [];
@@ -1536,6 +1544,7 @@
         if (feet >= gy - CORRUPT_H && feet <= gy + 4 && player.x + player.width > c.x + 4 && player.x < c.x + c.w - 4) { die('trap'); break; }
       }
       if (deathState.active) return;
+      updateCheckpoints();                                     // v0.4.4 HDD save points
       // floppy / USB pickups (WI-FI pulls them like bits)
       const pcx = player.x + player.width / 2, pcy = player.y + player.height / 2;
       for (let i = pickups.length - 1; i >= 0; i--) {
@@ -1601,6 +1610,230 @@
           drawUsb(p.x, p.y + bob, 1.3, Math.floor(tm * 1.5 + p.bob) % 2 ? '#7df9ff' : '#2a6f8a');
         }
       }
+    }
+    // ------------------------------------------------------------------
+    // v0.4.4 item 1 (SPEC-code-044-checkpoints, Master 2026-12-17 05:19): HDD save points.
+    //   Folders: CKPT_PER_FOLDER (2) at about 1/3 and 2/3 of the folder length, the nearest valid floor spot within CKPT_SEARCH (600).
+    //   Endless: one every CKPT_ENDLESS_EVERY (6000) units, same search and exclusions, placed while generating (never inside the view).
+    //   Valid spot: on plain solid floor (no gap, bridge, bit rot, arena) from the respawn spot to the right end of the drive; not in the
+    //   3-segment safe opening, the quiet run-up (folderFinale) or the boss arena; PICKUP_CLEAR (160) from traps, pits, virus ranges,
+    //   terminals, pickups and corrupted files; PLAT_CLUSTER_GAP (40) from platforms and folder-node clusters. Distances are edge to edge.
+    //   Touching one (body overlap) activates it for good: LED red -> green, platter spins CKPT_SPIN_FRAMES, SFX.save, "SAVED" popup, and a
+    //   snapshot of the run state is stored on it. The latest activated one (ckptLast) is the one "RETRY FROM SAVE" uses.
+    //   RETRY FROM SAVE: the maid stands on the floor with her right edge CKPT_RESPAWN_BACK (40) left of the drive, facing right, with
+    //   CKPT_INVULN (90) grace frames, and the snapshot comes back exactly (no bits penalty). The world is left as it is.
+    //   Retry folder / Restart / a new folder rebuild the world, so every save point is new and idle again (resetWorld).
+    //   Room for a save point: those clearances leave no valid spot within 600 in about a third of all folders (virus patrol ranges cover most
+    //   segments). The generator itself is NOT changed (quiet reserved segments shifted every later segment and made the round 19 autopilot
+    //   fail on System32), so the save point is fitted into the finished world instead:
+    //   1. the nearest valid spot to the target within 600;
+    //   2. else the nearest spot within 600 that meets the floor, zone, platform and cluster rules: the viruses, terminals, pickups and
+    //      corrupted files inside its 160 clearance are removed (a removed cluster file becomes a normal decoration file);
+    //   3. else (rare, about 4 %) the nearest such spot with the fewest terrain hazards within 160: those are made safe instead of removed,
+    //      so nothing moves: a pit is bridged with plain floor, a packet-loss bridge becomes plain floor, bit rot becomes plain floor, a
+    //      corrupted patch becomes plain floor; then step 2's removals.
+    const CKPT_PER_FOLDER = 2, CKPT_ENDLESS_EVERY = 6000, CKPT_SEARCH = 600, CKPT_STEP = 5;
+    const CKPT_W = 40, CKPT_H = 28, CKPT_SPIN_FRAMES = 30, CKPT_RESPAWN_BACK = 40, CKPT_INVULN = 90;
+    let checkpoints = [], ckptLast = -1, ckptSeq = 0, ckptsPlaced = false;
+    function ckptGap(a, b, l, r) { return r < a ? a - r : l > b ? l - b : 0; }            // edge-to-edge gap between [a, b] and [l, r] (0 = overlap)
+    function ckptRespawnX(k) { return k.x - CKPT_W / 2 - CKPT_RESPAWN_BACK - player.width; }   // player.x (left edge) on RETRY FROM SAVE
+    function ckptPlainFloor(x) { return groundSegments.some(g => !g.bridge && !g.rot && !g.arena && x >= g.x && x <= g.x + g.width); }
+    function ckptSafeEnd() { const s = groundSegments.filter(g => !g.bridge && !g.arena); return s.length >= 3 ? s[2].x + s[2].width : 1e12; }
+    function ckptClusterSpan(c) { const d = c.files.map(f => f.dx); return [c.x + Math.min(-NODE_FOLDER / 2, Math.min(...d) - 20), c.x + Math.max(NODE_FOLDER / 2, Math.max(...d) + 20)]; }
+    // why a save point centred on x would break a placement rule ('' = valid). Also used by the tests.
+    function ckptSpotWhy(x, hz) {
+      const a = x - CKPT_W / 2, b = x + CKPT_W / 2, ra = x - CKPT_W / 2 - CKPT_RESPAWN_BACK - player.width;
+      if (ra < ckptSafeEnd()) return 'safe opening';
+      if (inFolders()) {
+        if (arenaX && b + PICKUP_CLEAR > arenaX) return 'arena';
+        if (groundSegments.some(g => !g.bridge && !g.arena && ra <= g.x + g.width && b >= g.x && folderFinale(g.x, g.width))) return 'run-up';
+      }
+      for (let px = ra; px < b; px += 5) if (!ckptPlainFloor(px)) return 'floor';
+      if (!ckptPlainFloor(b)) return 'floor';
+      for (const [l, r] of hz) if (ckptGap(a, b, l, r) < PICKUP_CLEAR) return 'hazard';
+      if (terminals.some(t => ckptGap(a, b, t.x, t.x + t.w) < PICKUP_CLEAR)) return 'terminal';
+      if (pickups.some(p => ckptGap(a, b, p.x - p.w / 2, p.x + p.w / 2) < PICKUP_CLEAR)) return 'pickup';
+      if (cfiles.some(f => ckptGap(a, b, f.x - CFILE_DRAW / 2, f.x + CFILE_DRAW / 2) < PICKUP_CLEAR)) return 'file';
+      if (platforms.some(p => ckptGap(a, b, p.x, p.x + p.w) < PLAT_CLUSTER_GAP)) return 'platform';
+      if (fclusters.some(c => { const sp = ckptClusterSpan(c); return ckptGap(a, b, sp[0], sp[1]) < PLAT_CLUSTER_GAP; })) return 'cluster';
+      if (checkpoints.some(k => Math.abs(k.x - x) < CKPT_SEARCH)) return 'save point';
+      return '';
+    }
+    function ckptFind(target, hz, avoidView, maxX) {     // nearest valid spot to target within +-CKPT_SEARCH (null if there is none)
+      for (let d = 0; d <= CKPT_SEARCH; d += CKPT_STEP) {
+        for (const x of d ? [target - d, target + d] : [target]) {
+          if (maxX !== undefined && x > maxX) continue;
+          if (avoidView && x + CKPT_W / 2 > camera.x - 40 && x - CKPT_W / 2 < camera.x + VIEW_W + 40) continue;   // Endless: never pop in on screen
+          if (!ckptSpotWhy(x, hz)) return x;
+        }
+      }
+      return null;
+    }
+    const CKPT_HARD = ['safe opening', 'arena', 'run-up', 'floor', 'platform', 'cluster', 'save point'];
+    function ckptTerrain(x) {                             // terrain hazards within PICKUP_CLEAR of a drive centred on x
+      const a = x - CKPT_W / 2, b = x + CKPT_W / 2, out = [];
+      corrupts.forEach((c, i) => { if (ckptGap(a, b, c.x, c.x + c.w) < PICKUP_CLEAR) out.push(['trap', i]); });
+      groundSegments.forEach((g, i) => {
+        if (g.rot && ckptGap(a, b, g.x, g.x + g.width) < PICKUP_CLEAR) out.push(['rot', i]);
+        if (g.bridge && ckptGap(a, b, g.x, g.x + g.width) < PICKUP_CLEAR) out.push(['bridge', i]);
+        const n = groundSegments[i + 1];
+        if (n && !n.bridge && !g.bridge && n.x > g.x + g.width + 0.01 && ckptGap(a, b, g.x + g.width, n.x) < PICKUP_CLEAR) out.push(['pit', i]);
+      });
+      return out;
+    }
+    function ckptStructOk(x) {                            // the rules that fitting cannot fix: floor, zones, platforms, clusters, other save points
+      const a = x - CKPT_W / 2, b = x + CKPT_W / 2, ra = x - CKPT_W / 2 - CKPT_RESPAWN_BACK - player.width;
+      if (ra < ckptSafeEnd()) return false;
+      if (inFolders()) {
+        if (arenaX && b + PICKUP_CLEAR > arenaX) return false;
+        if (groundSegments.some(g => !g.bridge && !g.arena && ra <= g.x + g.width && b >= g.x && folderFinale(g.x, g.width))) return false;
+      }
+      for (let px = ra; px < b; px += 5) if (!ckptPlainFloor(px)) return false;
+      if (!ckptPlainFloor(b)) return false;
+      if (platforms.some(p => ckptGap(a, b, p.x, p.x + p.w) < PLAT_CLUSTER_GAP)) return false;
+      if (fclusters.some(c => { const sp = ckptClusterSpan(c); return ckptGap(a, b, sp[0], sp[1]) < PLAT_CLUSTER_GAP; })) return false;
+      return !checkpoints.some(k => Math.abs(k.x - x) < CKPT_SEARCH);
+    }
+    function ckptCandidates(target, avoidView) {          // spots within +-600 meeting the floor, zone, platform and cluster rules, nearest first
+      const out = [], hz = hazardSpans();
+      for (let d = 0; d <= CKPT_SEARCH; d += CKPT_STEP) for (const x of d ? [target - d, target + d] : [target]) {
+        if (avoidView && x + CKPT_W / 2 > camera.x - 40 && x - CKPT_W / 2 < camera.x + VIEW_W + 40) continue;   // Endless: never pop in on screen
+        if (ckptStructOk(x)) out.push(x);
+      }
+      return out;
+    }
+    function ckptFit(x) {                                 // step 2: remove the objects inside the clearance
+      const a = x - CKPT_W / 2, b = x + CKPT_W / 2, near = (l, r) => ckptGap(a, b, l, r) < PICKUP_CLEAR;
+      const keepE = e => !near(Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width));
+      patrollers = patrollers.filter(keepE); brutes = brutes.filter(keepE);
+      flyers = flyers.filter(f => !near(Math.min(f.x, f.minX), Math.max(f.x + f.width, f.maxX + f.width)));
+      terminals = terminals.filter(t => { const ok = !near(t.x, t.x + t.w); if (!ok && t.plat) t.plat.port = false; return ok; });
+      pickups = pickups.filter(p => { const ok = !near(p.x - p.w / 2, p.x + p.w / 2); if (!ok && p.plat) p.plat.pickup = false; return ok; });
+      const gone = cfiles.filter(f => near(f.x - CFILE_DRAW / 2, f.x + CFILE_DRAW / 2));
+      if (gone.length) {
+        cfiles = cfiles.filter(f => !gone.includes(f));
+        for (const c of fclusters) for (const n of c.files) if (n.f && gone.includes(n.f)) n.f = null;   // becomes a normal decoration file
+      }
+    }
+    function ckptMakeSafe(x) {                            // step 3: terrain hazards within the clearance become plain floor
+      const todo = ckptTerrain(x);
+      for (const [kind, i] of todo) {
+        if (kind === 'trap') continue;
+        const g = groundSegments[i];
+        if (kind === 'rot') delete g.rot;
+        else if (kind === 'bridge') delete g.bridge;
+        else if (kind === 'pit') { const n = groundSegments[i + 1]; if (n && n.x > g.x + g.width) groundSegments.splice(i + 1, 0, { x: g.x + g.width, width: n.x - (g.x + g.width), filled: true }); }
+      }
+      const traps = todo.filter(t => t[0] === 'trap').map(t => corrupts[t[1]]);
+      if (traps.length) corrupts = corrupts.filter(c => !traps.includes(c));
+    }
+    function ckptPlace(target, avoidView) {
+      const x0 = ckptFind(target, hazardSpans(), avoidView);
+      if (x0 !== null) return addCkpt(x0, target);
+      const cand = ckptCandidates(target, avoidView);
+      if (!cand.length) return null;
+      const clean = cand.find(x => !ckptTerrain(x).length);
+      if (clean !== undefined) { ckptFit(clean); return addCkpt(clean, target); }
+      let best = cand[0], bn = ckptTerrain(cand[0]).length;
+      for (const x of cand) { const n = ckptTerrain(x).length; if (n < bn) { best = x; bn = n; } }
+      ckptMakeSafe(best); ckptFit(best);
+      return addCkpt(best, target);
+    }
+    function addCkpt(x, target) { const k = { x, target, active: false, spin: 0, snap: null, order: 0 }; checkpoints.push(k); return k; }
+    function placeFolderCkpts() {
+      ckptsPlaced = true;
+      const len = curFolder().len;
+      for (let i = 1; i <= CKPT_PER_FOLDER; i++) {
+        const target = Math.round(len * i / (CKPT_PER_FOLDER + 1));
+        ckptPlace(target, false);
+      }
+    }
+    function placeEndlessCkpts() {
+      // once the world (hazards, platforms, pending pickups / ports, corrupted files) exists well past the search window; corrupted files
+      //   and clusters placed later keep clear of the save points already placed
+      while (lastGenX >= ckptNextX + CKPT_SEARCH + 1600) {
+        // test stages set lastGenX to a huge sentinel (1e9) to stop generation: never fill that range with save points;
+        //   slots far ahead of the view wait until the camera gets near them (normal play generates only ~VIEW_W+800 ahead, so unchanged)
+        if (lastGenX > camera.x + 100000 && ckptNextX > camera.x + VIEW_W + 4000) break;
+        // the search window is on screen or just ahead (camera jumped forward): wait until it is behind the camera, where a new drive is not seen
+        if (camera.x - 40 < ckptNextX + CKPT_SEARCH + CKPT_W && camera.x + VIEW_W + 40 > ckptNextX - CKPT_SEARCH - CKPT_W && lastGenX < ckptNextX + CKPT_SEARCH + 6000) break;
+        ckptPlace(ckptNextX, true);
+        ckptNextX += CKPT_ENDLESS_EVERY;
+      }
+    }
+    function ckptSnapshot() {
+      return { x: player.x, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), score, corruption, corruptDrain,
+               magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, shieldActive, usbCount, usbFound, folderIdx, maid: curMaid().id, mode: gameMode };
+    }
+    function activateCkpt(k) {
+      k.active = true; k.spin = CKPT_SPIN_FRAMES; k.snap = ckptSnapshot(); k.order = ++ckptSeq;
+      ckptLast = checkpoints.indexOf(k);
+      SFX.save();
+      scorePopups.push({ x: k.x, y: world.groundY - CKPT_H - 18, text: 'SAVED', timer: 50, dy: -0.9, color: '#39ff9c' });
+    }
+    function updateCheckpoints() {
+      const gy = world.groundY;
+      for (const k of checkpoints) {
+        if (k.spin > 0) k.spin--;
+        if (k.active) continue;                          // once active it stays active; touching it again does nothing
+        if (player.x + player.width > k.x - CKPT_W / 2 && player.x < k.x + CKPT_W / 2 && player.y + player.height > gy - CKPT_H && player.y < gy) activateCkpt(k);
+      }
+    }
+    function drawHdd(cx, by, active, spin) {             // 40x28 hard drive standing on the floor at by: dark grey case, light grey platter, LED
+      const w = CKPT_W, h = CKPT_H, x = Math.round(cx - w / 2), y = by - h;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + 2, by - 2, w, 3);                  // contact shadow
+      ctx.fillStyle = '#2f343b'; ctx.fillRect(x, y, w, h);                                   // case
+      ctx.fillStyle = '#4a515b'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h);         // bevel
+      ctx.fillStyle = '#1c1f24'; ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x + w - 2, y, 2, h);
+      ctx.fillStyle = '#7a828d'; for (const [sx, sy] of [[3, 3], [w - 5, 3], [3, h - 5], [w - 5, h - 5]]) ctx.fillRect(x + sx, y + sy, 2, 2);   // screws
+      const pcx = x + 16, pcy = y + h / 2, r = 10;
+      ctx.fillStyle = '#c9ced6'; ctx.beginPath(); ctx.arc(pcx, pcy, r, 0, Math.PI * 2); ctx.fill();          // platter
+      ctx.strokeStyle = '#8e959f'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(pcx, pcy, r - 3.5, 0, Math.PI * 2); ctx.stroke();
+      const ang = spin > 0 ? (CKPT_SPIN_FRAMES - spin) * 0.7 : 0.6;                           // sheen sweeps round while it spins
+      ctx.strokeStyle = spin > 0 ? '#ffffff' : '#eef1f5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pcx, pcy, r - 1.5, ang, ang + 0.9); ctx.stroke();
+      if (spin > 0) { ctx.beginPath(); ctx.arc(pcx, pcy, r - 1.5, ang + Math.PI, ang + Math.PI + 0.9); ctx.stroke(); }
+      ctx.fillStyle = '#3b4048'; ctx.beginPath(); ctx.arc(pcx, pcy, 2.5, 0, Math.PI * 2); ctx.fill();       // spindle
+      ctx.strokeStyle = '#9aa2ad'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + w - 6, y + 5); ctx.lineTo(pcx + 4, pcy + 3); ctx.stroke();   // read arm
+      ctx.fillStyle = '#9aa2ad'; ctx.fillRect(x + w - 8, y + 3, 4, 4);
+      const led = active ? '#39ff6a' : '#7a1d24';                                              // idle: dim red; active: green
+      if (active) { ctx.globalAlpha = 0.35; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(x + w - 6, y + h - 6, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.fillStyle = led; ctx.fillRect(x + w - 8, y + h - 8, 4, 3);
+    }
+    function drawCheckpoints() {
+      for (const k of checkpoints) {
+        if (k.x - CKPT_W > camera.x + VIEW_W + 40 || k.x + CKPT_W < camera.x - 40) continue;
+        drawHdd(k.x, world.groundY, k.active, k.spin);
+      }
+    }
+    function saveRetryAvailable() { return ckptLast >= 0 && !!checkpoints[ckptLast] && !!checkpoints[ckptLast].snap && !runVictory; }
+    function saveRetry() {                               // RETRY FROM SAVE: back to the last active save point with its snapshot; the world stays as it is
+      const k = checkpoints[ckptLast], s = k.snap;
+      closeGameOverChoices(); closeNameEdit(false);
+      document.getElementById('scoreOverlay').style.display = 'none';
+      gamePaused = false;
+      releaseAllKeys(); endWipe();
+      attackState.active = false; attackState.timer = 0; castState.timer = 0; castState.fired = false; hitStop = 0;
+      deathState.active = false; deathState.pieces = []; deathState.digits = [];
+      pendingScore = 0; lastRun = null;
+      runRetries++;                                      // counts like Retry folder
+      ringCount = s.ringCount; bitsTotal = s.bitsTotal; bitEra = s.bitEra; milestoneLog = s.milestoneLog.slice(); score = 0;   // v0.4.4 amendment: any retry resets the score
+      corruption = s.corruption; corruptDrain = s.corruptDrain;
+      magnetTimer = s.magnetTimer; speedBoostTimer = s.speedBoostTimer; pingTimer = s.pingTimer; pingJumpUsed = s.pingJumpUsed; shieldActive = s.shieldActive;
+      usbCount = s.usbCount; usbFound = s.usbFound;
+      scatterRings = []; burstBits = []; pingRings = []; streak = 0; streakPopTimer = 0;   // the scattered bits are not lost (the count comes from the save) and can't be taken twice
+      if (arenaLocked) {                                 // died in the boss arena: she is back outside it, so the fight starts again when she walks in
+        arenaLocked = false; exitOpen = false; boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = [];
+        patrollers = patrollers.filter(e => !e.boss);
+      }
+      player.x = ckptRespawnX(k); player.y = world.groundY - player.height; player.velX = 0; player.velY = 0;
+      player.onGround = true; player.facing = 1; player.glowTimer = 0; player.hurtTimer = 0; player.invulnTimer = CKPT_INVULN; prevOnGround = true;
+      camera.x = Math.max(0, player.x - VIEW_W * perk('camFrac', 0.30)); camera.stretch = 1;   // camera snaps to her
+      fadeState.active = true; fadeState.phase = 'in'; fadeState.alpha = 1; fadeState.rate = RESTART_FADE_RATE;
+    }
+    function gameOverSaveRetry() {
+      if (!gameOverChoicesOpen || !saveRetryAvailable()) return;
+      SFX.menuBlip();
+      saveRetry();
     }
     function drawRotTile(seg, TILE) {
       const r = seg.rot; if (r.gone) return;
@@ -1747,6 +1980,7 @@
       cfiles = []; cfileRewards = []; cfilesPlaced = false; cfileNextX = PICKUP_START_X + 1500;   // D5
       fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
       platforms = [];                                                                             // v0.4.2 B3
+      checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
       lastGenX = Math.max(0, seedX - 200);
@@ -1968,8 +2202,8 @@
       }
       settlePickups();
       if (trackFeaturesOn) {                                   // D5: corrupted files once the hazards around them exist
-        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); }
-        else placeEndlessFiles();
+        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); }   // v0.4.4: save points after everything else
+        else { placeEndlessFiles(); placeEndlessCkpts(); }
       }
     }
 
@@ -3497,6 +3731,7 @@
       pendingScore = 0; lastRun = null;
       runRetries++;
       freshFolderStart(idx, carry);                      // score back to its value on entering this folder
+      score = 0;                                         // v0.4.4 amendment (Master 06:20): any retry resets the score
     }
     function gameOverRetry() {
       if (!gameOverChoicesOpen || !retryAvailable()) return;
@@ -4616,6 +4851,7 @@
       drawFolderFloor();                                  // round 19: folder floor tint + accent
       drawCorrupts();
       drawTerminals();
+      drawCheckpoints();                                  // v0.4.4 HDD save points (on the floor)
       drawPortChoice();
 
       // --- Trail particles ---
@@ -5076,9 +5312,12 @@
     }
 
     // End of a run: score card. First time (no stored name) ask for it, afterwards the record is filed straight away.
+    let retriedNoScore = false;                           // v0.4.4 amendment
     function endRunScreen(pts) {
       lastRun = runRecord(pts);
       const name = getPlayerName();
+      retriedNoScore = runRetries > 0;     // v0.4.4 amendment: a retried run can't enter the high-score table
+      if (retriedNoScore) { showGameOverChoices(pts); return; }
       if (pts > 0 && !name) { showHighScoreEntry(pts); return; }
       if (pts > 0) { lastRun.id = Leaderboard.submit(Leaderboard.makeRecord(name, lastRun)).id; lastRun.outcome = Leaderboard.lastOutcome; }      // round 23
       showGameOverChoices(pts);
@@ -5196,15 +5435,19 @@
 
     // ---- Game over: Restart (same maid) or Change Maid (back to the picker) ----
     let goChoiceIndex = 0, gameOverChoicesOpen = false;
+    // v0.4.4: the visible choices in order. "RETRY FROM SAVE" comes first (and is focused) once a save point is active; without one the list and
+    //   its indices are exactly v0.4.3's (0 Restart, 1 Change Maid, 2 Retry folder when available).
+    function goChoiceList() { const l = []; if (saveRetryAvailable()) l.push('save'); l.push('restart', 'maid'); if (retryAvailable()) l.push('retry'); return l; }
+    function goChoiceId() { return goChoiceList()[goChoiceIndex]; }
     function setGoChoice(i) {
-      const n = retryAvailable() ? 3 : 2;                  // round 19: third choice "Retry folder" when available
+      const list = goChoiceList(), n = list.length;      // round 19: "Retry folder" when available; v0.4.4: "RETRY FROM SAVE" when a save point is active
       goChoiceIndex = ((i % n) + n) % n;
-      const glow = ['#00d4ff', '#ff66cc', '#ffb347'], bg = ['#0b2a36', '#3a1430', '#36260b'];
+      const glow = { save: '#39ff9c', restart: '#00d4ff', maid: '#ff66cc', retry: '#ffb347' }, bg = { save: '#0b3622', restart: '#0b2a36', maid: '#3a1430', retry: '#36260b' };
       const btns = document.querySelectorAll('#gameOverChoices .goChoice');
-      btns.forEach((b, k) => {
-        const on = k === goChoiceIndex;
-        b.style.boxShadow = on ? '0 0 0 3px #fff8, 0 0 18px ' + glow[k] : 'none';
-        b.style.background = on ? bg[k] : '#0d1117';
+      btns.forEach(b => {
+        const c = b.dataset.c, on = c === list[goChoiceIndex];
+        b.style.boxShadow = on ? '0 0 0 3px #fff8, 0 0 18px ' + glow[c] : 'none';
+        b.style.background = on ? bg[c] : '#0d1117';
         b.style.transform = on ? 'scale(1.05)' : 'none';
       });
     }
@@ -5213,6 +5456,7 @@
       lastRun = Object.assign({ bits: bitsTotal, dist: runDist(), id: null }, lastRun || {}, { score: pts });
       document.getElementById('scoreEntrySection').style.display = 'none';
       renderGameOverCard();
+      document.getElementById('retriedNote').style.display = retriedNoScore ? 'block' : 'none';
       document.getElementById('leaderboardSection').style.display = 'block';
       document.getElementById('scoreOverlay').style.display = 'block';
       openGameOverChoices();
@@ -5222,8 +5466,10 @@
       gameOverChoicesOpen = true;
       document.getElementById('restartBtn').style.display = 'none';
       document.getElementById('gameOverChoices').style.display = 'block';
-      { const three = retryAvailable(); document.getElementById('goRetryBtn').style.display = three ? '' : 'none';
-        document.querySelectorAll('#gameOverChoices .goChoice').forEach(b => { b.style.minWidth = three ? '0' : '170px'; b.style.padding = three ? '8px 9px' : '10px 22px'; b.style.fontSize = three ? '14px' : '18px';
+      { const sv = saveRetryAvailable(); document.getElementById('goSaveBtn').style.display = sv ? '' : 'none';
+        const three = retryAvailable() || sv; document.getElementById('goRetryBtn').style.display = retryAvailable() ? '' : 'none';
+        const four = sv && retryAvailable(); document.querySelector('#gameOverChoices > div').style.gap = four ? '8px' : '14px';   // v0.4.4: four choices fit on one row
+        document.querySelectorAll('#gameOverChoices .goChoice').forEach(b => { b.style.minWidth = three ? '0' : '170px'; b.style.padding = four ? '7px 7px' : three ? '8px 9px' : '10px 22px'; b.style.fontSize = four ? '13px' : three ? '14px' : '18px';
           const sub = b.querySelector('span'); if (sub) sub.style.fontSize = three ? '10px' : '12px'; }); }
       setGoChoice(0);
       gamePaused = true;
@@ -5252,7 +5498,7 @@
       keys.left = keys.right = keys.jump = keys.attack = false;
       gameState = 'select';               // picker waits for an explicit choice (no auto-start)
     }
-    function gameOverConfirm() { if (goChoiceIndex === 0) gameOverRestart(); else if (goChoiceIndex === 2) gameOverRetry(); else gameOverChangeMaid(); }
+    function gameOverConfirm() { const c = goChoiceId(); if (c === 'save') gameOverSaveRetry(); else if (c === 'restart') gameOverRestart(); else if (c === 'retry') gameOverRetry(); else gameOverChangeMaid(); }
     document.addEventListener('keydown', function gameOverKeys(e) {
       if (!gameOverChoicesOpen || isTyping(e)) return;
       const k = e.key;
@@ -5262,6 +5508,7 @@
       else if (k === 'r' || k === 'R') gameOverRestart();
       else if (k === 'm' || k === 'M') gameOverChangeMaid();
       else if ((k === 'f' || k === 'F') && retryAvailable()) gameOverRetry();
+      else if ((k === 's' || k === 'S') && saveRetryAvailable()) gameOverSaveRetry();
       else if ((k === 'n' || k === 'N') && !e.repeat) openNameEdit();
       else return;
       e.preventDefault(); e.stopPropagation();
@@ -5365,10 +5612,11 @@
       document.getElementById('restartBtn').addEventListener('click', restartGame);
       document.getElementById('goRestartBtn').addEventListener('click', gameOverRestart);
       document.getElementById('goRetryBtn').addEventListener('click', gameOverRetry);
+      document.getElementById('goSaveBtn').addEventListener('click', gameOverSaveRetry);
       document.getElementById('foContinue').addEventListener('click', continueFromFolderOverlay);
       document.getElementById('goChangeMaidBtn').addEventListener('click', gameOverChangeMaid);
       for (const b of document.querySelectorAll('#gameOverChoices .goChoice')) {
-        const pick = () => setGoChoice(parseInt(b.dataset.i, 10));
+        const pick = () => { const i = goChoiceList().indexOf(b.dataset.c); if (i >= 0) setGoChoice(i); };
         b.addEventListener('mouseenter', pick);
         b.addEventListener('touchstart', pick, { passive: true });
       }

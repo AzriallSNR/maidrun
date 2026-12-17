@@ -307,20 +307,23 @@ async def test_leaderboard_retry(b):
     r2 = await pg.evaluate("() => { const o = [folderIdx, score, ringCount, bitsTotal, corruption, runRetries, gamePaused, document.getElementById('scoreOverlay').style.display, Math.round(player.x), runId]; for(let i=0;i<12;i++) update(); return o; return [folderIdx, score, ringCount, bitsTotal, corruption, runRetries, gamePaused, document.getElementById('scoreOverlay').style.display, Math.round(player.x), runId]; }")
     # the opening bit at the spawn point can be collected (+1) while this test waits 100 ms with the game loop running: a pre-existing ~1-in-3 random flake
     # (reproduced on released v0.3.9: folderEntry.ringCount is 41 instead of 40 in ~4 of 12 fresh runs), so compare with the recorded entry value, allowing that one bit
-    check('F = Retry folder: restarts Documents at its start with the entry score and bits, corruption 0', r2[0] == 2 and r2[1] == 6000 and r2[2] in (r[2], r[2] + 1) and r2[4] == 0 and r2[5] == 1 and not r2[6] and r2[7] == 'none' and r2[8] < 200 and r2[9] == d[4], r2)
+    # v0.4.4 amendment (Master 2026-12-17 06:20): any retry resets the score to 0 (was: back to the folder entry score 6000)
+    check('F = Retry folder: restarts Documents at its start with the entry bits, score 0 (v0.4.4 amendment), corruption 0', r2[0] == 2 and r2[1] == 0 and r2[2] in (r[2], r[2] + 1) and r2[4] == 0 and r2[5] == 1 and not r2[6] and r2[7] == 'none' and r2[8] < 200 and r2[9] == d[4], r2)
     # die again lower: the run keeps one row (best score) ...
     await pg.evaluate("() => { score = 6500; }")
     await die_now(pg)
     rows = await pg.evaluate("(run) => Leaderboard.all().filter(x => x.run === run).map(x => [x.score, x.retries, x.level])", d[4])
     check('one leaderboard row per run: a lower retry score does not add a second row', rows == [[7777, 0, 3]], rows)
-    # ... and a higher one after Retry replaces it and is flagged
+    # ... and a higher one after Retry (v0.4.4 amendment: a retried run can NOT enter the high-score table, so the row stays 7777;
+    #     was: it replaced the row and was flagged retries=2)
     await pg.keyboard.press('f'); await pg.wait_for_timeout(100)
     await pg.evaluate("() => { for(let i=0;i<12;i++) update(); score = 9100; nextFolder(); for(let i=0;i<12;i++) update(); score = 9900; }")
     await die_now(pg)
     rows = await pg.evaluate("(run) => Leaderboard.all().filter(x => x.run === run).map(x => [x.score, x.retries, x.level])", d[4])
     marks = await pg.evaluate("Array.from(document.querySelectorAll('#leaderboardList .lbRow')).filter(r => r.querySelector('.lbRetry')).map(r => r.innerText.replace(/\\s+/g,' '))")
-    check('higher score after Retry replaces the row, flagged retries=2, level 4', rows == [[9900, 2, 4]], rows)
-    check('leaderboard marks Retry runs with the ↺ marker and shows the folder reached', len(marks) == 1 and 'Prog' in marks[0] and '9900' in marks[0], marks)
+    check('v0.4.4 amendment: a higher score after Retry does not enter the table, the clean row 7777 stays', rows == [[7777, 0, 3]], rows)
+    note = await pg.evaluate("document.getElementById('retriedNote') ? document.getElementById('retriedNote').style.display : 'missing'")
+    check('v0.4.4 amendment: no retried run is listed (no ↺ marker), and "Retried run, no high score" is shown instead', len(marks) == 0 and note == 'block', [marks, note])
     # normalising older records: endless + legacy rows show distance
     r = await pg.evaluate("""() => [reachText(lbNormalise({name:'a', score:1, dist:812, level:1})), reachText(lbNormalise({name:'b', score:1, dist:50, mode:'endless', level:0})), reachText({mode:'folders', level:6}), reachText({mode:'folders', level:5})]""")
     check('REACHED: legacy/endless rows show metres, folder rows the folder, 6 = ALL', r == ['812m', '50m', '\u2605 ALL', 'Sys32'], r)
