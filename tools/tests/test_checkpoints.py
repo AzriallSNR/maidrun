@@ -116,6 +116,57 @@ async def placement(b):
     check('no page errors (placement)', not errs, errs[:3])
     await ctx.close()
 
+# ------------------------------------------------------------------ FILES: save points never remove / convert corrupted files or change clusters
+FILESIG = """() => JSON.stringify({ n: cfiles.length, cf: cfiles.map(f => Math.round(f.x * 10) / 10).sort((a, b) => a - b),
+  cl: fclusters.map(c => [Math.round(c.x * 10) / 10, c.files.length, c.files.filter(n => n.f).length, c.files.filter(n => !n.f).length,
+                          c.files.map(n => [n.dx, n.up, n.f ? Math.round(n.f.x * 10) / 10 : null])]),
+  dangling: fclusters.some(c => c.files.some(n => n.f && !cfiles.includes(n.f))), ck: checkpoints.length })"""
+
+async def files_kept(b):
+    ctx, pg, errs = await new_page(b)
+    async def gen_folder(seed, i):
+        await pg.evaluate(SEED, seed)
+        if i == 0: await pg.evaluate("() => { gameMode='folders'; placePlayerAtSpawn(); resetWorld(0); beginRun(); }")
+        else: await pg.evaluate("(i) => { gameMode='folders'; freshFolderStart(i, null); }", i)
+        return json.loads(await pg.evaluate(FILESIG))
+    async def gen_endless(seed):
+        await pg.evaluate(SEED, seed)
+        await pg.evaluate("() => { gameMode='endless'; placePlayerAtSpawn(); resetWorld(0); generateWorld(); for (let f = 0; f < 4000; f++) { camera.x += 30; generateWorld(); } camera.x = 0; }")
+        return json.loads(await pg.evaluate(FILESIG))
+    bad, badcomp, total, withck = [], [], 0, 0
+    rules_bad = []
+    for off in (0, 1):   # with save points, then the same seeds with save point placement switched off
+        pass
+    for s in range(40):
+        for i in range(5):
+            seed = 5000 + s
+            on = await gen_folder(seed, i)
+            await pg.evaluate("() => { window.__pf = placeFolderCkpts; placeFolderCkpts = () => { ckptsPlaced = true; }; }")
+            off = await gen_folder(seed, i)
+            await pg.evaluate("() => { placeFolderCkpts = window.__pf; }")
+            total += 1; withck += on['ck']
+            if on['n'] != off['n'] or on['cf'] != off['cf'] or on['cl'] != off['cl'] or on['dangling']:
+                bad.append([seed, i, on['n'], off['n']])
+            if off['ck'] != 0: badcomp.append([seed, i, 'placement not switched off'])
+            for c in on['cl']:
+                if not (1 <= c[2] <= 2 and c[3] == 4): rules_bad.append([seed, i, c[:4]])
+            if not (3 <= on['n'] <= 5): rules_bad.append([seed, i, 'files', on['n']])
+    check('files: 200 folders (40 seeds x 5): corrupted-file positions and cluster composition identical with save points and with placement switched off', not bad and not badcomp, (bad + badcomp)[:4])
+    check('files: every cluster keeps 1-2 corrupted files and 4 normal files, every folder 3-5 corrupted files, no cluster node points at a removed file', not rules_bad, rules_bad[:4])
+    check('files: the 200 folders did get their save points', withck == 400, withck)
+    ebad = []
+    for s in range(6):
+        seed = 9100 + s
+        on = await gen_endless(seed)
+        await pg.evaluate("() => { window.__pe = placeEndlessCkpts; placeEndlessCkpts = () => {}; }")
+        off = await gen_endless(seed)
+        await pg.evaluate("() => { placeEndlessCkpts = window.__pe; }")
+        if on['n'] != off['n'] or on['cf'] != off['cf'] or on['cl'] != off['cl'] or on['dangling'] or off['ck'] != 0 or on['ck'] == 0:
+            ebad.append([seed, on['n'], off['n'], on['ck'], off['ck']])
+    check('files: Endless (6 seeds, 120000 units): corrupted files and clusters identical with save points and with placement switched off', not ebad, ebad)
+    check('no page errors (files)', not errs, errs[:3])
+    await ctx.close()
+
 # ------------------------------------------------------------------ LOOK + ACT + RETRY + RESET + V043
 SPYHDD = "(args) => { const log = []; const fr = ctx.fillRect; ctx.fillRect = function (x, y, w, h) { log.push([String(ctx.fillStyle), Math.round(x * 10) / 10, Math.round(y * 10) / 10, w, h]); return fr.apply(this, arguments); }; try { drawHdd(args[0], world.groundY, args[1], args[2]); } finally { ctx.fillRect = fr; } return log; }"
 
@@ -309,7 +360,7 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=CHROME)
-            for t in (placement, look, act_retry, v043, amendment):
+            for t in (placement, files_kept, look, act_retry, v043, amendment):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran without an exception', False, repr(e))
             await b.close()

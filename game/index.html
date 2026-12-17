@@ -1702,18 +1702,14 @@
       }
       return out;
     }
-    function ckptFit(x) {                                 // step 2: remove the objects inside the clearance
+    function ckptFit(x) {                                 // step 2: remove the non-file objects inside the clearance (never corrupted files)
       const a = x - CKPT_W / 2, b = x + CKPT_W / 2, near = (l, r) => ckptGap(a, b, l, r) < PICKUP_CLEAR;
       const keepE = e => !near(Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width));
       patrollers = patrollers.filter(keepE); brutes = brutes.filter(keepE);
       flyers = flyers.filter(f => !near(Math.min(f.x, f.minX), Math.max(f.x + f.width, f.maxX + f.width)));
       terminals = terminals.filter(t => { const ok = !near(t.x, t.x + t.w); if (!ok && t.plat) t.plat.port = false; return ok; });
       pickups = pickups.filter(p => { const ok = !near(p.x - p.w / 2, p.x + p.w / 2); if (!ok && p.plat) p.plat.pickup = false; return ok; });
-      const gone = cfiles.filter(f => near(f.x - CFILE_DRAW / 2, f.x + CFILE_DRAW / 2));
-      if (gone.length) {
-        cfiles = cfiles.filter(f => !gone.includes(f));
-        for (const c of fclusters) for (const n of c.files) if (n.f && gone.includes(n.f)) n.f = null;   // becomes a normal decoration file
-      }
+      // corrupted files are never removed or converted (design rules: 1-2 corrupted files and 4 normal files per cluster, 3-5 per folder)
     }
     function ckptMakeSafe(x) {                            // step 3: terrain hazards within the clearance become plain floor
       const todo = ckptTerrain(x);
@@ -1727,16 +1723,35 @@
       const traps = todo.filter(t => t[0] === 'trap').map(t => corrupts[t[1]]);
       if (traps.length) corrupts = corrupts.filter(c => !traps.includes(c));
     }
+    function ckptFileGap(x) {                             // smallest gap between a drive centred on x and any corrupted file
+      const a = x - CKPT_W / 2, b = x + CKPT_W / 2;
+      let m = Infinity;
+      for (const f of cfiles) m = Math.min(m, ckptGap(a, b, f.x - CFILE_DRAW / 2, f.x + CFILE_DRAW / 2));
+      return m;
+    }
     function ckptPlace(target, avoidView) {
+      // 1. nearest fully valid spot (clear of corrupted files too)
       const x0 = ckptFind(target, hazardSpans(), avoidView);
       if (x0 !== null) return addCkpt(x0, target);
       const cand = ckptCandidates(target, avoidView);
       if (!cand.length) return null;
-      const clean = cand.find(x => !ckptTerrain(x).length);
-      if (clean !== undefined) { ckptFit(clean); return addCkpt(clean, target); }
-      let best = cand[0], bn = ckptTerrain(cand[0]).length;
-      for (const x of cand) { const n = ckptTerrain(x).length; if (n < bn) { best = x; bn = n; } }
-      ckptMakeSafe(best); ckptFit(best);
+      // 2. another spot within +-600 that is clear of corrupted files: only non-file objects (viruses, terminals, pickups) are removed,
+      //    and terrain hazards become plain floor if needed. Corrupted files and clusters are never touched.
+      const fileOk = cand.filter(x => ckptFileGap(x) >= PICKUP_CLEAR);
+      if (fileOk.length) {
+        const clean = fileOk.find(x => !ckptTerrain(x).length);
+        if (clean !== undefined) { ckptFit(clean); return addCkpt(clean, target); }
+        let best = fileOk[0], bn = ckptTerrain(fileOk[0]).length;
+        for (const x of fileOk) { const n = ckptTerrain(x).length; if (n < bn) { best = x; bn = n; } }
+        ckptMakeSafe(best); ckptFit(best);
+        return addCkpt(best, target);
+      }
+      // 3. last resort: every spot within +-600 is closer than 160 to a corrupted file. Keep the file where it is and accept the
+      //    spot that stays farthest from any corrupted file (nearest to the target on ties).
+      let best = cand[0];
+      for (const x of cand) if (ckptFileGap(x) > ckptFileGap(best) + 0.01) best = x;
+      if (ckptTerrain(best).length) ckptMakeSafe(best);
+      ckptFit(best);
       return addCkpt(best, target);
     }
     function addCkpt(x, target) { const k = { x, target, active: false, spin: 0, snap: null, order: 0 }; checkpoints.push(k); return k; }

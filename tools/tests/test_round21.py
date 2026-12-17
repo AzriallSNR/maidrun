@@ -46,9 +46,16 @@ async def test_gradient(b):
     hud = await pg.evaluate("() => { player.x = SPAWN_X + 0.6 * (folderGoalX() - SPAWN_X); return [folderProgAt(player.x), (player.x - SPAWN_X) / ((arenaX + VIEW_W * 0.30) - SPAWN_X)]; }")
     check('HUD progress and the board share one progress value', abs(hud[0] - hud[1]) < 1e-9 and abs(hud[0] - 0.6) < 1e-6, hud)
     # pixels: green at the start, red in the arena
-    await pg.evaluate("() => { %s freshFolderStart(0, null); %s %s player.x = SPAWN_X + 300; camera.x = 0; for (let k = 0; k < 30; k++) { player.invulnTimer = 999; update(); } PCB.busy = 0; PCB.pulses.length = 0; }" % (CLEAN, CLEAN, SAFE))
+    # v0.4.4 follow-up: deterministic sample, as for the Endless check. Before, the maid stood at SPAWN_X + 300 on the randomly generated
+    # Desktop track; when a pit happened to be there she fell in and died (pit deaths ignore invulnerability), and the death screen glitch
+    # (RGB split, driven by performance.now) tinted ~5% of the sampled floor pixels red. Now the generated floor is replaced by one continuous
+    # floor across the view, so she stays on the ground and alive. Threshold unchanged.
+    await pg.evaluate("() => { %s freshFolderStart(0, null); %s %s window.savedSegs = groundSegments.slice(); groundSegments.length = 0; groundSegments.push({ x: -200, width: 6000 }); platforms.length = 0; player.x = SPAWN_X + 300; player.y = world.groundY - player.height; player.velX = 0; player.velY = 0; player.onGround = true; camera.x = 0; for (let k = 0; k < 30; k++) { player.invulnTimer = 999; update(); } PCB.busy = 0; PCB.pulses.length = 0; }" % (CLEAN, CLEAN, SAFE))
+    st0 = await pg.evaluate("[player.onGround, deathState.active]")
+    check('Desktop start sample: maid on the ground and alive (no pit death, no death glitch)', st0 == [True, False], st0)
     g = await pg.evaluate(FLOOR_RGB)
     check('screen pixels: Desktop start floor is mostly green (green-dominant pixels > 55%, red-dominant < 5%)', g[3] > 0.55 and g[4] < 0.05, g)
+    await pg.evaluate('() => { groundSegments.length = 0; for (const s of window.savedSegs) groundSegments.push(s); }')   # put the generated Desktop track (and its arena) back for the boss check
     await pg.evaluate("""() => { %s const gy = world.groundY; %s player.x = arenaX + 320; player.y = gy - player.height; player.velX = 0; player.velY = 0; player.onGround = true;
         for (let k = 0; k < 400 && !(boss && boss.state === 'idle'); k++) { update(); player.invulnTimer = 999; } PCB.busy = 0; PCB.pulses.length = 0; }""" % (SAFE, CLEAN))
     rr = await pg.evaluate(FLOOR_RGB); locked = await pg.evaluate("[arenaLocked, boss && boss.state]")
