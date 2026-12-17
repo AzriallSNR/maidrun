@@ -111,7 +111,10 @@ AP_JS = r'''
     window.__apNoAttack = !!opts.noAttack; window.__apNoShoot = !!opts.noShoot; window.__apSearching = true;
     const DONE = opts.done ? new Function('return (' + opts.done + ');') : null;
     const STEP = opts.step || 4, MAXN = opts.maxNodes || 60000, MAXD = opts.maxDepth || 4000;
-    const stack = [{ sn: snap(), acts: cands(), i: 0 }];
+    // v0.4.4 (stairs): outside a locked boss arena, a branch that has gone opts.noProgress (120) actions without a new furthest x is pruned.
+    //   Without it a non-dying run-right / jump-back cycle in front of an obstacle filled the whole stack (MAXD) instead of backtracking.
+    const NP = opts.noProgress || 120;
+    const stack = [{ sn: snap(), acts: cands(), i: 0, bx: player.x, bd: 0 }];
     const trace = [];
     let nodes = 0, best = 0, deaths = 0;
     while (stack.length) {
@@ -126,7 +129,9 @@ AP_JS = r'''
       if (player.x > best) { best = player.x; window.__bestTrace = trace.slice(); }
       if (r === 'clear' || (DONE && DONE())) return { ok: true, trace: trace.slice(), nodes, deaths, steps: trace.length };
       if (stack.length >= MAXD) return { ok: false, why: 'depth', nodes, hp: boss && boss.hp, st: boss && boss.state, bx: boss && Math.round(boss.x - arenaX), px: Math.round(player.x - arenaX), bits: ringCount, hits: boss && boss.hits, last: trace.slice(-12) };
-      stack.push({ sn: snap(), acts: cands(), i: 0 });
+      const nbx = Math.max(top.bx, player.x), nbd = player.x > top.bx + 1 ? stack.length : top.bd;
+      if (!arenaLocked && stack.length - nbd > NP) { deaths++; continue; }
+      stack.push({ sn: snap(), acts: cands(), i: 0, bx: nbx, bd: nbd });
     }
     return { ok: false, why: 'exhausted', nodes, deaths, best };
   }

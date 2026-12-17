@@ -2028,7 +2028,7 @@
       genCount = 0;
       cfiles = []; cfileRewards = []; cfilesPlaced = false; cfileNextX = PICKUP_START_X + 1500;   // D5
       fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
-      platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0 };   // v0.4.2 B3 / v0.4.4 stairs
+      platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
@@ -2103,10 +2103,23 @@
     const PLAT_RISE = 80, PLAT_THICK = 8, PLAT_MIN_W = 180, PLAT_MAX_W = 320, PLAT_EDGE = 30, PLAT_CHANCE = 0.55, PLAT_SPACING = 160;
     const PLAT_VIRUS_CHANCE = 0.55, PLAT_PICKUP_CHANCE = 0.22, PLAT_PORT_CHANCE = 0.12, PLAT_CLUSTER_GAP = 40;
     const PLAT_STAIR_CHANCE = 0.30, PLAT_STAIR3_CHANCE = 0.33, PLAT_STAIR_DX = 120, PLAT_MAX_STEPS = 3, PLAT_UP_W = PLAT_MIN_W;
-    let gapOwed = 0, platforms = [], platLastEnd = -1e12, platShadowEnd = -1e12, platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0 };
+    // v0.4.4 Amendment 1 (Master 2026-12-17 13:40): each stair picks a shape. UP 40% (as before: climb, then off the end of the top step),
+    //   UP-DOWN 35% (a pyramid: climb 2-3 steps, then the same steps back down, +120 forward and -80 each, top step shared),
+    //   DROP 25% (climb 2-3 steps, a gap of 80-140, then one 80-high landing; never over a pit: the floor under every piece is kept plain).
+    //   A down step / the landing is only ever reached from the higher step before it, so nothing new needs more than an 80 rise.
+    const PLAT_SHAPE_UP = 0.40, PLAT_SHAPE_UPDOWN = 0.35, PLAT_SHAPE_DROP = 0.25, PLAT_DROP_GAP_MIN = 80, PLAT_DROP_GAP_MAX = 140, PLAT_LAND_W = PLAT_MIN_W;
+    let gapOwed = 0, platforms = [], platLastEnd = -1e12, platShadowEnd = -1e12, platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };
     function platTop(k) { return world.groundY - PLAT_RISE * (k || 1); }
     function platClear(a, b, m) { return !platforms.some(p => p.x < b + m && p.x + p.w > a - m); }
     function platGroupEnd(x, w, n) { return Math.max(x + w, n > 1 ? x + (n - 1) * PLAT_STAIR_DX + PLAT_UP_W : 0); }   // a wide first step can reach past the upper ones
+    function platShapeSteps(x, w, n, shape, dropGap) {   // v0.4.4 A1: every piece of a shape, in order: [x, w, level (1-3), role]
+      const out = [];
+      for (let k = 0; k < n; k++) out.push([x + k * PLAT_STAIR_DX, k ? PLAT_UP_W : w, k + 1, 'up']);
+      if (shape === 'updown') for (let j = 1; j < n; j++) out.push([x + (n - 1 + j) * PLAT_STAIR_DX, PLAT_UP_W, n - j, 'down']);
+      if (shape === 'drop') out.push([platGroupEnd(x, w, n) + dropGap, PLAT_LAND_W, 1, 'landing']);
+      return out;
+    }
+    function platShapeEnd(x, w, n, shape, dropGap) { return Math.max(...platShapeSteps(x, w, n, shape, dropGap).map(q => q[0] + q[1])); }   // PLAT_SPACING counts from here
     function platHash(x, k) {                   // v0.4.4: deterministic 0..1 from the segment position (no Math.random)
       let h = Math.imul(Math.round(x) + 0x9E37, 0x85EBCA6B) ^ Math.imul(k + 1, 0xC2B2AE35);
       h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D); h = Math.imul(h ^ (h >>> 12), 0x297A2D39); h ^= h >>> 15;
@@ -2119,7 +2132,7 @@
         minX: fx - 90, maxX: fx + 90, speed: (1.2 + rnd() * 1.2) * L.spd,
         dir: rnd() < 0.5 ? 1 : -1, phase: rnd() * Math.PI * 2,
       };
-      if (shaded && platforms.some(p => (p.step || 1) >= 2 && fl.maxX + fl.width > p.x && fl.minX < p.x + p.w && fl.baseY < p.top + PLAT_THICK && fl.baseY + fl.height > p.top)) return;
+      if (shaded && platforms.some(p => ((p.step || 1) >= 2 || (p.role && p.role !== 'up')) && fl.maxX + fl.width > p.x && fl.minX < p.x + p.w && fl.baseY < p.top + PLAT_THICK && fl.baseY + fl.height > p.top)) return;
       flyers.push(fl);
     }
     function makePlatform(segX, segW, feat, safeZone, flyerHere, patIdx, bruIdx) {
@@ -2131,15 +2144,23 @@
       if (Math.random() >= PLAT_CHANCE) return;
       const w = Math.round(PLAT_MIN_W + Math.random() * (Math.min(PLAT_MAX_W, hi - lo) - PLAT_MIN_W));
       const x = Math.round(lo + Math.random() * (hi - lo - w));
-      let n = 1;
-      if (Math.random() < PLAT_STAIR_CHANCE) n = Math.random() < PLAT_STAIR3_CHANCE ? 3 : 2;
-      // a stair never reaches the run-up: the segment under its last step must not be a run-up segment (conservative: a full segment clear)
-      if (inFolders()) while (n > 1 && platGroupEnd(x, w, n) + PLAT_EDGE + MAX_SEGMENT + 400 > curFolder().len) n--;
-      const group = { steps: [], n };
-      platStats.groups++; if (n > 1) platStats.stairs++; if (n > 2) platStats.stairs3++;
+      let n = 1, shape = 'single', dropGap = 0;
+      if (Math.random() < PLAT_STAIR_CHANCE) {
+        n = Math.random() < PLAT_STAIR3_CHANCE ? 3 : 2;
+        const u = Math.random();                                      // v0.4.4 A1: the stair's shape
+        shape = u < PLAT_SHAPE_UP ? 'up' : u < PLAT_SHAPE_UP + PLAT_SHAPE_UPDOWN ? 'updown' : 'drop';
+        if (shape === 'drop') dropGap = Math.round(PLAT_DROP_GAP_MIN + Math.random() * (PLAT_DROP_GAP_MAX - PLAT_DROP_GAP_MIN));
+      }
+      // a stair never reaches the run-up: the segment under its last piece must not be a run-up segment (conservative: a full segment clear)
+      if (inFolders()) while (n > 1 && platShapeEnd(x, w, n, shape, dropGap) + PLAT_EDGE + MAX_SEGMENT + 400 > curFolder().len) n--;
+      if (n < 2) shape = 'single';
+      const wUse = shape === 'updown' ? Math.min(w, (2 * n - 2) * PLAT_STAIR_DX) : w;   // a pyramid's wide first step never runs under its last (80) down step
+      const pieces = platShapeSteps(x, wUse, n, shape, dropGap);
+      const group = { steps: [], n, shape, dropGap };
+      platStats.groups++; if (n > 1) { platStats.stairs++; platStats[shape]++; } if (n > 2) platStats.stairs3++;
       let virusUsed = false;
-      for (let k = 0; k < n; k++) {
-        const sx = x + k * PLAT_STAIR_DX, sw = k ? PLAT_UP_W : w, top = platTop(k + 1), p = { x: sx, w: sw, top, step: k + 1, group, rings: [] };
+      for (let k = 0; k < pieces.length; k++) {
+        const [sx, sw, lvl, role] = pieces[k], top = platTop(lvl), p = { x: sx, w: sw, top, step: lvl, role, group, rings: [] };
         group.steps.push(p); platforms.push(p);
         // bits along the top (same float height as the floor rows)
         const nb = 3 + Math.floor(Math.random() * 3), sp = (sw - 40) / (nb - 1);
@@ -2159,13 +2180,14 @@
           addPickup(kind, px, kind === 'usb' ? top - 32 : top - 16); pickups[pickups.length - 1].plat = p; p.pickup = true;
         }
       }
-      const end = platGroupEnd(x, w, n);
+      const end = platShapeEnd(x, wUse, n, shape, dropGap);
       platLastEnd = end;
       // no floppy / USB on the floor under a step (this segment's own; the segments after it skip theirs, see platShadowEnd)
       pickups = pickups.filter(q => q.plat || !q.pending || q.x < x - 20 || q.x > end + 20);
       if (end > segX + segW) platShadowEnd = end;
     }
     function removePlatGroup(g) {                         // v0.4.4: a whole group goes (never an upper step alone); its virus goes back to the floor
+      platStats.removed = (platStats.removed || 0) + 1; if (g.n > 1) { platStats.removedStairs = (platStats.removedStairs || 0) + 1; platStats['removed_' + g.shape] = (platStats['removed_' + g.shape] || 0) + 1; } if (g.n > 2) platStats.removedStairs3 = (platStats.removedStairs3 || 0) + 1;   // (counts only; test_platforms)
       for (const p of g.steps) {
         rings = rings.filter(r => !p.rings.includes(r));
         pickups = pickups.filter(q => q.plat !== p);
@@ -2177,7 +2199,7 @@
     // platform support: one complete circuit board under each raised platform, across the full width of the platform (p.x .. p.x + p.w), from
     //   the underside of the slab (p.top + PLAT_THICK) down to the ground line. Built from the floor's own pre-rendered PCB tiles, placed on
     //   the floor's 240-unit tile grid so the traces line up with the floor below: solder mask, copper traces, gold pads / vias, chips.
-    //   The 64-row tile is stretched a little vertically to the 72-unit gap. Green or red with the floor (pcbRedAt), full opacity, deterministic (no time or random input). Behind the floor, never solid.
+    //   v0.4.4 A1: the 64-row tile is stacked (native size, never stretched) and cropped at the ground line. Green or red with the floor (pcbRedAt), full opacity, deterministic (no time or random input). Behind the floor, never solid.
     function drawSupportBoard(p, gy) {
       pcbEnsure();
       const y0 = p.top + PLAT_THICK, h = gy - y0, w = p.w;
@@ -2185,11 +2207,15 @@
       const k = pcbRedAt(p.x + w / 2);
       ctx.save();
       ctx.beginPath(); ctx.rect(p.x, y0, w, h); ctx.clip();
-      const put = (img, tx, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(img, tx, y0, PCB_TW + 0.6, h); ctx.globalAlpha = 1; };
-      for (let i = Math.floor(p.x / PCB_TW); i * PCB_TW < p.x + w; i++) {
-        const v = pcbVariantAt(i), tx = i * PCB_TW;
-        if (k < 0.995) put(PCB.green[v], tx, 1);
-        if (k > 0.005) put(PCB.red[v], tx, k);
+      // v0.4.4 A1 (Master 2026-12-17): never stretched. The floor tile is drawn at its native size (PCB_TW x PCB_TH) and stacked top to
+      //   bottom from the underside of the slab; the clip crops the last copy at the floor line. No scaling on either axis.
+      const put = (img, tx, ty, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(img, tx, ty, PCB_TW, PCB_TH); ctx.globalAlpha = 1; };
+      for (let ty = y0; ty < gy; ty += PCB_TH) {
+        for (let i = Math.floor(p.x / PCB_TW); i * PCB_TW < p.x + w; i++) {
+          const v = pcbVariantAt(i), tx = i * PCB_TW;
+          if (k < 0.995) put(PCB.green[v], tx, ty, 1);
+          if (k > 0.005) put(PCB.red[v], tx, ty, k);
+        }
       }
       // darker board edges down the left and right ends, FR4 edge line, and a thin shadow under the slab
       const pal = k > 0.5 ? PCB_PAL.red : PCB_PAL.green;
