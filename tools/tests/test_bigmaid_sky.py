@@ -99,7 +99,9 @@ async def main():
             for (let i=1;i<groundSegments.length;i++){ const gap=groundSegments[i].x-(groundSegments[i-1].x+groundSegments[i-1].width); if(gap>0){ o.gaps++; o.maxGap=Math.max(o.maxGap,gap); } }
             for (const e of patrollers.concat(brutes)) o.maxEnemyH=Math.max(o.maxEnemyH,e.height);
             for (const f of flyers){ o.flyers++; const bottomLow=f.baseY+14+f.height; o.minFlyerClear=Math.min(o.minFlyerClear, (world.groundY-bottomLow)-player.height); }
-            for (const r of rings){ o.rings++; o.minRingY=Math.min(o.minRingY,r.y); if (r.y + r.size + 30 <= bodyTopAtApex) o.ringsTooHigh++; }
+            // v0.4.4: bits on a platform step are reached from that step (its top, not the floor); test_platforms covers reaching the steps
+            const onPlat=new Map(); if (typeof platforms!=='undefined') for (const p of platforms) for (const q of (p.rings||[])) onPlat.set(q, p);
+            for (const r of rings){ o.rings++; o.minRingY=Math.min(o.minRingY,r.y); const p=onPlat.get(r); const lift=p ? world.groundY-p.top : 0; if (p) o.platRings=(o.platRings||0)+1; if (r.y + r.size + 30 <= bodyTopAtApex - lift) o.ringsTooHigh++; }
           }
           Math.random=realRandom; return o; }""", BASE['apex'])
         check('seeds_300_all_gaps_clearable', r['seeds']==300 and r['gaps']>50 and r['maxGap']<=200 and r['maxGap']+150<=BASE['maxGapCleared'], r)

@@ -432,7 +432,7 @@ async def platbits(b, allerrs):
     # screenshots: platform with bits, maid standing on a platform
     await pg.evaluate("""() => { %s freshFolderStart(1, null); %s window.__p = platforms.find(p => p.virus) || platforms[0]; }""" % (CLEAN, CLEAN))
     await shot(pg, 'B3_platform_with_bits.png', "() => { const p = window.__p; player.x = p.x - 260; player.y = world.groundY - player.height; player.onGround = true; camera.x = p.x - 420; draw(); }", (0.2, 0.3, 0.8, 0.95), 2)
-    await pg.evaluate("""() => { %s freshFolderStart(0, null); %s const p = platforms.find(q => !q.virus) || platforms[0]; window.__p = p; player.x = p.x + p.w / 2 - player.width / 2; player.y = p.top - player.height; player.velY = 0; player.onGround = true; player.invulnTimer = 99999;
+    await pg.evaluate("""() => { %s freshFolderStart(0, null); %s const p = platforms.find(q => !q.virus && (q.step || 1) === 1) || platforms.find(q => (q.step || 1) === 1); window.__p = p; /* v0.4.4: a first (80-high) step; a stair's 2nd / 3rd step is 160 / 240 */ player.x = p.x + p.w / 2 - player.width / 2; player.y = p.top - player.height; player.velY = 0; player.onGround = true; player.invulnTimer = 99999;
         patrollers.length = 0; brutes.length = 0; flyers.length = 0; for (let k = 0; k < 3; k++) update(); player.invulnTimer = 0; camera.x = p.x - 400; }""" % (CLEAN, CLEAN))
     st = await pg.evaluate("() => [player.onGround, Math.round(world.groundY - (player.y + player.height))]")
     check('B3 (screenshot setup) the maid is standing on a platform', st == [True, 80], st)
