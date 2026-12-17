@@ -499,7 +499,8 @@ async def platbits(b, allerrs):
     allerrs += errs; await ctx.close()
 
 # ------------------------------------------------------------------ v0.4.2 butler Red (SPEC-code-042-red.md)
-RED_SHA = {'spritesheet_maid_red.png': '3250932bd2c031f2ff44803a800a5b3597a6002cbb0f2978d588a9f30a203f37', 'spritesheet_maid_red_run8.png': '9f02b2c19463a79625b3d720589159683c425d20d217a922651156e64a7e2f74'}
+# v0.4.4: Akai shark tail sheets (were 3250932b..., 9f02b2c1...)
+RED_SHA = {'spritesheet_maid_red.png': 'd3ecdc3ecc64428f7ee55814fde7d9c937a59e90f65c0d79a1994efa76f525a4', 'spritesheet_maid_red_run8.png': 'f6228dbdf0a23b579ff41d7eedc52133b219cfcac4c5e7ef806f774aeec61220'}
 TWELVE = ['mara', 'kira', 'lyra', 'sera', 'iris', 'hera', 'aria', 'vess', 'suki', 'lexi', 'taka', 'kurumi']
 async def red(b, allerrs):
     import hashlib
@@ -555,7 +556,7 @@ async def tetsu(b, allerrs):
     hs = {n: hashlib.sha256(open(os.path.join(sp, n), 'rb').read()).hexdigest() for n in GRAY_SHA}
     hr = {n: hashlib.sha256(open(os.path.join(sp, n), 'rb').read()).hexdigest() for n in RED_SHA}
     check('TETSU both approved sheets are installed next to the red sheets (sha256 327b0479..., 59c545ab...)', hs == GRAY_SHA, hs)
-    check('AKAI both approved revised sheets are installed (sha256 3250932b..., 9f02b2c1...)', hr == RED_SHA, hr)
+    check('AKAI both approved shark-tail sheets are installed (sha256 d3ecdc3e..., f6228dbd...)', hr == RED_SHA, hr)
     ctx, pg, errs = await new_page(b, maid='gray')
     # v0.4.3: MAIDS entries also carry perk / perkText (N8); this check compares id, name, role and theme only
     mm = await pg.evaluate("() => [MAIDS.length, (({id, name, role, theme}) => ({id, name, role, theme}))(MAIDS[13]), MAIDS[12].id, curMaid().id, selectedMaid, IMG.maid_gray && IMG.maid_gray.naturalWidth, IMG.maid_gray && IMG.maid_gray.naturalHeight, IMG.run8_gray && IMG.run8_gray.naturalWidth, IMG.run8_gray && IMG.run8_gray.naturalHeight]")
