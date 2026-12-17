@@ -118,7 +118,8 @@ AP_JS = r'''
     const trace = [];
     let nodes = 0, best = 0, deaths = 0;
     while (stack.length) {
-      if (++nodes > MAXN) return { ok: false, why: 'budget', nodes, deaths, best, depth: stack.length };
+      if (++nodes > (arenaLocked ? MAXN * (opts.arenaMul || 3) : MAXN)) return { ok: false, why: 'budget', nodes, deaths, best, depth: stack.length };
+      // v0.4.4 A1: (above) inside a locked boss arena the node budget is opts.arenaMul (3) times larger: the boss fight is the planner's hardest search
       const top = stack[stack.length - 1];
       if (top.i >= top.acts.length) { stack.pop(); continue; }
       restore(top.sn);

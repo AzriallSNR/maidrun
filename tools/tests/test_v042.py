@@ -332,7 +332,7 @@ PGEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F
     const gy = world.groundY, segs = groundSegments.slice().sort((a, b) => a.x - b.x), safeEnd = segs.length > 2 ? segs[2].x + segs[2].width : 0;
     out.push({ i, plats: platforms.map(p => ({ x: p.x, w: p.w, rise: gy - p.top,
       solid: (() => { for (let x = p.x; x <= p.x + p.w; x += 5) if (!segs.some(g => !g.rot && !g.bridge && !g.arena && x >= g.x && x <= g.x + g.width)) return false; return true; })(),   // v0.4.4: continuous plain floor (a stair step may reach over the next, gap-free segment)
-      below: platforms.some(q => q !== p && Math.abs(q.top - (p.top + 80)) < 0.01 && Math.abs(q.x - (p.x - 120)) < 0.01),   // v0.4.4 stairs: the step below this one
+      below: platforms.some(q => q !== p && Math.abs(q.top - (p.top + 80)) < 0.01 && Math.abs(Math.abs(q.x - p.x) - 120) < 0.01),   // v0.4.4 stairs: the step below this one (A1: before it going up, after it on an UP-DOWN going down)
       safe: p.x < safeEnd, arena: !!arenaX && p.x + p.w > arenaX - 1,
       bits: rings.filter(r => !r.collected && r.x >= p.x && r.x <= p.x + p.w && Math.abs(r.y - (p.top - RING_FLOAT - RING_SIZE / 2)) < 0.01).length,
       virus: patrollers.concat(brutes).filter(e => e.plat === p && e.y + e.height === p.top && e.minX >= p.x && e.maxX <= p.x + p.w).length,
@@ -496,7 +496,7 @@ async def platbits(b, allerrs):
     check('B3 support: the full board is not solid, running along the floor passes through it', bd['run'][0] is False and bd['run'][1] is True, bd['run'])
     allerrs += errs; await ctx.close()
     ctx, pg, errs = await new_page(b, mode='endless')
-    en = await pg.evaluate("() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 60000; cx += 500) { camera.x = cx; generateWorld(); cleanupWorld(); } return [platforms.length, platforms.every(p => world.groundY - p.top === 80 || platforms.some(q => q.top === p.top + 80 && q.x === p.x - 120)), groundSegments[0].x, rings.some(r => r.x < 2000)]; }")   # v0.4.4: stair steps 160 / 240 have the step below
+    en = await pg.evaluate("() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 60000; cx += 500) { camera.x = cx; generateWorld(); cleanupWorld(); } return [platforms.length, platforms.every(p => world.groundY - p.top === 80 || platforms.some(q => q.top === p.top + 80 && Math.abs(q.x - p.x) === 120)), groundSegments[0].x, rings.some(r => r.x < 2000)]; }")   # v0.4.4: stair steps 160 / 240 have the step below
     check('B3 Endless gets platforms too, and its ground behind the camera is kept (first segment still at 0)', en[0] >= 10 and en[1] and en[2] == 0 and en[3], en)
     allerrs += errs; await ctx.close()
 
