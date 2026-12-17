@@ -94,7 +94,8 @@ async def test_d2(b, P0):
           [[f['trapStart'], f['pickupStart'], f['termStart'], f['termEvery']] for f in new])
     er = [round(new[i]['enemies'] / old[i]['enemies'], 2) for i in range(5)]; gr = [round(new[i]['gaps'] / old[i]['gaps'], 2) for i in range(5)]
     br = [round(new[i]['bits'] / max(1e-9, old[i]['bits']), 2) for i in range(5)]
-    check('D2 about 3x the gaps and bits per folder (2.8..3.2) and 3x-4.2x the viruses (the fixed 3-segment safe start is a smaller share of a longer folder)', all(2.8 <= r <= 3.2 for r in gr + br) and all(2.8 <= r <= 4.2 for r in er), {'enemies': er, 'gaps': gr, 'bits': br})
+    # 2026-12-17: platform shape rolls reshuffle randomness, folder 1 ~1% fewer gaps
+    check('D2 about 3x the gaps (2.75..3.2) and bits (2.8..3.2) per folder and 3x-4.2x the viruses (the fixed 3-segment safe start is a smaller share of a longer folder)', all(2.75 <= r <= 3.2 for r in gr) and all(2.8 <= r <= 3.2 for r in br) and all(2.8 <= r <= 4.2 for r in er), {'enemies': er, 'gaps': gr, 'bits': br})
     # v0.4.4 platforms: the rise is compared on the unrounded densities (Documents 0.8087 -> Program Files 0.8096 both show as 0.81 when rounded to 2 decimals)
     dens = [round(f['enemies'] / f['arena'] * 1000, 2) for f in new]; densO = [round(f['enemies'] / f['arena'] * 1000, 2) for f in old]
     check('D2 virus density per 1000 units still rises folder by folder and stays within 35% of v0.3.9 (generator settings are identical, see next check)',
