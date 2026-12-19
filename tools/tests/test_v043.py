@@ -20,9 +20,9 @@ def check(name, ok, detail=''):
 IDS = ['mara', 'kira', 'lyra', 'sera', 'iris', 'hera', 'aria', 'vess', 'suki', 'lexi', 'taka', 'kurumi', 'red', 'gray']
 PERKS = {   # official N8 table (proposed values final) + section 4 hover lines
     'aria': ('corruptSkip', 16, 'Missed bugs add 20% less corruption'),
-    'hera': ('shotCost', 8, 'Lightning bolts cost 8 bits, not 10'),
+    'hera': ('shotCost', 12, 'Lightning bolts cost 12 bits, not 15'),   # v0.4.5 bolts: 12, was 8
     'mara': ('wifiRange', 180, 'WI-FI pulls bits in from further away'),
-    'sera': ('aimErrMax', 60, 'Long-range bolts are more accurate'),
+    'sera': ('aimErrMax', 80, 'Long-range bolts are more accurate'),
     'iris': ('runSpeed', 10.3, 'Runs a little faster'),
     'lyra': ('repairFrames', 69, 'Corrupted files repair a little faster'),
     'kira': ('burstCatch', 22, 'Virus bits home in from further away'),
@@ -64,12 +64,12 @@ async def perks(b):
     check('14 characters, same order and ids as v0.4.2 (old saves keep their index)', [x['id'] for x in m] == IDS, [x['id'] for x in m])
     bad = [x['id'] for x in m if not x['perk'] or [x['perk']['k'], x['perk']['v'], x['perkText']] != list(PERKS[x['id']])]
     check('every MAIDS entry has the official N8 perk {k, v} and the section-4 perkText', not bad, bad)
-    check('Akai and Tetsu stay "Butler"; names Akai / Tetsu (never "Gray")', [m[12]['name'], m[12]['role'], m[13]['name'], m[13]['role']] == ['Akai', 'Butler', 'Tetsu', 'Butler'])
+    check('Akai and Tetsu stay "Butler"; names Nigel / Tetsu (v0.4.5: Akai renamed Nigel; never "Gray")', [m[12]['name'], m[12]['role'], m[13]['name'], m[13]['role']] == ['Nigel', 'Butler', 'Tetsu', 'Butler'])
     r = await pg.evaluate("() => { const out = {}; const ks = ['corruptSkip','shotCost','wifiRange','aimErrMax','runSpeed','repairFrames','burstCatch','pingFrames','camFrac','milestoneBonus','corruptKill','graceFrames','folderBonus'];"
                           " for (let i = 0; i < MAIDS.length; i++) { selectedMaid = i; out[MAIDS[i].id] = ks.filter(k => perk(k, -12345) !== -12345); } return out; }")
     check('perk(k, dflt) returns the default for every key except the character\'s own one', all(r[i] == [PERKS[i][0]] for i in IDS), r)
     k = await pg.evaluate("() => [CORRUPT_SKIP, SHOT_COST, AIM_ERR_MAX, RUN_SPEED, CFILE_REPAIR_FRAMES, BURST_CATCH, PING_FRAMES, CORRUPT_KILL, GRACE_FRAMES, BIT_MILESTONES]")
-    check('the v0.4.2 constants are unchanged (20, 10, 80, 10, 84, 18, 600, 10, 60, milestones)', k == [20, 10, 80, 10, 84, 18, 600, 10, 60, [8, 16, 32, 64, 128, 256, 512, 1024]], k)
+    check('the base constants: CORRUPT_SKIP 20, SHOT_COST 15 and AIM_ERR_MAX 110 (v0.4.5 bolts; were 10, 80), 10, 84, 18, 600, 10, 60, milestones', k == [20, 15, 110, 10, 84, 18, 600, 10, 60, [8, 16, 32, 64, 128, 256, 512, 1024]], k)
 
     async def each(js):
         out = {}
@@ -85,10 +85,10 @@ async def perks(b):
     check('Aria: a missed bug adds 16% (popup +16%); Tetsu 18%; every other character 20%', ok, bad or r['aria'])
     # Hera: shot cost 8, NEED 8 BITS
     r = await each("() => { ringCount = 7; fireHomingRing(); const deny = [ringCount, castState.timer > 0, (scorePopups.find(p => p.text.startsWith('NEED')) || {}).text];"
-                   " scorePopups.length = 0; ringDenyTimer = 0; castState.timer = 0; ringCount = 9; fireHomingRing(); const at9 = [ringCount, castState.timer > 0, (scorePopups.find(p => p.text.startsWith('NEED')) || {}).text || ''];"
+                   " scorePopups.length = 0; ringDenyTimer = 0; castState.timer = 0; ringCount = 13; fireHomingRing(); const at9 = [ringCount, castState.timer > 0, (scorePopups.find(p => p.text.startsWith('NEED')) || {}).text || ''];"
                    " castState.timer = 0; homingRings.length = 0; scorePopups.length = 0; ringDenyTimer = 0; ringCount = 25; fireHomingRing(); return [deny, at9, ringCount]; }")
-    ok, bad = ok_only(r, lambda i: [[7, False, 'NEED 8 BITS'], [1, True, ''], 17] if i == 'hera' else [[7, False, 'NEED 10 BITS'], [9, False, 'NEED 10 BITS'], 15])
-    check('Hera: a bolt costs 8 bits and below 8 she sees "NEED 8 BITS"; everyone else 10 / "NEED 10 BITS"', ok, bad or r['hera'])
+    ok, bad = ok_only(r, lambda i: [[7, False, 'NEED 12 BITS'], [1, True, ''], 13] if i == 'hera' else [[7, False, 'NEED 15 BITS'], [13, False, 'NEED 15 BITS'], 10])
+    check('Hera: a bolt costs 12 bits and below 12 she sees "NEED 12 BITS"; everyone else 15 / "NEED 15 BITS" (v0.4.5)', ok, bad or r['hera'])
     # Mara-Jade: WI-FI range 180 (track bits only)
     r = await each("() => { magnetTimer = 600; const cx = player.x + player.width / 2, cy = player.y + player.height / 2;"
                    " const mk = (d) => ({ x: cx + d, y: cy, size: RING_SIZE, collected: false, bobOff: 0, glintOff: 0 }); const a = mk(170), c = mk(-195); rings.push(a, c);"
@@ -97,8 +97,8 @@ async def perks(b):
     check('Mara-Jade: WI-FI pulls a track bit at 170 units (range 180); others leave it (range 150); 195 is out of range for everyone', ok, bad or r['mara'])
     # Sera: aim offset
     r = await each("() => [aimSpread(AIM_FAR, 1).off, aimSpread(AIM_FAR, 0).off, aimSpread(AIM_SURE, 1).off]")
-    ok, bad = ok_only(r, lambda i: [60, -60, 0] if i == 'sera' else [80, -80, 0])
-    check('Sera: maximum aim offset 60 at long range (others 80); point-blank still 0', ok, bad or r['sera'])
+    ok, bad = ok_only(r, lambda i: [80, -80, 0] if i == 'sera' else [110, -110, 0])
+    check('Sera: maximum aim offset 80 at long range (others 110); point-blank still 0 (v0.4.5)', ok, bad or r['sera'])
     # Iris: top speed
     r = await each("() => { let mx = 0; for (let k = 0; k < 90; k++) { keys.right = true; update(); mx = Math.max(mx, player.velX); } keys.right = false; let mn = 0; player.velX = 0; for (let k = 0; k < 90; k++) { keys.left = true; update(); mn = Math.min(mn, player.velX); } keys.left = false; return [Math.round(mx * 100) / 100, Math.round(mn * 100) / 100]; }")
     ok, bad = ok_only(r, lambda i: [10.3, -10.3] if i == 'iris' else [10, -10])
@@ -162,15 +162,15 @@ async def wipe(b):
                           " for (; n < 300; n++) { update(); if (wipe && started < 0) { started = n; keys.right = false; } if (wipe) { held++; if (held === 42) mid = [wipeCell(), player.velX]; } if (started >= 0 && !wipe) break; }"
                           " return { started: started >= 0, held, mid, clean: f.st, wipeNow: !!wipe, n }; }", STAGE)
     check('Mara-Jade: touching a corrupted file starts the kneel-and-wipe, holds her the full 84 frames, file clean, control returns', r['started'] and r['held'] == 84 and r['clean'] == 'clean' and not r['wipeNow'] and r['mid'] and r['mid'][1] == 0, r)
-    r = await pg.evaluate("() => [WIPE_N, typeof maraWipes === 'function' && maraWipes()]")
-    check('Mara-Jade: the wipe strip is still 16 cells and only Mara-Jade wipes', r == [16, True], r)
+    r = await pg.evaluate("() => [WIPE_N, typeof maidWipes === 'function' && maidWipes()]")
+    check('Mara-Jade: the wipe strip is still 16 cells and she wipes', r == [16, True], r)
     # mid-wipe screenshot
     await pg.evaluate("(st) => { (eval(st))(0); const f = addCfile(player.x + 60); keys.right = true; for (let n = 0; n < 200 && !(wipe && wipe.f.t >= 40); n++) { update(); if (wipe) keys.right = false; } draw(); }", STAGE)
     os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'mara_midwipe.png'))
     r = await pg.evaluate("() => [!!wipe, wipe && wipe.f.t, wipe && wipeCell()]")
     check('Mara-Jade: mid-wipe screenshot taken while the wipe runs (cell ~7 of 16)', r[0] and 40 <= r[1] <= 44, r)
     r = await pg.evaluate("(st) => { (eval(st))(MAIDS.findIndex(m => m.id === 'lyra')); const f = addCfile(player.x + 60); let w = false; keys.right = true; for (let n = 0; n < 120; n++) { update(); if (wipe) w = true; } keys.right = false; return [w, f.st]; }", STAGE)
-    check('Lyra (repair perk) does not kneel or wipe; she just runs through and the file repairs', r == [False, 'clean'], r)
+    check('Lyra (repair perk) now kneels and wipes too (v0.4.5: all 14 characters) and the file repairs', r == [True, 'clean'], r)
     check('no page errors (wipe)', not errs, errs[:3]); await ctx.close()
 
 # ------------------------------------------------------------------ select screen

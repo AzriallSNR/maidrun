@@ -64,7 +64,7 @@ def static():
     bad = [n for i, n in enumerate(names) if px(nodes.crop((i * 128, 0, i * 128 + 128, 128))) != px(Image.open(T + 'T2_file_nodes/icons/%s.png' % n))]
     check('A2 file-node sheet cells are the T2 icons (folder, 5 folder tints, normal file)', nodes.size == (896, 128) and not bad, bad)
     src = open(os.path.join(BUILD, 'index.html'), encoding='utf-8').read()
-    check('source: SHOT_COST = 10 and CFILE_LIFT = 0', 'const SHOT_COST = 10;' in src and 'const CFILE_LIFT = 0;' in src)
+    check('source: SHOT_COST = 15 (v0.4.5, was 10) and CFILE_LIFT = 0', 'const SHOT_COST = 15;' in src and 'const CFILE_LIFT = 0;' in src)
 
 CLEAN = "releaseAllKeys(); deathState.active=false; deathState.pieces=[]; deathState.digits=[]; hitStop=0; folderOverlayOpen=false; gamePaused=false; document.getElementById('folderOverlay').style.display='none'; fadeState.active=false; fadeState.alpha=0; folderCard=0;"
 STAGE = "() => { " + CLEAN + " patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; corrupts.length=0; pickups.length=0; terminals.length=0; rings.length=0; homingRings.length=0; fxParticles.length=0; fxBursts.length=0; cfiles.length=0; cfileRewards.length=0; fclusters.length=0; platforms.length=0; endWipe(); pingRings.length=0; scorePopups.length=0; castState.timer=0; castState.fired=false; attackState.active=false; attackState.timer=0; attackState.cooldown=0; groundSegments.length=0; groundSegments.push({x:-1000,width:400000}); lastGenX=1e9; player.x=600; player.y=world.groundY-player.height; player.velX=0; player.velY=0; player.onGround=true; player.facing=1; player.invulnTimer=0; player.hurtTimer=0; camera.x=300; ringCount=100; shieldActive=0; magnetTimer=0; speedBoostTimer=0; pingTimer=0; pingJumpUsed=false; usbCount=0; usbFound=false; portChoice=null; }"
@@ -114,7 +114,7 @@ GEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5
 async def a2(b, allerrs):
     ctx, pg, errs = await new_page(b)
     k = await pg.evaluate("() => [SHOT_COST, CFILE_LIFT, CFILE_MIN, CFILE_MAX, CFILE_REPAIR_FRAMES, CFILE_SCORE, BOSSES.map(x => x.hp), NODE_FOLDER_BOTTOM]")
-    check('SHOT_COST 10 (B1); kept: CFILE_LIFT 0, 3-5 files per folder, repair 84 frames, +100, boss HP 20/28/36/44/60; hub bottom 90', k == [10, 0, 3, 5, 84, 100, [20, 28, 36, 44, 60], 90], k)
+    check('SHOT_COST 15 (v0.4.5; B1 was 10); kept: CFILE_LIFT 0, 3-5 files per folder, repair 84 frames, +100, boss HP 20/28/36/44/60; hub bottom 90', k == [15, 0, 3, 5, 84, 100, [20, 28, 36, 44, 60], 90], k)
     g = await pg.evaluate(GEN, [30])
     cls = [c for r in g for c in r['cl']]
     check('A2 every generated folder keeps 3-5 corrupted files (150 folders)', all(3 <= r['n'] <= 5 for r in g), sorted(set(r['n'] for r in g)))
@@ -165,7 +165,7 @@ WIPERUN = """() => { (%s)(); keys.right = true; for (let k = 0; k < 30; k++) { u
     if (started < 0 && f.st === 'repair') started = k;
     if (started >= 0 && done < 0 && f.st === 'repair') { xs.push([+player.x.toFixed(2), +player.velX.toFixed(2), player.onGround, attackState.active]);
       window.__spy = []; window.__spyOn = true; draw(); window.__spyOn = false;
-      for (const q of window.__spy) { if (q.k === 'maraWipe') { cells.push(q.r[0] / 192); al.push([+(q.dx + (72 + 39.5) * q.dw / 192 - f.x).toFixed(2), +(q.dy + q.dh - world.groundY).toFixed(2), +(q.dw / 192 * 79).toFixed(2)]); }
+      for (const q of window.__spy) { if (q.k.startsWith('wipe_')) { cells.push(q.r[0] / 192); al.push([+(q.dx + (72 + 39.5) * q.dw / 192 - f.x).toFixed(2), +(q.dy + q.dh - world.groundY).toFixed(2), +(q.dw / 192 * 79).toFixed(2)]); }
         if (q.k === 'cfile' || q.k.startsWith('maid_') || q.k.startsWith('run8_')) keysDrawn.add(q.k); } }
     if (done < 0 && f.st === 'clean') done = k;
     if (done >= 0 && k === done + 30) rew = cfileRewards.map(r => [r.landed, Math.round(r.x - f.x)]).concat([[+(player.x + player.width / 2 - f.x).toFixed(1), player.velX]]); }
@@ -206,7 +206,7 @@ async def a3(b, allerrs):
         o = await pg.evaluate(WIPERUN)
         others[m] = [o['frames'], min(x[1] for x in o['xs']) if o['xs'] else None, len(o['cells']), o['wipeAfter']]
         allerrs += errs; await ctx.close()
-    check('A3 the wipe is used only for Mara-Jade: other maids keep the v0.4.1 repair (84 frames, keep running, no wipe strip)', all(v[0] == 84 and v[1] is not None and v[1] > 2 and v[2] == 0 and not v[3] for v in others.values()), others)
+    check('A3 v0.4.5: the other maids now kneel and wipe too (84-frame repair, held at speed 0, wipe strip drawn)', all(v[0] == 84 and v[1] == 0 and v[2] > 0 and not v[3] for v in others.values()), others)
 
 # ------------------------------------------------------------------ A1 / A4 screenshots
 async def shots_misc(b, allerrs):
@@ -346,12 +346,12 @@ async def platbits(b, allerrs):
     from PIL import Image
     ctx, pg, errs = await new_page(b, maid='kurumi')
     k = await pg.evaluate("() => [SHOT_COST, PORT_PRICE, CFILE_LIFT, PLAT_RISE]")
-    check('B1 SHOT_COST is 10 (PORT_PRICE stays 30, CFILE_LIFT 0); B3 platform surface 80 above the ground', k == [10, 30, 0, 80], k)
-    sh = await pg.evaluate("""() => { const out = {}; (%s)(); ringCount = 9; fireHomingRing(); out.nine = [ringCount, castState.timer, scorePopups.map(s => s.text).filter(t => /NEED/.test(t))];
-        (%s)(); ringCount = 10; fireHomingRing(); out.ten = [ringCount, castState.timer > 0]; (%s)(); ringCount = 25; fireHomingRing(); out.tf = ringCount; return out; }""" % (STAGE, STAGE, STAGE))
-    check('B1 a shot with 9 bits is refused with "NEED 10 BITS" (no bits spent, no cast)', sh['nine'] == [9, 0, ['NEED 10 BITS']], sh['nine'])
-    check('B1 a shot spends 10 bits (10 -> 0, 25 -> 15)', sh['ten'] == [0, True] and sh['tf'] == 15, sh)
-    await shot(pg, 'B1_shot_refused_need_10_bits.png', "() => { (%s)(); ringCount = 9; fireHomingRing(); for (let k = 0; k < 3; k++) update(); camera.x = player.x - 288; draw(); }" % STAGE, (0.0, 0.0, 0.6, 0.95), 2)
+    check('B1 SHOT_COST is 15 (v0.4.5, was 10) (PORT_PRICE stays 30, CFILE_LIFT 0); B3 platform surface 80 above the ground', k == [15, 30, 0, 80], k)
+    sh = await pg.evaluate("""() => { const out = {}; (%s)(); ringCount = 14; fireHomingRing(); out.nine = [ringCount, castState.timer, scorePopups.map(s => s.text).filter(t => /NEED/.test(t))];
+        (%s)(); ringCount = 15; fireHomingRing(); out.ten = [ringCount, castState.timer > 0]; (%s)(); ringCount = 25; fireHomingRing(); out.tf = ringCount; return out; }""" % (STAGE, STAGE, STAGE))
+    check('B1 a shot with 14 bits is refused with "NEED 15 BITS" (v0.4.5; was 9 / NEED 10 BITS) (no bits spent, no cast)', sh['nine'] == [14, 0, ['NEED 15 BITS']], sh['nine'])
+    check('B1 a shot spends 15 bits (v0.4.5; 15 -> 0, 25 -> 10)', sh['ten'] == [0, True] and sh['tf'] == 10, sh)
+    await shot(pg, 'B1_shot_refused_need_10_bits.png', "() => { (%s)(); ringCount = 14; fireHomingRing(); for (let k = 0; k < 3; k++) update(); camera.x = player.x - 288; draw(); }" % STAGE, (0.0, 0.0, 0.6, 0.95), 2)
     hl = await pg.evaluate("""() => { (%s)(); let calls = 0; const o = SFX.streakLost; SFX.streakLost = () => { calls++; }; const gy = world.groundY;
         player.y = gy - player.height - 60; player.onGround = false; prevOnGround = false; player.velY = 0; streak = 7; scorePopups.length = 0;
         for (let k = 0; k < 60 && !player.onGround; k++) update(); for (let k = 0; k < 5; k++) update(); SFX.streakLost = o;
@@ -502,7 +502,8 @@ async def platbits(b, allerrs):
 
 # ------------------------------------------------------------------ v0.4.2 butler Red (SPEC-code-042-red.md)
 # v0.4.4: Akai shark tail sheets (were 3250932b..., 9f02b2c1...)
-RED_SHA = {'spritesheet_maid_red.png': 'd3ecdc3ecc64428f7ee55814fde7d9c937a59e90f65c0d79a1994efa76f525a4', 'spritesheet_maid_red_run8.png': 'f6228dbdf0a23b579ff41d7eedc52133b219cfcac4c5e7ef806f774aeec61220'}
+# v0.4.5: Nigel recolour (were d3ecdc3e..., f6228dbd...)
+RED_SHA = {'spritesheet_maid_red.png': '85a47e488762ded0ee623086087c7d23e8e186395e3f2f70185bb268babb67f5', 'spritesheet_maid_red_run8.png': '41d0dc72fe1b21fd53131831996a0afab4b4911340fbc594d614d28256f666a4'}
 TWELVE = ['mara', 'kira', 'lyra', 'sera', 'iris', 'hera', 'aria', 'vess', 'suki', 'lexi', 'taka', 'kurumi']
 async def red(b, allerrs):
     import hashlib
@@ -512,7 +513,7 @@ async def red(b, allerrs):
     ctx, pg, errs = await new_page(b, maid='red')
     # v0.4.3: MAIDS entries also carry perk / perkText (N8); this check compares id, name, role and theme only
     mm = await pg.evaluate("() => [MAIDS.map(m => m.id), (({id, name, role, theme}) => ({id, name, role, theme}))(MAIDS[12]), curMaid().id, IMG.maid_red.naturalWidth, IMG.maid_red.naturalHeight, IMG.run8_red.naturalWidth, MAIDS.map(m => !!(IMG['run8_' + m.id] && IMG['run8_' + m.id].naturalWidth === 1024))]")
-    check('RED MAIDS has 14 entries: the 12 maids unchanged and in order, butler Akai (id red) 13th, Tetsu (id gray) 14th', mm[0] == TWELVE + ['red', 'gray'] and mm[1] == {'id': 'red', 'name': 'Akai', 'role': 'Butler', 'theme': '#d61f2b'}, mm[:2])
+    check('RED MAIDS has 14 entries: the 12 maids unchanged and in order, butler Nigel (id red; v0.4.5, was Akai) 13th, Tetsu (id gray) 14th; v0.4.5 theme colours swapped: Nigel blue, Tetsu red', mm[0] == TWELVE + ['red', 'gray'] and mm[1] == {'id': 'red', 'name': 'Nigel', 'role': 'Butler', 'theme': '#9fb0cc'}, mm[:2])
     check('RED a saved "red" selection picks Red; his sheets load (1408x256, run8 1024 wide); all 14 run sheets loaded', mm[2] == 'red' and mm[3:6] == [1408, 256, 1024] and all(mm[6]), mm[2:])
     pl = await pg.evaluate("""() => { const out = {}; (%s)(); const used = new Set(); const grab = () => { window.__spy = []; window.__spyOn = true; draw(); window.__spyOn = false; for (const q of window.__spy) if (q.k.endsWith('_red')) used.add(q.k + ':' + q.r[0] / 128); };
         grab(); out.stand = playerFrameName(); keys.right = true; for (let k = 0; k < 24; k++) { update(); player.x = 600; camera.x = 300; grab(); } keys.right = false; player.velX = 0;
@@ -523,14 +524,14 @@ async def red(b, allerrs):
         for (let k = 0; k < 120; k++) { update(); camera.x = player.x - 300; if (f.st === 'repair') { vmin = Math.min(vmin, Math.abs(player.velX)); if (wipe) wiped = true; } } keys.right = false;
         out.repair = [f.st, vmin, wiped]; out.used = [...used].sort(); return out; }""" % (STAGE, STAGE))
     runcells = sorted(set(u for u in pl['used'] if u.startswith('run8_red')))
-    check('RED plays like the maids: stand, 8-frame run (all 8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] == 'attack' and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 20 and 'maid_red:0' in pl['used'], pl)
-    check("RED's repair is the normal run-on repair, not Mara-Jade's wipe", pl['repair'][0] == 'clean' and pl['repair'][1] > 2 and pl['repair'][2] is False, pl['repair'])
+    check('RED plays like the maids: stand, 8-frame run (all 8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] == 'attack' and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 15 and 'maid_red:0' in pl['used'], pl)
+    check("RED (Nigel) now kneels and wipes for the repair like every character (v0.4.5)", pl['repair'][0] == 'clean' and pl['repair'][1] == 0 and pl['repair'][2] is True, pl['repair'])
     sel = await pg.evaluate("""() => { gameState = 'select'; selectedMaid = 12; const rs = MAIDS.map((m, i) => selCardRect(i)); const ov = [];
         for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], c = rs[j]; if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h) ov.push([i, j]); }
         const texts = []; const ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push([String(t), ctx.measureText(String(t)).width, x, y]); return ft.apply(this, arguments); }; draw(); ctx.fillText = ft;
-        return { akai: texts.some(t => t[0] === 'Akai') && texts.some(t => t[0] === 'Akai  \u2014  Butler'), noRed: !texts.some(t => t[0] === 'Red' || /Testing|Gray/.test(t[0])), rs, ov, cols: SEL_COLS, w: SEL_W, x0: SEL_X0, y0: SEL_Y0, h: SEL_H, texts, title: texts.some(t => t[0] === 'CHOOSE YOUR MAID') }; }""")
+        return { akai: texts.some(t => t[0] === 'Nigel') && texts.some(t => t[0] === 'Nigel  \u2014  Butler') && !texts.some(t => t[0] === 'Akai'), noRed: !texts.some(t => t[0] === 'Red' || /Testing|Gray/.test(t[0])), rs, ov, cols: SEL_COLS, w: SEL_W, x0: SEL_X0, y0: SEL_Y0, h: SEL_H, texts, title: texts.some(t => t[0] === 'CHOOSE YOUR MAID') }; }""")
     rs = sel['rs']
-    check('RED the select screen shows the butler as "Akai" (card and name line "Akai — Butler"); no "Red", "Testing" or "Gray" text', sel['akai'] and sel['noRed'], [sel['akai'], sel['noRed']])
+    check('RED the select screen shows the butler as "Nigel" (v0.4.5; card and name line "Nigel — Butler"); no "Akai", "Red", "Testing" or "Gray" text', sel['akai'] and sel['noRed'], [sel['akai'], sel['noRed']])
     check('RED select grid: 7 columns x 2 rows, 100 wide, gap 8, SEL_X0 26, SEL_Y0 48, SEL_H 134; title unchanged', [sel['cols'], sel['w'], sel['x0'], sel['y0'], sel['h']] == [7, 100, 26, 48, 134] and sel['title'] and len(set(r['y'] for r in rs)) == 2, [sel['cols'], sel['w'], sel['x0'], sel['y0'], sel['h']])
     check('RED all 14 cards inside the 800-wide menu, none overlapping, all above the name line (y 348) and controls', not sel['ov'] and all(r['x'] >= 0 and r['x'] + r['w'] <= 800 and r['y'] + r['h'] < 340 for r in rs), [sel['ov'], max(r['y'] + r['h'] for r in rs)])
     card_txt = [(t, w, x) for (t, w, x, y) in sel['texts'] if 40 < y < 335]
@@ -551,7 +552,8 @@ async def red(b, allerrs):
     allerrs += errs; await ctx.close()
 
 # ------------------------------------------------------------------ v0.4.2 butler Tetsu, 14th character (SPEC-code-042-add-tetsu.md)
-GRAY_SHA = {'spritesheet_maid_gray.png': '327b04793f9ee78879eec909e1b1dd901d22f7039ec508c4c496135c3282949d', 'spritesheet_maid_gray_run8.png': '59c545ab9afd227c492bd555bd5c33571361cb4f0201cac79b8b9b1561ad9a0b'}
+# v0.4.5: Tetsu recolour (were 327b0479..., 59c545ab...)
+GRAY_SHA = {'spritesheet_maid_gray.png': 'eedbb0f50421d1a789e65bbc2c3c031245ad4f7753b3e0177f0c9ae49b3ae95f', 'spritesheet_maid_gray_run8.png': '4ae4cacd3e6a611f4492a821bcd4c0c8ba9069e8fe560600ac55e4b4deda4809'}
 async def tetsu(b, allerrs):
     import hashlib
     sp = os.path.join(BUILD, 'assets', 'Spritesheets')
@@ -562,8 +564,8 @@ async def tetsu(b, allerrs):
     ctx, pg, errs = await new_page(b, maid='gray')
     # v0.4.3: MAIDS entries also carry perk / perkText (N8); this check compares id, name, role and theme only
     mm = await pg.evaluate("() => [MAIDS.length, (({id, name, role, theme}) => ({id, name, role, theme}))(MAIDS[13]), MAIDS[12].id, curMaid().id, selectedMaid, IMG.maid_gray && IMG.maid_gray.naturalWidth, IMG.maid_gray && IMG.maid_gray.naturalHeight, IMG.run8_gray && IMG.run8_gray.naturalWidth, IMG.run8_gray && IMG.run8_gray.naturalHeight]")
-    check('TETSU MAIDS entry 14 is {"id":"gray","name":"Tetsu","role":"Butler","theme":"#9fb0cc"}, after Akai; a saved "gray" selection picks him; his sheets load (1408x256, run8 1024x256)',
-          mm == [14, {'id': 'gray', 'name': 'Tetsu', 'role': 'Butler', 'theme': '#9fb0cc'}, 'red', 'gray', 13, 1408, 256, 1024, 256], mm)
+    check('TETSU MAIDS entry 14 is {"id":"gray","name":"Tetsu","role":"Butler","theme":"#d61f2b"} (v0.4.5 red), after Nigel; a saved "gray" selection picks him; his sheets load (1408x256, run8 1024x256)',
+          mm == [14, {'id': 'gray', 'name': 'Tetsu', 'role': 'Butler', 'theme': '#d61f2b'}, 'red', 'gray', 13, 1408, 256, 1024, 256], mm)
     pl = await pg.evaluate("""() => { const out = {}; (%s)(); const used = new Set(); const grab = () => { window.__spy = []; window.__spyOn = true; draw(); window.__spyOn = false; for (const q of window.__spy) if (q.k.endsWith('_gray')) used.add(q.k + ':' + q.r[0] / 128); };
         grab(); out.stand = playerFrameName(); keys.right = true; for (let k = 0; k < 24; k++) { update(); player.x = 600; camera.x = 300; grab(); } keys.right = false; player.velX = 0;
         keys.jumpPressed = true; keys.jump = true; update(); out.jump = playerFrameName(); grab(); keys.jump = false; for (let k = 0; k < 60; k++) update();
@@ -571,7 +573,7 @@ async def tetsu(b, allerrs):
         ringCount = 30; fireHomingRing(); update(); out.cast = [playerFrameName(), ringCount]; grab();
         out.used = [...used].sort(); return out; }""" % STAGE)
     runcells = sorted(set(u for u in pl['used'] if u.startswith('run8_gray')))
-    check('TETSU plays like Akai and the maids: stand, 8-frame run (all 8 run8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] == 'attack' and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 20 and 'maid_gray:0' in pl['used'], pl)
+    check('TETSU plays like Akai and the maids: stand, 8-frame run (all 8 run8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] == 'attack' and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 15 and 'maid_gray:0' in pl['used'], pl)
     # the run uses his own run8 sheet: compare the drawn run cells with the sheet (and note it is the ninja run, like Akai)
     sel = await pg.evaluate("""() => { gameState = 'select'; selectedMaid = 13; const rs = MAIDS.map((m, i) => selCardRect(i));
         const texts = []; const ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push([String(t), x, y]); return ft.apply(this, arguments); }; draw(); ctx.fillText = ft;

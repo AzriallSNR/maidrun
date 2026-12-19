@@ -244,9 +244,11 @@ async def d5(b, allerrs):
         const log = []; let started = -1, done = -1, vmin = 99, s0 = score; const real = Math.random; Math.random = () => 0.9;   // 0.9 -> USB reward
         for (let k = 0; k < 170; k++) { const sPrev = score; update(); camera.x = player.x - 300;   /* C4: 84-frame repair needs a longer run */
           if (started < 0 && f.st === 'repair') started = k; if (started >= 0 && done < 0) vmin = Math.min(vmin, Math.abs(player.velX)); if (done < 0 && f.st === 'clean') { done = k; log.push(score - sPrev); } }
-        Math.random = real; keys.right = false;
+        Math.random = real;   /* v0.4.5: every character kneels for the repair, so she runs on only afterwards; keep Right held until the drop is off-screen */
+        for (let k = 0; k < 300 && cfileRewards.length; k++) { update(); camera.x = player.x - 300; }
+        keys.right = false;
         return { started, done, frames: done - started, vmin: +vmin.toFixed(2), vrun: RUN_SPEED, jump: log, st: f.st, usbFound, usbCount, rewards: cfileRewards.length }; }""" % STAGE)
-    check('D5 touching a corrupted file starts the repair and she keeps running at full speed (never stops)', rp['started'] >= 0 and rp['vmin'] >= rp['vrun'] - 0.6, rp)
+    check('D5 v0.4.5: touching a corrupted file starts the repair and every character kneels and wipes, held at speed 0 (was: keeps running)', rp['started'] >= 0 and rp['vmin'] == 0, rp)
     check('D5 the repair animation takes 1.4 s (84 frames; C4 playtest change, was 0.6 s / 36)', rp['frames'] in (83, 84, 85), rp['frames'])
     check('D5 a repaired file gives +100 score', len(rp['jump']) == 1 and 100 <= rp['jump'][0] <= 103, rp['jump'])
     # C3 (playtest 2026-12-15): the reward no longer flies to her. She ran on at full speed, so the stick was left lying behind and lost off-screen
@@ -255,7 +257,8 @@ async def d5(b, allerrs):
         const real = Math.random; const res = [];
         for (const r of [0.1, 0.9]) { cfiles.length = 0; cfileRewards.length = 0; usbFound = false; usbCount = 0; magnetTimer = 0; shieldActive = 0; speedBoostTimer = 0; pingTimer = 0;
           cfiles.push({ x: player.x + player.width / 2, st: 'corrupt', t: 0, ph: 0 }); Math.random = () => r; let atRepair = null;
-          for (let k = 0; k < 130; k++) { update(); if (atRepair === null && cfiles[0].st === 'clean') atRepair = [usbFound, cfileRewards.length]; } Math.random = real;   /* C4: 84 frames; standing at the file she touches the drop */
+          for (let k = 0; k < 130; k++) { update(); if (atRepair === null && cfiles[0].st === 'clean') atRepair = [usbFound, cfileRewards.length]; }
+          keys.right = true; for (let k = 0; k < 30 && cfileRewards.length; k++) update(); keys.right = false; Math.random = real;   /* v0.4.5: after the wipe she kneels beside the file; she steps onto the lying drop (as v0.4.2 A3 C3) */   /* C4: 84 frames; standing at the file she touches the drop */
           res.push({ r, usbFound, usbCount, timers: [magnetTimer > 0, shieldActive > 0, speedBoostTimer > 0, pingTimer > 0], st: cfiles[0].st, left: cfileRewards.length, atRepair }); }
         const sc = score; for (let k = 0; k < 120; k++) update(); const again = [score - sc, cfileRewards.length, usbCount];
         noteUsbFound = orig; return [res, calls, again]; }""" % STAGE)

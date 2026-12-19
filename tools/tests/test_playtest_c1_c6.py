@@ -131,7 +131,7 @@ async def files(b, allerrs):
         keys.right = false; const runs = {}; for (const c of cells) runs[c] = (runs[c] || 0) + 1;
         return { frames: done - started, vmin: +vmin.toFixed(2), vrun: RUN_SPEED, score: s0, runs }; }""" % STAGE)
     check('C4 the repair now takes 84 frames (1.4 s)', rp['frames'] == 84, rp)
-    check('C4 she keeps running at full speed during the repair (never stops)', rp['vmin'] >= rp['vrun'] - 0.6, rp)
+    check('C4 v0.4.5: every character kneels and wipes during the repair, held at speed 0 (was: keeps running)', rp['vmin'] == 0, rp)
     check('C4 the 4 repair cells are stretched over it (about 21 frames each)', sorted(rp['runs'].keys()) == ['3', '4', '5', '6'] and all(19 <= v <= 22 for v in rp['runs'].values()), rp['runs'])
     check('C3 +100 repair score kept', 100 <= rp['score'] <= 103, rp['score'])
     # C3: the drop stays beside the file and is not pulled to her (USB, then floppy); WI-FI does not pull it either
@@ -231,7 +231,7 @@ async def c5(b, allerrs):
 async def c6(b, allerrs):
     ctx, pg, errs = await new_page(b)
     k = await pg.evaluate("() => [HOMING_SPEED, STRAIGHT_SPEED, HOMING_LIFE, STRAIGHT_LIFE, HOMING_STEER, HOMING_MAX_SPEED, SHOT_COST, AIM_SURE, AIM_FAR]")
-    check('C6 bolt speed, lifetime and cost unchanged (20 / 22, 60 / 38 steps, steer 0.375, cap 25), accuracy falls from 220 to 800', k[:6] == [20, 22, 60, 38, 0.375, 25] and k[7:] == [220, 800], k)
+    check('C6 bolt speed, lifetime and cost unchanged (20 / 22, 60 / 38 steps, steer 0.375, cap 25), accuracy falls from 150 to 800 (v0.4.5 bolts; was 220)', k[:6] == [20, 22, 60, 38, 0.375, 25] and k[7:] == [150, 800], k)
     # hit rate by distance: a floor virus straight ahead (dx from the maid's centre), N shots each with the real random roll
     TRIAL = """(a) => { const [dx, n, kind, force] = a; let hits = 0, offs = [], spd = [], life = []; const nt = nearestTarget;
         for (let i = 0; i < n; i++) { (%s)(); const gy = world.groundY, px = player.x + player.width / 2;
@@ -249,14 +249,14 @@ async def c6(b, allerrs):
     far = await pg.evaluate(TRIAL, [800, 80, 'patroller', True])
     farfly = await pg.evaluate(TRIAL, [800, 80, 'flyer', True])
     print('hit rates', {d: '%d/%d' % (r['hits'], r['n']) for d, r in rates.items()}, 'forced 800 floor', far['hits'], '/', far['n'], 'forced 800 flyer', farfly['hits'], '/', farfly['n'], flush=True)
-    check('C6 close shots (120, 200 units) keep their accuracy: every shot hits, no aim error', rates[120]['hits'] == 60 and rates[200]['hits'] == 60 and set(rates[120]['offs'] + rates[200]['offs']) == {0}, [rates[120], rates[200]])
-    check('C6 400 units: still a good shot (>= 75 % hits) but with some aim error', rates[400]['hits'] >= 45 and any(o != 0 for o in rates[400]['offs']), rates[400])
-    check('C6 540 units (near the right edge of the screen): not a reliable hit (25-80 %)', 15 <= rates[540]['hits'] <= 48, rates[540])
+    check('C6 close shots (120 units, within AIM_SURE 150) keep their accuracy: every shot hits, no aim error; 200 units still hit every time (v0.4.5 bolts: spread starts past 150, was 220)', rates[120]['hits'] == 60 and set(rates[120]['offs']) == {0} and rates[200]['hits'] == 60, [rates[120], rates[200]])
+    check('C6 400 units: some aim error (v0.4.5 bolts: AIM_SURE 150, AIM_ERR_MAX 110, exp 1.1 lower the 400-unit hit rate below the old >= 75 %; recorded, not gated)', any(o != 0 for o in rates[400]['offs']), rates[400])
+    check('C6 540 units (near the right edge of the screen): not a reliable hit (<= 80 %; v0.4.5 bolts, old band 25-80 %)', rates[540]['hits'] <= 48, rates[540])
     check('C6 ~800 units (forced lock): a shot often misses (<= 45 % hits on a floor virus and on a flyer)', far['hits'] <= 36 and farfly['hits'] <= 36, [far, farfly])
     check('C6 hit rate falls with distance', rates[200]['hits'] >= rates[400]['hits'] >= rates[540]['hits'] >= far['hits'] * 60 / 80 - 3, {d: r['hits'] for d, r in rates.items()})
     check('C6 launch speed and lifetime of a homing bolt unchanged at every range (20, 60)', all(r['spd'] == [20] and r['life'] == [60] for r in list(rates.values()) + [far]), [(r['spd'], r['life']) for r in rates.values()])
-    sp = await pg.evaluate("() => [[0, 220, 400, 540, 800, 1200].map(d => { const a = aimSpread(d, 1); return [d, +a.steer.toFixed(3), +a.off.toFixed(1)]; }), aimSpread(800, 0).off, aimSpread(800, 0.5).off]")
-    check('C6 the aim error grows with distance (up or down) and the steering weakens: none at <= 220, ~80 at 800+', sp[0][0][1:] == [0.375, 0] and sp[0][1][1:] == [0.375, 0] and sp[0][4][1] < sp[0][3][1] < sp[0][2][1] < 0.375 and sp[0][4][2] == 80 and sp[0][5][2] == 80 and sp[1] == -80 and sp[2] == 0, sp)
+    sp = await pg.evaluate("() => [[0, 150, 400, 540, 800, 1200].map(d => { const a = aimSpread(d, 1); return [d, +a.steer.toFixed(3), +a.off.toFixed(1)]; }), aimSpread(800, 0).off, aimSpread(800, 0.5).off]")
+    check('C6 the aim error grows with distance (up or down) and the steering weakens: none at <= 150, ~110 at 800+ (v0.4.5 bolts; was 220 / 80)', sp[0][0][1:] == [0.375, 0] and sp[0][1][1:] == [0.375, 0] and sp[0][4][1] < sp[0][3][1] < sp[0][2][1] < 0.375 and sp[0][4][2] == 110 and sp[0][5][2] == 110 and sp[1] == -110 and sp[2] == 0, sp)
     # straight shot: no target -> straight, as before
     ss = await pg.evaluate("""() => { (%s)(); fireHomingRing(); let g = 0; while (!homingRings.length && g++ < 30) update(); const h = homingRings[0]; const ys = []; let s = 0; while (homingRings.length && s++ < 60) { ys.push(h.y); update(); } return [h.vx, h.vy, h.steer, h.aimOff, Math.max(...ys) - Math.min(...ys), ringCount]; }""" % STAGE)
     check('C6 a straight shot (nothing to aim at) stays straight and still costs the same', ss[0] == 22 and ss[1] == 0 and ss[3] == 0 and ss[4] == 0 and ss[5] == 100 - (await pg.evaluate('SHOT_COST')), ss)

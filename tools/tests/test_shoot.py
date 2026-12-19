@@ -51,7 +51,7 @@ async def main():
             r['killed']=await pg.evaluate("patrollers.length+brutes.length+flyers.length")==0
             r['rings_after']=await pg.evaluate('ringCount')
             # straight shot with no target + fizzle
-            await pg.evaluate(SAFE); await pg.evaluate("ringCount=10")
+            await pg.evaluate(SAFE); await pg.evaluate("ringCount=15")   # v0.4.5 bolts: SHOT_COST 15
             await pg.keyboard.press('c'); await pg.wait_for_timeout(200)
             r['straight']=await pg.evaluate("homingRings.length ? [Math.round(homingRings[0].vx), Math.round(homingRings[0].vy), homingRings[0].target===null] : null")
             await c.screenshot(path=f'{OUT}/shoot_{maid}_6_straight.png')
@@ -62,7 +62,7 @@ async def main():
             r['denied']=await pg.evaluate("[ringCount, ringDenyTimer>0, castState.timer]")
             await c.screenshot(path=f'{OUT}/shoot_{maid}_7_denied.png')
             # running shot (legs blend not required; pose held)
-            await pg.evaluate("ringCount=10"); await pg.keyboard.down('ArrowRight'); await pg.wait_for_timeout(400); await pg.keyboard.press('c'); await pg.wait_for_timeout(110)
+            await pg.evaluate("ringCount=15"); await pg.keyboard.down('ArrowRight'); await pg.wait_for_timeout(400); await pg.keyboard.press('c'); await pg.wait_for_timeout(110)
             await c.screenshot(path=f'{OUT}/shoot_{maid}_8_running_cast.png'); await pg.keyboard.up('ArrowRight')
             # particle cap stress
             await pg.evaluate("() => { for (let k=0;k<40;k++) shatterEnemy({x:player.x+100,y:world.groundY-40,width:40,height:40},'brute','#ff00ff'); }")

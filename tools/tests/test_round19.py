@@ -194,7 +194,7 @@ async def test_boss_damage(b):
     print('  damage', out)
     check('stomp = 2 damage, she bounces, hit flash + i-frames', out['stomp'][0] == 2 and out['stomp'][1] and out['stomp'][2] and out['stomp'][3] and not out['stomp'][4], out['stomp'])
     check('punch = 1 damage, once per swing', out['punch'] == [1, False], out['punch'])
-    check('lightning shot homes onto the boss: 2 damage for 10 bits (v0.4.2 B1: SHOT_COST 10)', out['shot'][0] == 2 and out['shot'][1] == 10 and not out['shot'][3], out['shot'])
+    check('lightning shot homes onto the boss: 2 damage for 15 bits (v0.4.5 bolts: SHOT_COST 15; v0.4.2 B1 was 10)', out['shot'][0] == 2 and out['shot'][1] == 15 and not out['shot'][3], out['shot'])
     check('FIREWALL on contact: shield breaks, boss takes 3, she survives with grace', out['firewall'][0] == 3 and out['firewall'][1] == 0 and out['firewall'][2] and not out['firewall'][3], out['firewall'])
     check('boss contact without FIREWALL kills', out['contact'] is True, out['contact'])
     # i-frames stop double hits

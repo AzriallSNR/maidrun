@@ -54,14 +54,14 @@ async def main():
         await pg.evaluate("() => { const gx=player.x, gy=world.groundY; player.facing=1; patrollers.push({x:gx+200,y:gy-30,width:30,height:30,minX:gx+180,maxX:gx+260,speed:0.5,dir:-1}); }")
         await pg.keyboard.press('c'); await pg.wait_for_timeout(150)
         st=await pg.evaluate("[ringCount, bitEra]")
-        check('shot_costs_10_and_era_kept', st==[6,2], st)   # v0.4.2 B1: SHOT_COST 10 (was 4)
+        check('shot_costs_15_and_era_kept', st==[1,2], st)   # v0.4.5 bolts: SHOT_COST 15 (v0.4.2 B1: 10; was 4)
         # not enough bits
         await pg.wait_for_timeout(500)
-        await pg.evaluate("ringCount=9"); await pg.keyboard.press('c'); await pg.wait_for_timeout(80)
+        await pg.evaluate("ringCount=14"); await pg.keyboard.press('c'); await pg.wait_for_timeout(80)
         st=await pg.evaluate("[ringCount, ringDenyTimer>0, castState.timer, scorePopups.map(s=>s.text).filter(t=>/NEED/.test(t))]")
-        check('denied_under_10', st[0]==9 and st[1] and st[2]==0 and st[3]==['NEED 10 BITS'], st)
-        await pg.evaluate("ringCount=10; burstBits.length=0; patrollers.length=0; brutes.length=0; flyers.length=0;"); await pg.wait_for_timeout(600); await pg.keyboard.press('c'); await pg.wait_for_timeout(80)
-        check('exactly_10_fires', await pg.evaluate("ringCount")==0, await pg.evaluate("ringCount"))
+        check('denied_under_15', st[0]==14 and st[1] and st[2]==0 and st[3]==['NEED 15 BITS'], st)   # v0.4.5 bolts
+        await pg.evaluate("ringCount=15; burstBits.length=0; patrollers.length=0; brutes.length=0; flyers.length=0;"); await pg.wait_for_timeout(600); await pg.keyboard.press('c'); await pg.wait_for_timeout(80)
+        check('exactly_15_fires', await pg.evaluate("ringCount")==0, await pg.evaluate("ringCount"))
         # 100 no longer resets to 0; higher milestones chain
         await pg.wait_for_timeout(400)
         res['state_before_100']=await pg.evaluate('[gameState, gamePaused, deathState.active, patrollers.length]')

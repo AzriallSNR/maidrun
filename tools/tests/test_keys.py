@@ -17,7 +17,7 @@ async def probe(pg, key):
     res['jumped']=not await pg.evaluate('player.onGround')
     await pg.wait_for_timeout(900)
     # shoot
-    await pg.evaluate("ringCount=10")
+    await pg.evaluate("ringCount=15")   # v0.4.5 bolts: SHOT_COST 15
     before=await pg.evaluate("[castState.timer, homingRings.length]")
     await pg.keyboard.press(key['shoot'])
     await pg.wait_for_timeout(60)
