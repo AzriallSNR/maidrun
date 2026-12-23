@@ -5,7 +5,7 @@ from playwright.async_api import Browser
 _orig_new_context = Browser.new_context
 async def _new_context(self, *a, **k):
     ctx = await _orig_new_context(self, *a, **k)
-    await ctx.add_init_script("try { localStorage.setItem('maidrunIntroSeen', '1'); } catch (e) {}")
+    await ctx.add_init_script("try { localStorage.setItem('maidrunIntroSeen', '1'); localStorage.setItem('maidrunStartAsked', '1'); } catch (e) {}")
     return ctx
 Browser.new_context = _new_context
 

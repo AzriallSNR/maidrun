@@ -63,6 +63,29 @@
     </div>
     <!-- START OVERLAY BUTTON — covers full canvas, real DOM element -->
     <button id="startOverlayBtn" style="position:absolute; top:0; left:0; width:100%; height:100%; background:transparent; border:none; cursor:pointer; z-index:3; padding:0; margin:0; -webkit-tap-highlight-color:transparent; outline:none;" aria-label="Start game"></button>
+    <div id="startOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(13,17,23,0.94); color:#f5f6fa; text-align:center; z-index:14; font-family:monospace;">
+      <div id="startOverlayBox" style="position:absolute; top:14px; left:50%; transform:translateX(-50%); width:min(440px, 94%); background:#0d1117; border:3px solid #00d4ff; padding:14px 18px; box-shadow:0 0 30px rgba(0,212,255,0.25);">
+        <div id="startStep1">
+          <h2 style="color:#00d4ff; font-size:24px; margin-bottom:10px; letter-spacing:2px;">WHO'S PLAYING?</h2>
+          <input id="startNameInput" type="text" maxlength="12" autocomplete="off" placeholder="Your name..." style="background:#161b22; border:2px solid #00d4ff; color:#f5f6fa; padding:8px 12px; font-size:18px; width:250px; text-align:center; outline:none; font-family:monospace;">
+          <div id="startNameErr" style="min-height:20px; margin-top:8px; font-size:13px; color:#ff6677;"></div>
+          <div style="margin-top:8px;">
+            <button id="startNextBtn" style="background:#00d4ff; color:#0d1117; border:2px solid #00d4ff; padding:10px 28px; min-height:46px; font-size:17px; font-weight:bold; cursor:pointer; font-family:monospace;">NEXT</button>
+          </div>
+        </div>
+        <div id="startStep2" style="display:none;">
+          <h2 style="color:#00d4ff; font-size:24px; margin-bottom:10px; letter-spacing:2px;">SHARE YOUR SCORES?</h2>
+          <p style="color:#b8c7d9; font-size:13px; margin-bottom:14px; line-height:1.5;">Yes puts your best score on the home leaderboard. No keeps your scores on this device.</p>
+          <div style="display:flex; justify-content:center; gap:14px;">
+            <button id="startYesBtn" style="background:#00d4ff; color:#0d1117; border:3px solid #00d4ff; padding:10px 28px; min-height:46px; min-width:110px; font-size:17px; font-weight:bold; cursor:pointer; font-family:monospace;">YES</button>
+            <button id="startNoBtn" style="background:#0d1117; color:#c9d3e6; border:3px solid #556678; padding:10px 28px; min-height:46px; min-width:110px; font-size:17px; font-weight:bold; cursor:pointer; font-family:monospace;">NO</button>
+          </div>
+          <div style="margin-top:12px;">
+            <button id="startBackBtn" style="background:#0d1117; color:#9fb4c8; border:2px solid #556678; padding:8px 20px; min-height:44px; font-size:14px; cursor:pointer; font-family:monospace;">BACK</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="nameEditOverlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(13,17,23,0.9); color:#f5f6fa; text-align:center; z-index:12; font-family:monospace;">
       <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(var(--ui-scale,1)); width:420px;">
         <h2 style="color:#00d4ff; font-size:24px; margin-bottom:10px;">PLAYER NAME</h2>
@@ -348,6 +371,7 @@
 
     // Ignore game keys while typing in the name box
     function isTyping(e) {
+      if (typeof startScreenOpen !== 'undefined' && startScreenOpen) return true;
       if (serverOpen) return true;                 // round 20: the server settings box is open
       const t = e.target;
       if (!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return false;
@@ -789,7 +813,11 @@
     function lbKey(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().toLowerCase(); }
     function lbCollapse(list) { const seen = new Set(), out = []; for (const r of list.slice().sort(lbSort)) { const k = lbKey(r.name); if (!seen.has(k)) { seen.add(k); out.push(r); } } return out; }
     // ---- round 20: remote = the home-LAN server (server/leaderboard) ----
-    const LB_URL_KEY = 'maidrunServer', LB_HOME_URL = 'http://192.168.50.11:8787';
+    const LB_URL_KEY = 'maidrunServer', LB_LAST_URL_KEY = 'maidrunLastServer', LB_HOME_URL = 'http://192.168.50.11:8787';
+    const START_ASKED_KEY = 'maidrunStartAsked';
+    function startAsked() { try { return localStorage.getItem(START_ASKED_KEY) === '1'; } catch (e) { return false; } }
+    function getLastServerUrl() { try { return lbCleanUrl(localStorage.getItem(LB_LAST_URL_KEY)).url; } catch (e) { return ''; } }
+    function saveLastServerUrl(u) { u = lbCleanUrl(u).url; if (u) { try { localStorage.setItem(LB_LAST_URL_KEY, u); } catch (e) {} } }
     const LB_FETCH_MS = 2500, LB_POST_MS = 3000, LB_TICK_MS = 20000;      // short timeouts: the game never waits for the network
     function lbCleanUrl(raw) {
       raw = String(raw == null ? '' : raw).trim();
@@ -855,6 +883,7 @@
       _setNet(n) { const was = this.net; this.net = n; if (was !== n) lbStatusChanged(); },
       setServer(url) {
         url = url || '';
+        if (url) saveLastServerUrl(url);
         if (url === this.serverUrl()) return;
         try { if (url) localStorage.setItem(LB_URL_KEY, url); else localStorage.removeItem(LB_URL_KEY); } catch (e) {}
         this.remote = url ? makeLbRemote(url) : null;
@@ -920,6 +949,16 @@
         finally { this._refreshing = false; }
       },
       tick() { if (this.remote) this.refresh().then(ok => { if (ok) lbRerenderIfOpen(); }); },
+      sendLocalBest(name) {
+        if (!this.remote) return false;
+        const k = lbKey(name); if (!k) return false;
+        const best = lbRead(LB_KEY).map(lbNormalise).filter(r => lbKey(r.name) === k && r.score > 0 && !(r.retries > 0)).sort(lbSort)[0] || null;
+        if (!best) return false;
+        const rem = lbRead(LB_REMOTE_KEY).map(lbNormalise).filter(r => lbKey(r.name) === k).sort(lbSort)[0] || null;
+        if (rem && rem.id === best.id && rem.score >= best.score) return false;
+        this._enqueue(best); this.flush();
+        return true;
+      },
       lastOutcome: null,
       rename(id, name) {
         name = String(name).slice(0, 12); let rec = null;
@@ -953,7 +992,7 @@
       if (!sec || !ov || ov.style.display !== 'block' || sec.style.display !== 'block') return;
       if (typeof gameOverChoicesOpen !== 'undefined' && gameOverChoicesOpen) renderGameOverCard(); else renderLeaderboardTable(null);
     }
-    try { const saved = lbCleanUrl(localStorage.getItem(LB_URL_KEY)).url; if (saved) { Leaderboard.remote = makeLbRemote(saved); Leaderboard.net = 'checking'; Leaderboard.refresh(); } } catch (e) {}
+    try { const saved = lbCleanUrl(localStorage.getItem(LB_URL_KEY)).url; if (saved) { saveLastServerUrl(saved); if (startAsked()) { Leaderboard.remote = makeLbRemote(saved); Leaderboard.net = 'checking'; Leaderboard.refresh(); } } } catch (e) {}
     setInterval(() => Leaderboard.tick(), LB_TICK_MS);
     // round 23: collapse this device's old table (several rows per name) to the best row per player on load. The untouched old list is kept once
     // under 'maidrunScoresBefore23'; rows without a maid stay readable (shown with a dash).
@@ -5866,6 +5905,7 @@
         const old = getPlayerName(), n = setPlayerName(input.value);
         // v0.4.7 item 2: a name change no longer relabels old scores (Leaderboard.renamePlayer is not called); the new name applies to runs saved after it
         if (n && !old && lastRun && lastRun.id) Leaderboard.rename(lastRun.id, n);
+        if (n && Leaderboard.remote) Leaderboard.sendLocalBest(n);
       }
       nameEditOpen = false; ov.style.display = 'none';
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -5886,7 +5926,7 @@
       if (!ov || serverOpen || nameEditOpen) return;
       releaseAllKeys();
       serverOpen = true; ov.style.display = 'block';
-      input.value = Leaderboard.serverUrl();
+      input.value = Leaderboard.serverUrl() || getLastServerUrl();
       const st = Leaderboard.status();
       serverMsg(st.key === 'local' ? 'Not connected: scores stay on this device.' : 'Status: ' + st.text, st.col);
       input.focus(); input.select();
@@ -5898,6 +5938,7 @@
         const c = lbCleanUrl(input.value);
         if (c.error) { serverMsg(c.error, '#ff6677'); input.focus(); return; }
         Leaderboard.setServer(c.url);
+        if (c.url) Leaderboard.sendLocalBest(getPlayerName());
       }
       serverOpen = false; ov.style.display = 'none';
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -6585,7 +6626,101 @@
       }
       return false;
     }
-    if (!introSeen()) introStart('launch');      // first launch: the story plays before the title
+    // ---- v0.4.8: first-open name and "share your scores?" screens ----
+    let startScreenOpen = false, startScreenStep = 1, startShareSel = 0;   // 0 = YES, 1 = NO
+    function renderStartShareSel() {
+      const yb = document.getElementById('startYesBtn'), nb = document.getElementById('startNoBtn');
+      if (!yb || !nb) return;
+      const onY = startShareSel === 0;
+      yb.style.background = onY ? '#00d4ff' : '#0d1117'; yb.style.color = onY ? '#0d1117' : '#c9d3e6';
+      yb.style.borderColor = onY ? '#00d4ff' : '#556678'; yb.style.boxShadow = onY ? '0 0 0 2px #fff8, 0 0 14px #00d4ff' : 'none';
+      nb.style.background = !onY ? '#00d4ff' : '#0d1117'; nb.style.color = !onY ? '#0d1117' : '#c9d3e6';
+      nb.style.borderColor = !onY ? '#00d4ff' : '#556678'; nb.style.boxShadow = !onY ? '0 0 0 2px #fff8, 0 0 14px #00d4ff' : 'none';
+    }
+    function showStartStep(step) {
+      startScreenStep = step;
+      const s1 = document.getElementById('startStep1'), s2 = document.getElementById('startStep2');
+      const err = document.getElementById('startNameErr'), inp = document.getElementById('startNameInput');
+      if (s1) s1.style.display = step === 1 ? 'block' : 'none';
+      if (s2) s2.style.display = step === 2 ? 'block' : 'none';
+      if (step === 1) {
+        if (err) err.textContent = '';
+        if (inp) { inp.focus(); inp.select(); }
+      } else {
+        startShareSel = 0; renderStartShareSel();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      }
+    }
+    function openStartScreen() {
+      const ov = document.getElementById('startOverlay'), inp = document.getElementById('startNameInput');
+      if (!ov) return;
+      releaseAllKeys();
+      startScreenOpen = true;
+      ov.style.display = 'block';
+      if (inp) inp.value = getPlayerName();
+      showStartStep(1);
+    }
+    function submitStartName() {
+      const inp = document.getElementById('startNameInput'), err = document.getElementById('startNameErr');
+      const n = cleanName(inp ? inp.value : '');
+      if (!n) { if (err) err.textContent = 'Type a name to continue.'; if (inp) inp.focus(); return; }
+      setPlayerName(n);
+      if (err) err.textContent = '';
+      showStartStep(2);
+    }
+    function finishStartScreen(share) {
+      if (!startScreenOpen) return;
+      try { localStorage.setItem(START_ASKED_KEY, '1'); } catch (e) {}
+      startScreenOpen = false;
+      const ov = document.getElementById('startOverlay');
+      if (ov) ov.style.display = 'none';
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (share) {
+        let addr = '';
+        try { addr = lbCleanUrl(localStorage.getItem(LB_URL_KEY)).url; } catch (e) {}
+        if (!addr) addr = getLastServerUrl() || LB_HOME_URL;
+        saveLastServerUrl(addr);
+        Leaderboard.setServer(addr);
+        Leaderboard.sendLocalBest(getPlayerName());
+      } else {
+        try { const prev = lbCleanUrl(localStorage.getItem(LB_URL_KEY)).url; if (prev) saveLastServerUrl(prev); localStorage.removeItem(LB_URL_KEY); } catch (e) {}
+        Leaderboard.setServer('');
+      }
+      lbStatusChanged();
+      if (!introSeen()) introStart('launch');
+    }
+    (function wireStartOverlay() {
+      const ov = document.getElementById('startOverlay');
+      const inp = document.getElementById('startNameInput');
+      const nextBtn = document.getElementById('startNextBtn');
+      const yesBtn = document.getElementById('startYesBtn');
+      const noBtn = document.getElementById('startNoBtn');
+      const backBtn = document.getElementById('startBackBtn');
+      if (inp) inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); submitStartName(); } });
+      if (nextBtn) nextBtn.addEventListener('click', () => submitStartName());
+      if (yesBtn) yesBtn.addEventListener('click', () => finishStartScreen(true));
+      if (noBtn) noBtn.addEventListener('click', () => finishStartScreen(false));
+      if (backBtn) backBtn.addEventListener('click', () => showStartStep(1));
+      document.addEventListener('keydown', (e) => {
+        if (!startScreenOpen) return;
+        if (startScreenStep === 1) {
+          if (e.target !== inp && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submitStartName(); }
+          return;
+        }
+        e.preventDefault(); e.stopPropagation();
+        if (e.repeat) return;
+        const k = e.key;
+        if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'A' || k === 'd' || k === 'D') {
+          startShareSel = startShareSel === 0 ? 1 : 0; renderStartShareSel();
+        } else if (k === 'Enter' || k === ' ' || k === 'Space') {
+          finishStartScreen(startShareSel === 0);
+        } else if (k === 'Escape' || k === 'Backspace') {
+          showStartStep(1);
+        }
+      }, true);
+    })();
+    if (!startAsked()) openStartScreen();
+    else if (!introSeen()) introStart('launch');      // first launch: the story plays before the title
 
     function drawTitleContent() {
       const t = Date.now() / 1000;
