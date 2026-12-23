@@ -81,8 +81,9 @@ def zoom(src, dst, box, scale=3):
 
 # ============================================================ D2
 async def test_d2(b, P0):
-    ctx, pg, errs = await new_page(b, 'folders', P0); old = await pg.evaluate(MEASURE, 60); await ctx.close()
-    ctx, pg, errs = await new_page(b, 'folders', PORT); new = await pg.evaluate(MEASURE, 60)
+    # v0.4.8: 60 -> 1000 folders per build (both v0.3.9 and the build under test): with CPU cooler fans the 60-folder Desktop pit ratio read 2.66x (limit 2.75x), but over 1000 Desktop folders it is 2.92x +- 0.04, so the 60-folder sample was too small. Limits 2.75..3.2 unchanged.
+    ctx, pg, errs = await new_page(b, 'folders', P0); old = await pg.evaluate(MEASURE, 1000); await ctx.close()
+    ctx, pg, errs = await new_page(b, 'folders', PORT); new = await pg.evaluate(MEASURE, 1000)
     print('  old', json.dumps(old)); print('  new', json.dumps(new))
     check('D2 the released v0.3.9 build really had the old lengths 8000..12000', [f['len'] for f in old] == OLD_LEN, [f['len'] for f in old])
     check('D2 every folder is 3x as long: 24000, 27000, 30000, 33000, 36000', [f['len'] for f in new] == NEW_LEN, [f['len'] for f in new])

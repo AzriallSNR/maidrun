@@ -29,11 +29,12 @@ async def main():
             pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(URL); await pg.wait_for_timeout(800)
             await pg.evaluate("window.requestAnimationFrame = () => 0;")
+            await pg.evaluate("() => { let a = 20261223; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }")   # seeded layout: an unseeded resetWorld could put a pit under the hand-placed maid, and the fall death then pauses the game for every later step
 
             # 1. WORM: punch from floor hits & splits into 2 halves, 0 score/bits on split, same swing cannot hit half,
             #    halves harmless 24 frames, next punch kills half (+50, -5% corruption), total +100 / -10%
             r1 = await pg.evaluate("""() => {
-              selectedMaid = 0; gameState = 'playing'; resetWorld(0); beginRun();
+              selectedMaid = 0; gameState = 'playing'; gamePaused = false; deathState.active = false; deathState.timer = 0; hitStop = 0; resetWorld(0); beginRun(); groundSegments = [{ x: -2000, width: 200000 }]; corrupts = []; pickups = []; fans = []; if (typeof ducts !== 'undefined') ducts = [];   // flat floor, no hazards: a generated pit under the hand-placed maid would kill her
               patrollers.length = 0; brutes.length = 0; flyers.length = 0; worms.length = 0; spywares.length = 0; rings.length = 0; platforms.length = 0;
               player.x = 200; player.y = world.groundY - player.height; player.facing = 1; player.onGround = true; player.velX = 0;
               score = 0; corruption = 50; burstBits.length = 0;
@@ -66,7 +67,7 @@ async def main():
             # 2. WORM: stomp, bolt, FIREWALL kill whole worm (no split) & half
             r2 = await pg.evaluate("""() => {
               // stomp whole worm
-              gameState = 'playing'; resetWorld(0); beginRun();
+              gameState = 'playing'; gamePaused = false; deathState.active = false; deathState.timer = 0; hitStop = 0; resetWorld(0); beginRun(); groundSegments = [{ x: -2000, width: 200000 }]; corrupts = []; pickups = []; fans = []; if (typeof ducts !== 'undefined') ducts = [];   // flat floor, no hazards: a generated pit under the hand-placed maid would kill her
               patrollers.length = 0; brutes.length = 0; flyers.length = 0; worms.length = 0; spywares.length = 0; rings.length = 0; platforms.length = 0;
               score = 0; attackState.active = false; attackState.timer = 0;
               worms.push({ x: 300, y: world.groundY - 26, width: 40, height: 26, minX: 50, maxX: 900, speed: 0, dir: 1, half: false, splitTimer: 0, splitDir: 1, safeTimer: 0, splitSwing: false });
@@ -95,7 +96,7 @@ async def main():
 
             # 3. SPYWARE: hidden harmless -> warn at 520 (on screen) for 30 frames -> rising 8 frames (harmless) -> risen at frame 38 -> punch/bolt/stomp kills
             r3 = await pg.evaluate("""() => {
-              gameState = 'playing'; resetWorld(0); beginRun();
+              gameState = 'playing'; gamePaused = false; deathState.active = false; deathState.timer = 0; hitStop = 0; resetWorld(0); beginRun(); groundSegments = [{ x: -2000, width: 200000 }]; corrupts = []; pickups = []; fans = []; if (typeof ducts !== 'undefined') ducts = [];   // flat floor, no hazards: a generated pit under the hand-placed maid would kill her
               patrollers.length = 0; brutes.length = 0; flyers.length = 0; worms.length = 0; spywares.length = 0;
               player.x = 200; player.y = world.groundY - player.height; player.onGround = true; player.facing = 1;
               camera.x = 50;
@@ -131,7 +132,7 @@ async def main():
                 let a = seed * 7919;
                 Math.random = () => { a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
                 for (let f = 0; f < 5; f++) {
-                  gameState = 'playing'; resetWorld(0); beginRun(); setupFolder(f, null);
+                  gameState = 'playing'; gamePaused = false; deathState.active = false; deathState.timer = 0; hitStop = 0; resetWorld(0); beginRun();  setupFolder(f, null);
                   const safeEnd = ckptSafeEnd();
                   if (f === 0) f1New += worms.length + spywares.length;
                   else { f25Worms += worms.length; f25Spy += spywares.length; }
@@ -149,7 +150,7 @@ async def main():
 
             # 5. Screenshots: worm whole, worm halves, spyware hidden warning, spyware risen
             await pg.evaluate("""() => {
-              selectedMaid = 0; gameState = 'playing'; resetWorld(0); beginRun();
+              selectedMaid = 0; gameState = 'playing'; gamePaused = false; deathState.active = false; deathState.timer = 0; hitStop = 0; resetWorld(0); beginRun(); groundSegments = [{ x: -2000, width: 200000 }]; corrupts = []; pickups = []; fans = []; if (typeof ducts !== 'undefined') ducts = [];   // flat floor, no hazards: a generated pit under the hand-placed maid would kill her
               patrollers.length = 0; brutes.length = 0; flyers.length = 0; worms.length = 0; spywares.length = 0;
               player.x = 220; player.y = world.groundY - player.height; player.facing = 1; player.onGround = true; camera.x = 80;
               worms.push({ x: 320, y: world.groundY - 26, width: 40, height: 26, minX: 50, maxX: 900, speed: 0, dir: -1, half: false, splitTimer: 0, splitDir: -1, safeTimer: 0, splitSwing: false });

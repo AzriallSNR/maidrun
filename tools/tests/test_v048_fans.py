@@ -106,18 +106,26 @@ async def main():
             check('200 folders: fan platform 240x580, 8 bits + 1 extra cfile/floppy (both appear), folder keeps 3-5 ord cfiles', f200['badContents'] == 0 and f200['badCfiles'] == 0 and f200['cfCount'] > 100 and f200['flpCount'] > 100, f200)
             await ctx.close()
 
-            # 2. 200 Endless stretches of 6000 units (20 seeds x 10 stretches = 60,000 units each)
+            # 2. Endless fan slots at FAN_ENDLESS_EVERY (Producer ruling 2026-12-23: 10000, since none of 8000/9000/10000 kept
+            #    ducts, USB ports and corrupted patches within 5% of no-fans; 20 seeds x 10 slots = 200 slots)
             ctx, pg, errs2 = await new_page(b, mode='endless')
             e200 = await pg.evaluate("""() => {
                 const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
                 const real = Math.random;
-                let stretches = 0, placed = 0, badFloor = 0, badVirus = 0;
+                let slots = 0, placed = 0, badFloor = 0, badVirus = 0, badSpacing = 0, E = 0;
                 for (let s = 1; s <= 20; s++) {
                     Math.random = mul(s * 9973 + 5);
-                    gameMode = 'endless'; resetWorld(0); usbFound = true; trackFeaturesOn = true; lastGenX = 0;
-                    for (let x = 0; x <= 68000; x += 4000) { camera.x = x; generateWorld(); }
-                    const inWin = fans.filter(f => f.cx >= 3000 && f.cx <= 63000);
-                    stretches += 10; placed += inWin.length;
+                    gameMode = 'endless'; resetWorld(0); usbFound = true; trackFeaturesOn = true;
+                    E = FAN_ENDLESS_EVERY;
+                    for (let x = 0; x <= 11 * E + 8000; x += 800) { camera.x = x; generateWorld(); }
+                    // slots 1..10: slot k owns [k*E - E/2, k*E + E/2); its reserved centre lies within 2400 of k*E
+                    for (let k = 1; k <= 10; k++) {
+                        slots++;
+                        const inSlot = fans.filter(f => f.cx >= k * E - E / 2 && f.cx < k * E + E / 2);
+                        if (inSlot.length >= 1) placed++;
+                        if (inSlot.length > 1) badSpacing++;
+                    }
+                    const inWin = fans.filter(f => f.cx >= E / 2 && f.cx < 10 * E + E / 2);
                     for (const f of inWin) {
                         const spanA = f.cx - 300, spanB = f.platB + 300;
                         if (!ductFloorOk(spanA, spanB)) badFloor++;
@@ -129,10 +137,10 @@ async def main():
                     }
                 }
                 Math.random = real;
-                return { stretches, placed, badFloor, badVirus };
+                return { slots, placed, badFloor, badVirus, badSpacing, E };
             }""")
-            print('  200-Endless stretches:', json.dumps(e200), flush=True)
-            check('Endless: ~1 fan per 6000 units across 200 stretches (>= 195/200), plain floor & 0 viruses in span', e200['placed'] >= 195 and e200['badFloor'] == 0 and e200['badVirus'] == 0, e200)
+            print('  200-Endless fan slots:', json.dumps(e200), flush=True)
+            check('Endless: >= 98% of fan slots (one per FAN_ENDLESS_EVERY = 10000) get their fan across 200 slots, plain floor & 0 viruses in span', e200['E'] == 10000 and e200['placed'] >= 0.98 * e200['slots'] and e200['badSpacing'] == 0 and e200['badFloor'] == 0 and e200['badVirus'] == 0, e200)
             await ctx.close()
 
             # 3. Physics: lift peaks, 300 cap (hold + PING), all 14 maids land on 240 platform, slide over fan, OVERCLOCK, floor bypass
