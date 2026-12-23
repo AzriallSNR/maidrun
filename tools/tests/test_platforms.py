@@ -39,7 +39,7 @@ ANALYSE = r"""() => {
   const gap = (a, b, l, r) => r < a ? a - r : l > b ? l - b : 0;
   const plain = x => groundSegments.some(g => !g.bridge && !g.rot && !g.arena && x >= g.x && x <= g.x + g.width);
   const segs = groundSegments.filter(g => !g.bridge && !g.arena), safeEnd = segs.length >= 3 ? segs[2].x + segs[2].width : 0;
-  const P = platforms.map(p => ({ x: p.x, w: p.w, h: Math.round(gy - p.top), p })).sort((a, b) => a.x - b.x);
+  const P = platforms.filter(p => !p.fan).map(p => ({ x: p.x, w: p.w, h: Math.round(gy - p.top), p })).sort((a, b) => a.x - b.x);
   // v0.4.4 A1: groups re-derived from geometry. A group starts at an 80 step; it climbs (+80 up, +120 forward) to its top step, then either
   //   steps back down (-80, +120: UP-DOWN), or has one 80 landing 80-140 after the end of the top step (DROP), or neither (UP). Every
   //   platform must belong to a group reached this way: a down step or landing is only reachable from a higher step of its own group.
@@ -99,7 +99,7 @@ ANALYSE = r"""() => {
   const comp = fclusters.map(c => [c.files.filter(q => q.f).length, c.files.filter(q => !q.f).length]);
   const near = fclusters.filter(c => !c.plat).filter(c => { const xs = c.files.map(q => c.x + q.dx); const a = Math.min(...xs, c.x - 30) - 20, b = Math.max(...xs, c.x + 30) + 20; return platforms.some(p => p.x < b + 40 && p.x + p.w > a - 40); }).length;
   return { stats: platStats, groups: groups.length, nPlat: P.length, stairs, s3, shapes, maxH: P.length ? Math.max(...P.map(q => q.h)) : 0, bad,
-           nCf: cfiles.length, cfUp, comp, clustersNear: near, ck: checkpoints.map(k => [k.target, Math.round(k.x)]), len: inFolders() ? curFolder().len : 0 };
+           nCf: cfiles.filter(f => !f.fanExtra).length, cfUp, comp, clustersNear: near, ck: checkpoints.map(k => [k.target, Math.round(k.x)]), len: inFolders() ? curFolder().len : 0 };
 }"""
 
 def serve():

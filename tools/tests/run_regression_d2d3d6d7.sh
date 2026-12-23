@@ -19,7 +19,7 @@ run() { local name=$1; shift; local t0=$(date +%s); timeout 2400 $PY "$@" > "$LO
   local p=$(grep -c '^PASS\|PASS ' "$LOG/$name.log"); local f=$(grep -c '^FAIL\|FAIL ' "$LOG/$name.log");
   echo "$name rc=$rc pass=$p fail=$f secs=$(( $(date +%s) - t0 ))" >> "$LOG/summary.txt"; }
 : > "$LOG/summary.txt"
-for t in ${TESTS:-test_v048_startup test_v048_punch test_v048_cache test_v048_ramboost test_v048_viruses test_v047 test_v046_pass2 test_v045_pass1 test_checkpoints test_platforms test_menu_tidy test_v043 test_v042 test_playtest_c1_c6 test_d2d3d6d7 test_art_hookups test_round23 test_round22 test_round21 test_round20 test_round19 test_round18 test_drop_overclock test_traps_pickups test_firewall test_powerups test_bits test_shoot test_homing test_gameover test_keys test_keys2 test_build test_resolution test_bigmaid_sky test_run_anim test_realuser test_fix_flow test_stretch test_stretch_stop}; do
+for t in ${TESTS:-test_v048_startup test_v048_punch test_v048_cache test_v048_ramboost test_v048_viruses test_v048_fans test_v047 test_v046_pass2 test_v045_pass1 test_checkpoints test_platforms test_menu_tidy test_v043 test_v042 test_playtest_c1_c6 test_d2d3d6d7 test_art_hookups test_round23 test_round22 test_round21 test_round20 test_round19 test_round18 test_drop_overclock test_traps_pickups test_firewall test_powerups test_bits test_shoot test_homing test_gameover test_keys test_keys2 test_build test_resolution test_bigmaid_sky test_run_anim test_realuser test_fix_flow test_stretch test_stretch_stop}; do
   case $t in
     test_fix_flow) run $t test_fix_flow.py http://127.0.0.1:8772/ d2flow ;;
     test_stretch) run $t test_stretch.py d2 ;;

@@ -232,9 +232,9 @@ async def main():
         await open_usb(); s0=await pg.evaluate(st)
         await pg.keyboard.press('ArrowRight'); s1=await pg.evaluate(st); await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('ArrowLeft'); s2=await pg.evaluate(st)
         yj=await pg.evaluate('[player.y, player.onGround]'); await pg.keyboard.down('Space'); await pg.evaluate('() => STEP(6)'); await pg.keyboard.up('Space'); s3=await pg.evaluate(st); yj2=await pg.evaluate('[player.y, player.onGround]'); s3['jumped'] = yj2 != yj
-        check('chooser_arrows_move_selection_space_confirms_no_jump', s1['sel']==(s0['sel']+1)%4 and s2['sel']==(s1['sel']+2)%4 and not s3['open'] and not s3['jumped'] and s3['granted']==['magnet','shield','speed','ping'][s2['sel']], [s0,s1,s2,s3])
+        check('chooser_arrows_move_selection_space_confirms_no_jump', s1['sel']==(s0['sel']+1)%6 and s2['sel']==(s1['sel']+4)%6 and not s3['open'] and not s3['jumped'] and s3['granted']==['magnet','shield','speed','ping','cache','ram'][s2['sel']], [s0,s1,s2,s3])
         await open_usb(); s0=await pg.evaluate(st); await pg.keyboard.press('ArrowLeft'); s1=await pg.evaluate(st); await pg.keyboard.press('Enter'); await pg.evaluate('() => STEP(2)'); s2=await pg.evaluate(st)
-        check('chooser_left_then_enter_confirms', s1['sel']==(s0['sel']+3)%4 and not s2['open'] and s2['granted']==['magnet','shield','speed','ping'][s1['sel']], [s0,s1,s2])   # phase 2 D4: one Left = -1 = +3 (mod 4 options); the start option is random (a missing power-up), so this passed before only by luck of the 3-option arithmetic
+        check('chooser_left_then_enter_confirms', s1['sel']==(s0['sel']+5)%6 and not s2['open'] and s2['granted']==['magnet','shield','speed','ping','cache','ram'][s1['sel']], [s0,s1,s2])   # phase 2 D4: one Left = -1 = +3 (mod 4 options); the start option is random (a missing power-up), so this passed before only by luck of the 3-option arithmetic
         await open_usb(); await pg.keyboard.press('p'); await pg.evaluate('() => STEP(2)'); s1=await pg.evaluate(st)
         check('pause_key_ignored_while_chooser_open', s1['open'] and not s1['paused'], s1)
         await pg.keyboard.press('z'); await pg.wait_for_timeout(50)
@@ -264,7 +264,7 @@ async def main():
         # chooser drawing + greyed FIREWALL
         g=await pg.evaluate("() => { SAFE(); shieldActive=1; usbCount=1; terminals.push({x:player.x, w:40, h:64, used:false, plug:0, flash:0, deny:0, granted:null, via:null}); STEP(PLUG_FRAMES+2); const txt=[]; const ft=ctx.fillText.bind(ctx); ctx.fillText=function(s,...a){ txt.push(s); return ft(s,...a); }; draw(); ctx.fillText=ft; const r=portChoiceRects(); portChoice=null; return {txt, n:r.length, labels:r.map(q=>q.k)}; }")
         # phase 2 D4: the chooser has a 4th option, PING (was three icons)
-        check('chooser_shows_four_icons_and_greyed_have_firewall', g['n']==4 and g['labels']==['magnet','shield','speed','ping'] and 'HAVE' in g['txt'] and 'PING' in g['txt'], g)
+        check('chooser_shows_six_icons_and_greyed_have_firewall', g['n']==6 and g['labels']==['magnet','shield','speed','ping','cache','ram'] and 'HAVE' in g['txt'] and 'PING' in g['txt'] and 'CACHE' in g['txt'], g)
         c=await pg.evaluate(CHOOSER)
         print('  chooser', c, flush=True)
         check('usb_plug_opens_chooser', c['usbOpens']['open'] and c['usbOpens']['via']=='usb' and c['usbOpens']['usb']==0 and c['usbOpens']['timer']>170, c['usbOpens'])

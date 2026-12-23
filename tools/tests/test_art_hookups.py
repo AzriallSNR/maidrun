@@ -133,7 +133,7 @@ async def d1(b, allerrs):
 async def d4(b, allerrs):
     ctx, pg, errs = await new_page(b, 'endless')
     base = await pg.evaluate("""() => [POWERUP_TYPES.slice(), PORT_CHOICES.slice(), PU_INFO.ping, SPU.ping, PING_FRAMES, PING_JUMP_MULT, IMG.powerups.naturalWidth]""")
-    check('D4 PING is a power-up type (floppies), the 4th chooser option, gold #ffd640, 4th cell of the 512-wide power-up sheet, 10 s, 90% jump', base[0] == ['magnet', 'shield', 'speed', 'ping'] and base[1] == ['magnet', 'shield', 'speed', 'ping'] and base[2]['col'] == '#ffd640' and base[3] == [384, 0, 128, 128] and base[4] == 600 and abs(base[5] - 0.9) < 1e-9 and base[6] == 512, base)
+    check('D4 PING is a power-up type (floppies), the 4th chooser option, gold #ffd640, 4th cell of the 512-wide power-up sheet, 10 s, 90% jump', base[0] == ['magnet', 'shield', 'speed', 'ping', 'cache'] and base[1] == ['magnet', 'shield', 'speed', 'ping', 'cache', 'ram'] and base[2]['col'] == '#ffd640' and base[3] == [384, 0, 128, 128] and base[4] == 600 and abs(base[5] - 0.9) < 1e-9 and base[6] == 512, base)
     try:
         from PIL import Image, ImageChops
         a = Image.open(os.path.join(OLD, 'assets/Spritesheets/spritesheet_powerups.png')).convert('RGBA'); n = Image.open(os.path.join(BUILD, 'assets/Spritesheets/spritesheet_powerups.png')).convert('RGBA')
@@ -179,13 +179,13 @@ async def d4(b, allerrs):
     # chooser
     CH = """() => { (%s)(); usbFound = true; const t = { x: 800, w: 40, h: 60, used: true, via: 'usb', plug: 0, flash: 0, deny: 0 }; terminals.push(t); openPortChoice(t); return [PORT_CHOICES.length, portChoiceRects().map(r => r.k)]; }""" % STAGE
     c1 = await pg.evaluate(CH)
-    check('D4 chooser shows 4 options in order 1 WI-FI, 2 FIREWALL, 3 OVERCLOCK, 4 PING', c1 == [4, ['magnet', 'shield', 'speed', 'ping']], c1)
+    check('D4 chooser shows 6 options in order 1 WI-FI, 2 FIREWALL, 3 OVERCLOCK, 4 PING, 5 CACHE, 6 RAM BOOST', c1 == [6, ['magnet', 'shield', 'speed', 'ping', 'cache', 'ram']], c1)
     await pg.evaluate("() => { camera.x = 500; player.x = 780; ringCount = 0; scorePopups.length = 0; milestoneBanner = null; corruption = 0; player.invulnTimer = 0; }")
     await shot(pg, 'D4_chooser_4_options.png')
     await pg.keyboard.press('4'); k4 = await pg.evaluate("() => [portChoice === null, pingTimer]")
     check('D4 key 4 picks PING', k4[0] and k4[1] == 600, k4)
-    await pg.evaluate(CH); mv = await pg.evaluate("() => { portChoice.sel = 3; portChoiceMove(1); const a = portChoice.sel; portChoiceMove(-1); const b = portChoice.sel; return [a, b]; }")
-    check('D4 left / right wraps over all 4 options', mv == [0, 3], mv)
+    await pg.evaluate(CH); mv = await pg.evaluate("() => { portChoice.sel = PORT_CHOICES.length - 1; portChoiceMove(1); const a = portChoice.sel; portChoiceMove(-1); const b = portChoice.sel; return [a, b]; }")
+    check('D4 left / right wraps over all options', mv == [0, 5], mv)
     await pg.evaluate(CH)
     tap = await pg.evaluate("""() => { const r = portChoiceRects()[3]; const R = canvas.getBoundingClientRect();
         const mx = r.x + r.w / 2 - camera.x, my = r.y + r.h / 2 + WORLD_OY; const cx = R.left + mx * R.width / VIEW_W, cy = R.top + my * R.height / VIEW_H; return [cx, cy]; }""")
@@ -193,7 +193,7 @@ async def d4(b, allerrs):
     check('D4 touch: tapping the PING icon picks PING', tp[0] and tp[1] == 600, [tap, tp])
     auto = await pg.evaluate("""() => { const out = []; for (let n = 0; n < 30; n++) { (%s)(); usbFound = true; shieldActive = 1; magnetTimer = 500; speedBoostTimer = 400;
           const t = { x: 800, w: 40, h: 60, used: true, via: 'usb', plug: 0, flash: 0, deny: 0 }; terminals.push(t); openPortChoice(t); for (let k = 0; k < PORT_CHOICE_FRAMES + 2; k++) updatePortChoice(); out.push(t.granted); }
-        (%s)(); shieldActive = 1; magnetTimer = 500; speedBoostTimer = 100; pingTimer = 500; const low = portPowerupChoice(); return [out, low, PORT_CHOICE_FRAMES]; }""" % (STAGE, STAGE))
+        (%s)(); shieldActive = 1; magnetTimer = 500; speedBoostTimer = 100; pingTimer = 500; if (typeof cacheState !== 'undefined') cacheState = 'empty'; const low = portPowerupChoice(); return [out, low, PORT_CHOICE_FRAMES]; }""" % (STAGE, STAGE))
     check('D4 3 s auto-pick prefers the one she does not have (PING when she holds the other three, 30 of 30)', all(x == 'ping' for x in auto[0]) and auto[2] == 180, auto[0][:5])
     check('D4 auto-pick with everything held tops up the one closest to running out', auto[1] == 'speed', auto[1])
     miss = await pg.evaluate("""() => { const seen = {}; for (let n = 0; n < 400; n++) { (%s)(); shieldActive = 1; magnetTimer = 1; speedBoostTimer = 1; seen[portPowerupChoice()] = 1; (%s)(); seen['all_' + portPowerupChoice()] = 1; } return Object.keys(seen).sort(); }""" % (STAGE, STAGE))

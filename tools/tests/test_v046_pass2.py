@@ -53,7 +53,7 @@ async def main():
             # ---- Version + Item 1 (Checkpoint Retry) + Item 2 (Floating HDD Gate) ----
             ctx, pg, errs = await new_page(b, maid='mara', dpr=2)
             ver = await pg.evaluate("window.MAIDRUN_VERSION")
-            check('version: game/version.js is 0.4.6', ver == '0.4.6', ver)
+            check('version: game/version.js is 0.4.8', ver == '0.4.8', ver)
 
             await pg.evaluate(SEED, 4601); await pg.evaluate(FOLDER, 1)
             # Test jumping through the gate column (above floor height!) activates checkpoint

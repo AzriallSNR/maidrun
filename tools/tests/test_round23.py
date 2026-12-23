@@ -136,7 +136,7 @@ async def new_player(b, name='Dad', maid='mara', seed=None, server=None, vw=1280
     if mobile: kw.update(has_touch=True, is_mobile=True)
     ctx = await b.new_context(**kw); pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource') else None)      # (a refused connection to a dead server is expected)
-    init = "localStorage.setItem('maidrunIntroSeen','1'); localStorage.setItem('maidrunMaid'," + json.dumps(maid) + "); localStorage.setItem('maidrunMode','folders');"
+    init = "localStorage.setItem('maidrunIntroSeen','1'); localStorage.setItem('maidrunStartAsked','1'); localStorage.setItem('maidrunMaid'," + json.dumps(maid) + "); localStorage.setItem('maidrunMode','folders');"
     if name: init += "localStorage.setItem('maidrunPlayer'," + json.dumps(name) + ");"
     if server: init += "localStorage.setItem('maidrunServer'," + json.dumps(server) + ");"
     if seed is not None: init += "if(!localStorage.getItem('sonicScores')) localStorage.setItem('sonicScores'," + json.dumps(json.dumps(seed)) + ");"

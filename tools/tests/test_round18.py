@@ -73,7 +73,7 @@ async def test_burst(b):
 
 async def test_corruption(b):
     ctx, pg, errs = await new_page(b, 'Tester'); await start(pg)
-    r = await pg.evaluate("""() => { patrollers.push({x:camera.x-400,y:world.groundY-30,width:30,height:30,minX:camera.x-500,maxX:camera.x-300,speed:0,dir:1}); const a=corruption; update(); const b=corruption; update(); update(); return [a,b,corruption]; }""")
+    r = await pg.evaluate("""() => { if(typeof worms!=='undefined')worms.length=0; if(typeof spywares!=='undefined')spywares.length=0; patrollers.push({x:camera.x-400,y:world.groundY-30,width:30,height:30,minX:camera.x-500,maxX:camera.x-300,speed:0,dir:1}); const a=corruption; update(); const b=corruption; update(); update(); return [a,b,corruption]; }""")
     check('skipped virus (left behind alive) adds 20% once', r[0] == 0 and abs(r[1] - 20) < 0.1 and abs(r[2] - 20) < 0.2, r)
     r = await pg.evaluate("""() => { const o=[]; for (const k of ['ground','brute','flyer']) { corruption=35; killEnemy(k,{x:player.x+300,y:0,width:30,height:30}); o.push(corruption); } corruption=4; killEnemy('ground',{x:0,y:0,width:30,height:30}); o.push(corruption); burstBits.length=0; return o; }""")
     check('squash lowers corruption by 10% (never below 0)', r == [25, 25, 25, 0], r)

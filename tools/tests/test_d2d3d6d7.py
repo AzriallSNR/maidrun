@@ -40,14 +40,14 @@ async def new_page(b, mode, port, w=1280, h=720, maid='mara'):
 CLEAN_FN = "() => { releaseAllKeys(); deathState.active=false; hitStop=0; folderOverlayOpen=false; gamePaused=false; document.getElementById('folderOverlay').style.display='none'; fadeState.active=false; fadeState.alpha=0; folderCard=0; }"
 CLEAN = "releaseAllKeys(); deathState.active=false; deathState.pieces=[]; deathState.digits=[]; hitStop=0; folderOverlayOpen=false; gamePaused=false; document.getElementById('folderOverlay').style.display='none'; fadeState.active=false; fadeState.alpha=0; folderCard=0;"
 # a long flat floor, no enemies, no pick-ups: a quiet stage for the movement / bolt tests
-STAGE = "() => { " + CLEAN + " patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; corrupts.length=0; pickups.length=0; terminals.length=0; rings.length=0; homingRings.length=0; fxParticles.length=0; fxBursts.length=0; castState.timer=0; castState.fired=false; groundSegments.length=0; groundSegments.push({x:-1000,width:400000}); lastGenX=1e9; player.x=200; player.y=world.groundY-player.height; player.velX=0; player.velY=0; player.onGround=true; player.facing=1; player.invulnTimer=99999; camera.x=0; ringCount=100; shieldActive=0; deathState.active=false; }"
+STAGE = "() => { " + CLEAN + " patrollers.length=0; brutes.length=0; flyers.length=0; if(typeof worms!=='undefined')worms.length=0; if(typeof spywares!=='undefined')spywares.length=0; powerups.length=0; corrupts.length=0; pickups.length=0; terminals.length=0; rings.length=0; homingRings.length=0; fxParticles.length=0; fxBursts.length=0; castState.timer=0; castState.fired=false; groundSegments.length=0; groundSegments.push({x:-1000,width:400000}); lastGenX=1e9; player.x=200; player.y=world.groundY-player.height; player.velX=0; player.velY=0; player.onGround=true; player.facing=1; player.invulnTimer=99999; camera.x=0; ringCount=100; shieldActive=0; deathState.active=false; }"
 
 MEASURE = r"""(n) => {
   const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
   const real=Math.random, out=[];
   for (let i=0;i<5;i++){ let arena=0, en=0, gaps=0, traps=0, nRings=0, picks=0;
     for (let s=1;s<=n;s++){ Math.random=mul(s*7919+i); folderIdx=i; resetWorld(0); usbFound=true; bitEra=0; trackFeaturesOn=true; lastGenX=0; generateWorld();   // usbFound: D2 is measured with ports allowed (D6 has its own checks)
-      arena += arenaX; en += patrollers.length + brutes.length + flyers.length;
+      arena += arenaX; en += patrollers.length + brutes.length + flyers.length + (typeof worms !== 'undefined' ? worms.length : 0) + (typeof spywares !== 'undefined' ? spywares.length : 0);
       const segs=groundSegments.filter(g=>!g.arena).sort((a,b)=>a.x-b.x); for (let k=1;k<segs.length;k++){ if (segs[k].x-(segs[k-1].x+segs[k-1].width) > 1) gaps++; }
       traps += corrupts.length + groundSegments.filter(g=>g.bridge).length + groundSegments.filter(g=>g.rot).length;
       const PL = typeof platforms === 'undefined' ? [] : platforms;   // v0.4.2 B3: bits on the new raised platforms are extra by design, not folder length

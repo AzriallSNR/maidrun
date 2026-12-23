@@ -59,7 +59,7 @@ async def t_brute(b):
     ctx, pg, errs = await new_page(b)
     r = await pg.evaluate("""() => {
       resetWorld(0); beginRun(); fadeState.active = false;
-      groundSegments.length = 0; groundSegments.push({ x: -100, width: 100000 }); patrollers.length = 0; brutes.length = 0; flyers.length = 0; lastGenX = 1e9; ducts.length = 0;
+      groundSegments.length = 0; groundSegments.push({ x: -100, width: 100000 }); patrollers.length = 0; brutes.length = 0; flyers.length = 0; if (typeof worms !== 'undefined') worms.length = 0; if (typeof spywares !== 'undefined') spywares.length = 0; if (typeof worms !== 'undefined') worms.length = 0; if (typeof spywares !== 'undefined') spywares.length = 0; lastGenX = 1e9; ducts.length = 0;
       const gy = world.groundY;
       const mk = () => { brutes.length = 0; brutes.push({ x: player.x + 100, y: gy - 40, width: 44, height: 40, minX: player.x + 60, maxX: player.x + 200, speed: 0, dir: -1, hp: 2, flash: 0, crackSeed: 0.7 }); return brutes[0]; };
       const shoot = () => { ringCount = 99; castState.timer = 0; fireHomingRing(); for (let f = 0; f < 40; f++) update(); };
@@ -95,7 +95,7 @@ async def t_slide(b):
         ctx, pg, errs = await new_page(b, maid=maid)
         r = await pg.evaluate("""() => {
           const out = {};
-          const setup = () => { resetWorld(0); beginRun(); setupFolder(2, null); fadeState.active = false; patrollers.length = 0; brutes.length = 0; flyers.length = 0; terminals.length = 0; nearTerminal = null; cfiles.length = 0; platforms.length = 0; endWipe(); { const dd = ducts[0]; if (dd) { const a = dd.x - 900, b = dd.x + dd.w + 400; groundSegments = groundSegments.filter(g => g.x + g.width <= a || g.x >= b); groundSegments.push({ x: a, width: b - a }); groundSegments.sort((p, q) => p.x - q.x); corrupts = corrupts.filter(c => c.x + c.w <= a || c.x >= b); pickups = pickups.filter(q => q.x < a || q.x > b); } }
+          const setup = () => { resetWorld(0); beginRun(); setupFolder(2, null); fadeState.active = false; patrollers.length = 0; brutes.length = 0; flyers.length = 0; if (typeof worms !== 'undefined') worms.length = 0; if (typeof spywares !== 'undefined') spywares.length = 0; terminals.length = 0; nearTerminal = null; cfiles.length = 0; platforms.length = 0; endWipe(); { const dd = ducts[0]; if (dd) { const a = dd.x - 900, b = dd.x + dd.w + 400; groundSegments = groundSegments.filter(g => g.x + g.width <= a || g.x >= b); groundSegments.push({ x: a, width: b - a }); groundSegments.sort((p, q) => p.x - q.x); corrupts = corrupts.filter(c => c.x + c.w <= a || c.x >= b); pickups = pickups.filter(q => q.x < a || q.x > b); } }
             corruption = 0; corruptDrain = 0; shieldActive = 0; player.invulnTimer = 0; player.hurtTimer = 0; gamePaused = false; document.getElementById('scoreOverlay').style.display = 'none'; gameOverChoicesOpen = false; deathState.active = false; return ducts[0]; };
           const put = (x) => { player.x = x; player.y = world.groundY - player.height; player.velX = 0; player.velY = 0; player.onGround = true; player.facing = 1; };
           let d = setup(); if (!d) return { noduct: true };
@@ -251,7 +251,7 @@ async def t_gate(b):
     check('save gate: draw() with a saved gate succeeds for all 14 maids (cached canvases, no page error)', all14['drawn'] == 14 and all14['cached'] >= 14 and not errs, [all14, errs[:2]])
     pxchk = await pg.evaluate("""() => {
       resetWorld(0); beginRun(); setupFolder(1, null); fadeState.active = false; fadeState.alpha = 0; folderCard = 0;
-      patrollers.length = 0; brutes.length = 0; flyers.length = 0; rings.length = 0; pickups.length = 0;
+      patrollers.length = 0; brutes.length = 0; flyers.length = 0; if (typeof worms !== 'undefined') worms.length = 0; if (typeof spywares !== 'undefined') spywares.length = 0; rings.length = 0; pickups.length = 0;
       const k = checkpoints[0];
       player.x = k.x + 220; player.y = world.groundY - player.height; camera.x = k.x - VIEW_W / 2;
       worldClockMs = 300;

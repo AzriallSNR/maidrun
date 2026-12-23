@@ -56,10 +56,10 @@ async def c1(b, allerrs):
     await pg.keyboard.press('c'); s3 = await pg.evaluate(ST)
     await pg.keyboard.press('c'); await pg.keyboard.press('c'); s4 = await pg.evaluate(ST)
     check('C1 punch (Z) moves the highlight to the next power-up', s0['sel'] == 0 and s1['sel'] == 1 and s2['sel'] == 2 and s1['open'] and s2['open'], [s0['sel'], s1['sel'], s2['sel']])
-    check('C1 the shot button (C) moves to the previous power-up (wrapping 0 -> 3)', s3['sel'] == 1 and s4['sel'] == 3 and s4['open'], [s3['sel'], s4['sel']])
+    check('C1 the shot button (C) moves to the previous power-up (wrapping 0 -> last)', s3['sel'] == 1 and s4['sel'] == 5 and s4['open'], [s3['sel'], s4['sel']])
     check('C1 Z / C in the chooser do not punch or fire (no attack, no cast, no bolt, no bits spent)', not any(s['attack'] or s['cast'] or s['homing'] or s['ap'] for s in (s1, s2, s3, s4)) and s4['bits'] == s0['bits'] == 100, s4)
     await pg.keyboard.press('ArrowRight'); a1 = await pg.evaluate(ST); await pg.keyboard.press('a'); a2 = await pg.evaluate(ST); await pg.keyboard.press('d'); a3 = await pg.evaluate(ST); await pg.keyboard.press('ArrowLeft'); a4 = await pg.evaluate(ST)
-    check('C1 left/right and A/D still move the highlight', [a1['sel'], a2['sel'], a3['sel'], a4['sel']] == [0, 3, 0, 3], [a1['sel'], a2['sel'], a3['sel'], a4['sel']])
+    check('C1 left/right and A/D still move the highlight', [a1['sel'], a2['sel'], a3['sel'], a4['sel']] == [0, 5, 0, 5], [a1['sel'], a2['sel'], a3['sel'], a4['sel']])
     # freeze: updates do not move the world while it is open
     fz = await pg.evaluate("() => { keys.right = true; const x = player.x, t = portChoice.timer; for (let k = 0; k < 30; k++) update(); keys.right = false; return [player.x - x, t - portChoice.timer]; }")
     check('C1 the chooser still freezes the game (she does not move, only the countdown runs)', fz[0] == 0 and fz[1] == 30, fz)

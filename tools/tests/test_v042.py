@@ -529,7 +529,7 @@ async def red(b, allerrs):
         for (let k = 0; k < 120; k++) { update(); camera.x = player.x - 300; if (f.st === 'repair') { vmin = Math.min(vmin, Math.abs(player.velX)); if (wipe) wiped = true; } } keys.right = false;
         out.repair = [f.st, vmin, wiped]; out.used = [...used].sort(); return out; }""" % (STAGE, STAGE))
     runcells = sorted(set(u for u in pl['used'] if u.startswith('run8_red')))
-    check('RED plays like the maids: stand, 8-frame run (all 8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] == 'attack' and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 15 and 'maid_red:0' in pl['used'], pl)
+    check('RED plays like the maids: stand, 8-frame run (all 8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] in ('attack', 'punchWind', 'punchHit', 'punchBack') and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 15 and 'maid_red:0' in pl['used'], pl)
     check("RED (Nigel) now kneels and wipes for the repair like every character (v0.4.5)", pl['repair'][0] == 'clean' and pl['repair'][1] == 0 and pl['repair'][2] is True, pl['repair'])
     sel = await pg.evaluate("""() => { gameState = 'select'; selectedMaid = 12; const rs = MAIDS.map((m, i) => selCardRect(i)); const ov = [];
         for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], c = rs[j]; if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h) ov.push([i, j]); }
@@ -578,7 +578,7 @@ async def tetsu(b, allerrs):
         ringCount = 30; fireHomingRing(); update(); out.cast = [playerFrameName(), ringCount]; grab();
         out.used = [...used].sort(); return out; }""" % STAGE)
     runcells = sorted(set(u for u in pl['used'] if u.startswith('run8_gray')))
-    check('TETSU plays like Akai and the maids: stand, 8-frame run (all 8 run8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] == 'attack' and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 15 and 'maid_gray:0' in pl['used'], pl)
+    check('TETSU plays like Akai and the maids: stand, 8-frame run (all 8 run8 cells), jump, punch, lightning shot (10 bits)', pl['stand'] == 'stand' and len(runcells) == 8 and pl['jump'] == 'jump' and pl['attack'] in ('attack', 'punchWind', 'punchHit', 'punchBack') and pl['cast'][0] in ('cast1', 'cast2') and pl['cast'][1] == 15 and 'maid_gray:0' in pl['used'], pl)
     # the run uses his own run8 sheet: compare the drawn run cells with the sheet (and note it is the ninja run, like Akai)
     sel = await pg.evaluate("""() => { gameState = 'select'; selectedMaid = 13; const rs = MAIDS.map((m, i) => selCardRect(i));
         const texts = []; const ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push([String(t), x, y]); return ft.apply(this, arguments); }; draw(); ctx.fillText = ft;
@@ -624,7 +624,7 @@ async def tetsu(b, allerrs):
     await shot(pg, 'TETSU_mid_run_in_game.png', "() => draw()", (0.15, 0.4, 0.6, 0.95), 3)
     await pg.evaluate("() => { keys.right = false; player.velX = 0; player.y = world.groundY - player.height; player.velY = 0; player.onGround = true; keys.attackPressed = true; update(); for (let k = 0; k < 3; k++) { update(); player.y = world.groundY - player.height; player.onGround = true; } }")
     fa = await pg.evaluate("() => playerFrameName()")
-    check('TETSU (screenshot setup) Tetsu is attacking', fa == 'attack', fa)
+    check('TETSU (screenshot setup) Tetsu is attacking', fa in ('attack', 'punchWind', 'punchHit', 'punchBack'), fa)
     await shot(pg, 'TETSU_attacking.png', "() => draw()", (0.15, 0.4, 0.6, 0.95), 3)
     allerrs += errs; await ctx.close()
     # Akai screenshots: select card, mid-run, standing

@@ -7,7 +7,7 @@ PORT='8783'; URL=f'http://127.0.0.1:{PORT}/'
 COMMON = r'''
   window.__gy = world.groundY;
   window.SAFE = (segs) => { groundSegments.length=0; for (const s of (segs||[{x:-1000,width:200000}])) groundSegments.push(s);
-    patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0; scatterRings && (scatterRings.length=0);
+    patrollers.length=0; brutes.length=0; flyers.length=0; if(typeof worms!=='undefined')worms.length=0; if(typeof spywares!=='undefined')spywares.length=0; if(typeof fans!=='undefined')fans.length=0; if(typeof ducts!=='undefined')ducts.length=0; if(typeof cfiles!=='undefined')cfiles.length=0; powerups.length=0; rings.length=0; scatterRings && (scatterRings.length=0);
     corrupts.length=0; pickups.length=0; terminals.length=0; scorePopups.length=0; lastGenX=1e9;
     keys.left=keys.right=keys.jump=keys.jumpPressed=keys.buyPressed=false; shieldActive=0; magnetTimer=0; speedBoostTimer=0; usbCount=0; usbFound=true;   /* D6: these scenarios hand-place terminals, i.e. a USB has been found */
     player.invulnTimer=0; player.hurtTimer=0; hitStop=0; deathState.active=false; gameState='playing';
@@ -85,11 +85,11 @@ UNIT = r'''
   { SAFE(); ringCount=12; const t=TERM(player.x); keys.buyPressed=true; STEP(1); out.buyNotEnough={bits:ringCount, used:t.used, deny:t.deny, pu:!!(magnetTimer||shieldActive||speedBoostTimer)}; }
   { SAFE(); ringCount=42; const t=TERM(player.x+400); keys.buyPressed=true; STEP(1); out.buyAway={bits:ringCount, used:t.used, cleared:!keys.buyPressed}; }
   { SAFE(); ringCount=42; TERM(player.x); STEP(5); out.noAutoBuy = ringCount===42 && !terminals[0].used; }
-  { SAFE(); shieldActive=1; magnetTimer=100; pingTimer=PING_FRAMES; let ok=true; for(let i=0;i<50;i++) if(portPowerupChoice()!=='speed') ok=false; out.choiceMissing=ok;   // phase 2 D4: PING held too, so OVERCLOCK is the only one missing
+  { SAFE(); if(typeof cacheState!=='undefined')cacheState='empty'; shieldActive=1; magnetTimer=100; pingTimer=PING_FRAMES; let ok=true; for(let i=0;i<50;i++) if(portPowerupChoice()!=='speed') ok=false; out.choiceMissing=ok;
     pingTimer=0;
-    SAFE(); const seen=new Set(); for(let i=0;i<200;i++) seen.add(portPowerupChoice()); out.choiceNone=[...seen].sort().join(',');
-    SAFE(); shieldActive=1; magnetTimer=100; speedBoostTimer=400; pingTimer=PING_FRAMES; out.choiceAllLowest=portPowerupChoice();
-    SAFE(); shieldActive=1; magnetTimer=590; speedBoostTimer=40; pingTimer=PING_FRAMES; out.choiceAllLowest2=portPowerupChoice(); pingTimer=0; }
+    SAFE(); if(typeof cacheState!=='undefined')cacheState='empty'; const seen=new Set(); for(let i=0;i<200;i++) seen.add(portPowerupChoice()); out.choiceNone=[...seen].sort().join(',');
+    SAFE(); if(typeof cacheState!=='undefined')cacheState='empty'; shieldActive=1; magnetTimer=100; speedBoostTimer=400; pingTimer=PING_FRAMES; out.choiceAllLowest=portPowerupChoice();
+    SAFE(); if(typeof cacheState!=='undefined')cacheState='empty'; shieldActive=1; magnetTimer=590; speedBoostTimer=40; pingTimer=PING_FRAMES; out.choiceAllLowest2=portPowerupChoice(); pingTimer=0; }
   { // price label: gold when affordable, grey when not; PLUG USB when carrying one; HUD inventory slots
     const labels=(setup)=>{ SAFE(); setup(); TERM(player.x+200); const r=[]; const ft=ctx.fillText.bind(ctx); ctx.fillText=function(s,...a){ if(/BITS|USB/.test(s)) r.push([s, ctx.fillStyle]); return ft(s,...a); }; draw(); ctx.fillText=ft; return r; };
     out.labelAfford = labels(()=>{ ringCount=42; }); out.labelBroke = labels(()=>{ ringCount=12; }); out.labelUsb = labels(()=>{ usbCount=1; ringCount=0; });
@@ -174,7 +174,7 @@ BOT = r'''
     const runs=()=>{ const r=[]; for (const s of groundSegments){ if (s.bridge) continue; const L=r[r.length-1]; if (L && Math.abs(L[1]-s.x)<0.01) L[1]=s.x+s.width; else r.push([s.x,s.x+s.width]); } return r; };
     const safeLanding=(L, R)=>{ if (!R.some(([a,b])=>L-6>=a && L+25<=b)) return false; /* land with room to take off again */ return !corrupts.some(c=>L+player.width/2>c.x-40 && L-player.width/2<c.x+c.w+20); };   
     while (player.x < 30000 && frames < 6000){
-      patrollers.length=0; brutes.length=0; flyers.length=0; keys.right=true;
+      patrollers.length=0; brutes.length=0; flyers.length=0; if(typeof worms!=='undefined')worms.length=0; if(typeof spywares!=='undefined')spywares.length=0; if(typeof fans!=='undefined')fans.length=0; keys.right=true;
       if (hold>=0){ keys.jump = hold>0; hold--; }
       else if (player.onGround){
         const cx=CX(), R=runs(), cur=R.find(([a,b])=>cx>=a-1 && cx<=b+1);
