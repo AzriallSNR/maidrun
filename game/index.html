@@ -606,6 +606,8 @@
       for (const m of MAIDS) optionalSheets['punch_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_punch.png'; // v0.4.8: 3-cell punch (falls back to attack)
       optionalSheets.puCache = 'assets/Spritesheets/spritesheet_powerups_cache.png';    // v0.4.8: CACHE icon (128x128)
       optionalSheets.puRam = 'assets/Spritesheets/spritesheet_powerups_ram.png';        // v0.4.8: RAM BOOST icon (128x128)
+      optionalSheets.worm = 'assets/Spritesheets/spritesheet_worm.png';                // v0.4.8: WORM 192x128 (64x64 cells)
+      optionalSheets.spyware = 'assets/Spritesheets/spritesheet_spyware.png';          // v0.4.8: SPYWARE 192x64 (64x64 cells)
       sheets.pingRing = 'assets/Spritesheets/spritesheet_ping_ring.png';          // D4: 6 cells of 192x96, ring centre (96,48)
       sheets.pingHud = 'assets/Spritesheets/spritesheet_ping_hud_timer.png';      // D4: 8 cells of 128, full -> nearly empty
       sheets.cfile = 'assets/Spritesheets/spritesheet_corrupted_file.png';        // D5: 8 cells of 128 (3 corrupt, 4 repair, 1 clean)
@@ -672,6 +674,8 @@
     const SPAWN_X = 60;
 
     let patrollers = [];
+    let worms = [];      // v0.4.8: WORM (whole 40x26 & halves 20x20)
+    let spywares = [];   // v0.4.8: SPYWARE (hidden -> warn -> rising -> risen 32x34)
     let brutes = [];
     let flyers = [];          // flying viruses
     let corpses = [];         // brief dead-frame animations
@@ -681,7 +685,7 @@
     let rings = [];
     let ringCount = 0;
     // ---- round 18 tunables ----
-    const BURST_BITS = { ground: [5, 6], flyer: [7, 8], brute: [7, 8] };   // [min, max] bits per squashed virus
+    const BURST_BITS = { ground: [5, 6], flyer: [7, 8], brute: [7, 8], worm: [5, 6], wormHalf: [2, 3], spyware: [5, 6] };   // [min, max] bits per squashed virus
     const BURST_SCATTER = 14, BURST_MAX_AGE = 60, BURST_CATCH = 18, BURST_CAP = 160;   // frames scattering / hard cap until collected / catch radius
     const CORRUPT_FULL = 100, CORRUPT_SKIP = 20, CORRUPT_KILL = 10;       // percent
     const CORRUPT_DECAY_PER_S = 0.5;                                      // percent per second while below full
@@ -2018,7 +2022,7 @@
       ckptFit(best);
       return addCkpt(best, target);
     }
-    function addCkpt(x, target) { const k = { x, target, active: false, spin: 0, snap: null, order: 0 }; checkpoints.push(k); return k; }
+    function addCkpt(x, target) { const k = { x, target, active: false, spin: 0, snap: null, order: 0 }; checkpoints.push(k); spywares = spywares.filter(s => ckptGap(x - 42, x + 42, s.x, s.x + s.width) >= 200); return k; }
     function placeFolderCkpts() {
       ckptsPlaced = true;
       const len = curFolder().len;
@@ -2339,6 +2343,8 @@
       patrollers = [];
       brutes = [];
       flyers = [];
+      worms = [];
+      spywares = [];
       corpses = [];
       rings = [];
       scatterRings = [];
@@ -2842,13 +2848,32 @@
         const nPat0 = patrollers.length, nBru0 = brutes.length, nFly0 = flyers.length;   // v0.4.2 B3: which ones this segment spawned
         if (!safeZone && !feat && segW > 250 && Math.random() < L.pat) {
           const margin = 30;
-          patrollers.push({
-            x: segX + margin + Math.random() * (segW - margin * 2 - 24),
-            y: world.groundY - 30, width: 30, height: 30,
-            minX: segX + 10, maxX: segX + segW - 30,
-            speed: (1.5 + Math.random() * 2.0) * L.spd,
-            dir: Math.random() < 0.5 ? 1 : -1,
-          });
+          const px = segX + margin + Math.random() * (segW - margin * 2 - 24);
+          const pspd = (1.5 + Math.random() * 2.0) * L.spd;
+          const pdir = Math.random() < 0.5 ? 1 : -1;
+          const allowNew = (!inFolders() || folderIdx >= 1) && segX >= ckptSafeEnd();   // v0.4.8: from folder 2 & Endless, never in 3-segment safe opening
+          const roll = allowNew ? platHash(segX, 31) : 1;
+          if (roll < 0.15) {
+            worms.push({
+              x: Math.min(px, segX + segW - 44), y: world.groundY - 26, width: 40, height: 26,
+              minX: segX + 10, maxX: segX + segW - 40,
+              speed: (1.2 + platHash(segX, 32) * 1.2) * L.spd, dir: pdir,
+              half: false, splitTimer: 0, splitDir: pdir, safeTimer: 0, splitSwing: false
+            });
+          } else if (roll < 0.27 && !checkpoints.some(k => ckptGap(k.x - 42, k.x + 42, px, px + 32) < 200)) {
+            const sx = Math.max(segX + 20, Math.min(px, segX + segW - 52));
+            spywares.push({
+              x: sx, homeX: sx, y: world.groundY, width: 32, height: 34,
+              minX: Math.max(segX + 10, sx - 120), maxX: Math.min(segX + segW - 32, sx + 120),
+              speed: 1.0 * L.spd, dir: -1, state: 'hidden', warnT: 0, riseT: 0
+            });
+          } else {
+            patrollers.push({
+              x: px, y: world.groundY - 30, width: 30, height: 30,
+              minX: segX + 10, maxX: segX + segW - 30,
+              speed: pspd, dir: pdir,
+            });
+          }
         }
         if (!safeZone && !feat && segW > 380 && Math.random() < L.bru) {
           const margin = 30;
@@ -3142,6 +3167,8 @@
       for (const p of patrollers) consider(p, 'patroller');
       for (const b of brutes) consider(b, 'brute');
       for (const f of flyers) consider(f, 'flyer');
+      for (const w of worms) consider(w, 'worm');
+      for (const s of spywares) if (s.state === 'risen') consider(s, 'spyware');
       if (bossAlive() && arenaLocked) consider(boss, 'boss');
       return nearest;
     }
@@ -3454,7 +3481,7 @@
         shatterEnemy(e, kind, PU_INFO.shield.col);                       // sparks, shards, +100 popup, impact sound
         killEnemy(kind, e);
         arr.splice(i, 1);
-        score += 100;
+        score += kind === 'wormHalf' ? 50 : 100;
         breakFirewall();
         return false;
       }
@@ -4018,11 +4045,12 @@
         }
         // Lightning shots also take out brutes and flyers (design call: the 4-bit cost earns it)
         if (!h.dead) {
-          const pools = [['brute', brutes], ['flyer', flyers]];
+          const pools = [['brute', brutes], ['flyer', flyers], ['worm', worms], ['spyware', spywares]];
           for (const [kind, arr] of pools) {
             let hitOne = false;
             for (let k = arr.length - 1; k >= 0; k--) {
               const e = arr[k];
+              if (kind === 'spyware' && e.state !== 'risen') continue;
               if (segHitsRect(hx0, hy0, h.x, h.y, e.x, e.y, e.width, e.height)) {
                 if (kind === 'brute' && (e.hp === undefined ? 2 : e.hp) > 1) {   // v0.4.7 item 1: first bolt cracks the brute, no score / bits / corruption change
                   e.hp = 1; e.flash = 8;
@@ -4031,10 +4059,11 @@
                   hitOne = true; h.dead = true;
                   break;
                 }
-                shatterEnemy(e, kind, h.col || maidTheme());
-                killEnemy(kind, e);
+                const k2 = (kind === 'worm' && e.half) ? 'wormHalf' : kind;
+                shatterEnemy(e, k2, h.col || maidTheme());
+                killEnemy(k2, e);
                 arr.splice(k, 1);
-                score += 100;
+                score += k2 === 'wormHalf' ? 50 : 100;
                 homingRings.splice(i, 1);
                 hitOne = true; h.dead = true;
                 break;
@@ -4106,6 +4135,51 @@
             SFX.hit();
           }
         }
+        // v0.4.8: low punch box (runs down to her feet) for WORM, halves, and risen SPYWARE
+        const lowPunchY = punchY, lowPunchH = (player.y + player.height) - lowPunchY;
+        for (let i = worms.length - 1; i >= 0; i--) {
+          const w = worms[i];
+          if (w.half && w.splitSwing) continue;
+          if (punchX < w.x + w.width && punchX + ATTACK_RANGE > w.x && lowPunchY < w.y + w.height && lowPunchY + lowPunchH > w.y) {
+            attackState.hitFlash = 6;
+            if (!w.half) {
+              const cx = w.x + w.width / 2;
+              const mkHalf = (side) => {
+                let hx = cx + side * 22 - 10;
+                if (hx < player.x + player.width && hx + 20 > player.x) {
+                  hx = player.facing > 0 ? player.x + player.width + 6 : player.x - 26;
+                }
+                hx = Math.max(w.minX, Math.min(w.maxX + 20, hx));
+                return {
+                  x: hx, y: world.groundY - 20, width: 20, height: 20,
+                  minX: w.minX, maxX: w.maxX + 20, speed: w.speed, dir: side,
+                  half: true, splitTimer: 20, splitDir: side, safeTimer: 24, splitSwing: true
+                };
+              };
+              worms.splice(i, 1, mkHalf(-1), mkHalf(1));
+              explosions.push({ x: cx, y: w.y + w.height / 2, timer: 14 });
+              SFX.hit();
+            } else {
+              explosions.push({ x: w.x + w.width / 2, y: w.y + w.height / 2, timer: 16 });
+              killEnemy('wormHalf', w);
+              worms.splice(i, 1);
+              score += 50;
+              SFX.hit();
+            }
+          }
+        }
+        for (let i = spywares.length - 1; i >= 0; i--) {
+          const s = spywares[i];
+          if (s.state !== 'risen') continue;
+          if (punchX < s.x + s.width && punchX + ATTACK_RANGE > s.x && lowPunchY < s.y + s.height && lowPunchY + lowPunchH > s.y) {
+            attackState.hitFlash = 6;
+            explosions.push({ x: s.x + s.width / 2, y: s.y + s.height / 2, timer: 18 });
+            killEnemy('spyware', s);
+            spywares.splice(i, 1);
+            score += 100;
+            SFX.hit();
+          }
+        }
       }
 
       // --- Explosion animations ---
@@ -4152,6 +4226,68 @@
             score += 100;
             SFX.stomp();
           } else if (enemyContact('flyer', flyers, i)) break;
+        }
+      }
+
+
+      // --- v0.4.8 WORM movement, stomp & contact ---
+      const vws = virusScale();
+      for (let i = worms.length - 1; i >= 0; i--) {
+        const w = worms[i];
+        if (!attackState.active && w.splitSwing) w.splitSwing = false;
+        if (w.safeTimer > 0) w.safeTimer--;
+        if (w.splitTimer > 0) {
+          w.x = Math.max(w.minX, Math.min(w.maxX, w.x + 2 * w.splitDir * vws));
+          w.splitTimer--;
+        } else {
+          w.x += w.speed * w.dir * vws;
+          if (w.x <= w.minX) { w.x = w.minX; w.dir = 1; }
+          else if (w.x >= w.maxX) { w.x = w.maxX; w.dir = -1; }
+        }
+        if (player.x < w.x + w.width && player.x + player.width > w.x && player.y < w.y + w.height && player.y + player.height > w.y) {
+          const comingFromAbove = player.velY > 0 && (player.y + player.height - w.y) < 20;
+          if (comingFromAbove) {
+            player.velY = -9;
+            player.y = w.y - player.height;
+            const wk = w.half ? 'wormHalf' : 'worm';
+            explosions.push({ x: w.x + w.width / 2, y: w.y + w.height / 2, timer: 18 });
+            killEnemy(wk, w);
+            worms.splice(i, 1);
+            score += w.half ? 50 : 100;
+            SFX.stomp();
+          } else if (w.safeTimer <= 0) {
+            if (enemyContact(w.half ? 'wormHalf' : 'worm', worms, i)) break;
+          }
+        }
+      }
+
+      // --- v0.4.8 SPYWARE trigger, rise, movement, stomp & contact ---
+      for (let i = spywares.length - 1; i >= 0; i--) {
+        const s = spywares[i];
+        if (s.state === 'hidden') {
+          const ahead = s.x - (player.x + player.width);
+          const onScr = s.x <= camera.x + VIEW_W - 8 && s.x + s.width >= camera.x;
+          if (onScr && ahead <= 520 && ahead >= -40) { s.state = 'warn'; s.warnT = 30; }
+        } else if (s.state === 'warn') {
+          if (--s.warnT <= 0) { s.state = 'rising'; s.riseT = 8; }
+        } else if (s.state === 'rising') {
+          if (--s.riseT <= 0) { s.state = 'risen'; s.y = world.groundY - s.height; }
+        } else if (s.state === 'risen') {
+          const pcx = player.x + player.width / 2, scx = s.x + s.width / 2;
+          s.dir = pcx >= scx ? 1 : -1;
+          s.x = Math.max(s.minX, Math.min(s.maxX, s.x + s.speed * s.dir * vws));
+          if (player.x < s.x + s.width && player.x + player.width > s.x && player.y < s.y + s.height && player.y + player.height > s.y) {
+            const comingFromAbove = player.velY > 0 && (player.y + player.height - s.y) < 20;
+            if (comingFromAbove) {
+              player.velY = -9;
+              player.y = s.y - player.height;
+              explosions.push({ x: s.x + s.width / 2, y: s.y + s.height / 2, timer: 18 });
+              killEnemy('spyware', s);
+              spywares.splice(i, 1);
+              score += 100;
+              SFX.stomp();
+            } else if (enemyContact('spyware', spywares, i)) break;
+          }
         }
       }
 
@@ -4331,7 +4467,8 @@
       spawnBitBurst(kind, e);
       pcbKick(e.x + e.width / 2, 'kill');                // round 21: pulses burst out along the floor traces
       if (folderStats) folderStats.squashed++;           // round 19
-      const killAmt = perk('corruptKill', CORRUPT_KILL);   // v0.4.3 N8: Taka 11
+      const baseKill = perk('corruptKill', CORRUPT_KILL);   // v0.4.3 N8: Taka 11
+      const killAmt = kind === 'wormHalf' ? baseKill / 2 : baseKill;
       if (corruption > 0) scorePopups.push({ x: e.x + e.width / 2, y: e.y + e.height / 2 - 46, text: '-' + killAmt + '% CORRUPTION', timer: 50, dy: -1.1, color: '#2ee59d' });
       addCorruption(-killAmt);
     }
@@ -4398,11 +4535,13 @@
       if (player.x > runMaxX) runMaxX = player.x;
       updateBurstBits();
       const edge = camera.x - CORRUPT_SKIP_MARGIN;
-      for (const arr of [patrollers, brutes, flyers]) {
+      for (const arr of [patrollers, brutes, flyers, worms, spywares]) {
         for (const v of arr) {
+          if (arr === spywares && v.state !== 'risen') continue;                                      // v0.4.8: never risen spyware has no skip penalty
           if (!v.skipped && v.x + v.width < edge) {
             v.skipped = true; if (folderStats) folderStats.skipped++;                                   // left the screen behind her alive
-            const skipAmt = perk('corruptSkip', CORRUPT_SKIP);                                        // v0.4.3 N8: Aria 16, Tetsu 18
+            const baseSkip = perk('corruptSkip', CORRUPT_SKIP);                                       // v0.4.3 N8: Aria 16, Tetsu 18
+            const skipAmt = (arr === worms && v.half) ? baseSkip / 2 : baseSkip;                      // v0.4.8: half = +10%
             scorePopups.push({ x: player.x + player.width / 2, y: player.y - 30, text: '+' + skipAmt + '% CORRUPTION', timer: 50, dy: -1.1, color: '#ff2bd6' });
             SFX.streakLost();
             addCorruption(skipAmt);
@@ -4458,7 +4597,7 @@
     }
     function setupFolder(i, carry) {
       folderIdx = i; arenaLocked = false; exitOpen = false; boss = null; arenaX = 0;
-      cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = [];
+      cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = []; worms = []; spywares = [];
       ducts = []; ductsDone = false;   // v0.4.7: setupFolder can follow beginRun() without resetWorld (tests); ducts belong to this folder only
       if (carry) {
         score = carry.score; ringCount = carry.ringCount; bitsTotal = carry.bitsTotal; bitEra = carry.bitEra;
@@ -5755,6 +5894,74 @@
         if (ocOn) { ctx.save(); ctx.globalAlpha = 0.22; drawSpriteTinted(SV[k], dx - f.dir * 3, dy, 52, 52, f.dir > 0, '#ff3b4e'); drawSpriteTinted(SV[k], dx + f.dir * 3, dy, 52, 52, f.dir > 0, '#3b7bff'); ctx.restore(); }
         drawSprite(ctx, 'viruses', SV[k], dx, dy, 52, 52, f.dir > 0);
       }
+
+      // --- v0.4.8 WORM & SPYWARE ---
+      const wIm = IMG.worm, wReady = !!(wIm && wIm.complete && wIm.naturalWidth);
+      for (const w of worms) {
+        if (w.x + w.width < camera.x - 60 || w.x > camera.x + VIEW_W + 60) continue;
+        ctx.save();
+        if (w.safeTimer > 0) ctx.globalAlpha = ((w.safeTimer >> 1) & 1) ? 0.35 : 0.65;
+        if (wReady) {
+          const dw = w.half ? 36 : 56, dh = w.half ? 36 : 56;
+          const cell = pAnim;
+          const sx = cell * 64, sy = w.half ? 64 : 0;
+          const dx = w.x + w.width / 2 - dw / 2, dy = w.y + w.height - dh;
+          drawSprite(ctx, 'worm', [sx, sy, 64, 64], dx, dy, dw, dh, w.dir < 0);
+        } else {
+          const segs = w.half ? 2 : 4, r = w.half ? 8 : 9;
+          for (let si = 0; si < segs; si++) {
+            const t = segs === 1 ? 0.5 : si / (segs - 1);
+            const cx = w.x + 8 + t * (w.width - 16);
+            const cy = w.y + w.height - r - 1 + Math.sin(worldClockMs / 120 + si * 1.4) * 2;
+            ctx.fillStyle = si === (w.dir > 0 ? segs - 1 : 0) ? '#7dff7a' : '#2ee59d';
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#0d3b2e'; ctx.lineWidth = 1.5; ctx.stroke();
+          }
+          const ex = w.dir > 0 ? w.x + w.width - 7 : w.x + 7;
+          ctx.fillStyle = '#ff2b5c'; ctx.fillRect(ex - 2, w.y + 6, 4, 4);
+          if (w.half) {
+            ctx.fillStyle = '#ff66cc';
+            ctx.fillRect(w.dir > 0 ? w.x : w.x + w.width - 3, w.y + 4, 3, w.height - 8);
+          }
+        }
+        ctx.restore();
+      }
+      const sIm = IMG.spyware, sReady = !!(sIm && sIm.complete && sIm.naturalWidth);
+      for (const s of spywares) {
+        if (s.x + s.width < camera.x - 60 || s.x > camera.x + VIEW_W + 60) continue;
+        const gy = world.groundY;
+        if (s.state === 'hidden' || s.state === 'warn') {
+          ctx.save();
+          const warnFlash = s.state === 'warn' && ((s.warnT >> 2) & 1);
+          ctx.fillStyle = warnFlash ? 'rgba(255,43,92,0.55)' : 'rgba(20,40,56,0.35)';
+          ctx.fillRect(s.x, gy, s.width, 8);
+          ctx.strokeStyle = warnFlash ? '#ff2b5c' : 'rgba(180,220,255,0.28)';
+          ctx.lineWidth = 1; ctx.strokeRect(s.x + 0.5, gy + 0.5, s.width - 1, 7);
+          if (s.state === 'warn' && ((s.warnT >> 1) & 1)) {
+            ctx.fillStyle = '#ff2b5c'; ctx.beginPath(); ctx.arc(s.x + s.width / 2, gy + 4, 3, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        } else {
+          const frac = s.state === 'rising' ? (1 - s.riseT / 8) : 1;
+          const curH = Math.max(4, s.height * frac);
+          const curY = gy - curH;
+          ctx.save();
+          if (sReady && s.state === 'risen') {
+            const cell = pAnim ? 2 : 0;
+            drawSprite(ctx, 'spyware', [cell * 64, 0, 64, 64], s.x + s.width / 2 - 24, gy - 48, 48, 48, s.dir < 0);
+          } else {
+            ctx.fillStyle = '#252d44'; ctx.fillRect(s.x + 2, curY + 4, s.width - 4, curH - 4);
+            ctx.fillStyle = '#4a5a78'; ctx.fillRect(s.x, curY, s.width, Math.min(8, curH));
+            ctx.strokeStyle = '#ff2b5c'; ctx.lineWidth = 1.5; ctx.strokeRect(s.x + 1, curY + 1, s.width - 2, curH - 2);
+            if (curH >= 16) {
+              ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(s.x + s.width / 2, curY + curH * 0.52, 6, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#ff1f4b'; ctx.beginPath(); ctx.arc(s.x + s.width / 2 + s.dir * 2, curY + curH * 0.52, 3, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+      }
+
       // Dead frames (brief, fading)
       for (const c of corpses) {
         const size = c.kind === 'brute' ? 60 : c.kind === 'flyer' ? 52 : 44;
@@ -5763,7 +5970,7 @@
         const fall = c.kind === 'flyer' ? (36 - c.timer) * 2.2 : 0;
         const by = c.kind === 'flyer' ? Math.min(world.groundY, c.y + c.height + fall) : c.y + c.height;
         ctx.globalAlpha = Math.min(1, c.timer / 12);
-        drawSprite(ctx, 'viruses', SV[k], c.x + c.width / 2 - size / 2, by - size, size, size, c.dir > 0);
+        if (SV[k]) drawSprite(ctx, 'viruses', SV[k], c.x + c.width / 2 - size / 2, by - size, size, size, c.dir > 0);
         ctx.globalAlpha = 1;
       }
 
