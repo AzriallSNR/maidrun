@@ -94,10 +94,10 @@ ANALYSE = r"""() => {
     for (const c of corrupts) if (c.x < q.x + q.w && c.x + c.w > q.x) add('trap', [q.x, c.x]);
     for (const k of pickups) if (!k.plat && k.x > q.x - 20 && k.x < q.x + q.w + 20) add('floorPickup', [q.x, k.x]);
   }
-  // corrupted files and clusters
-  const cfUp = cfiles.filter(f => platforms.some(p => f.x > p.x && f.x < p.x + p.w && Math.abs(cfileBottom() - gy) > 0.5)).length;
+  // corrupted files and clusters (v0.4.6 Pass 2: higher platforms step-2/step-3 >= 160 may host a cluster; floor clusters still keep 40 from every step)
+  const cfUp = cfiles.filter(f => f.plat && (gy - f.plat.top < 160 || f.plat.virus || f.plat.port || f.plat.pickup)).length;
   const comp = fclusters.map(c => [c.files.filter(q => q.f).length, c.files.filter(q => !q.f).length]);
-  const near = fclusters.filter(c => { const xs = c.files.map(q => c.x + q.dx); const a = Math.min(...xs, c.x - 30) - 20, b = Math.max(...xs, c.x + 30) + 20; return platforms.some(p => p.x < b + 40 && p.x + p.w > a - 40); }).length;
+  const near = fclusters.filter(c => !c.plat).filter(c => { const xs = c.files.map(q => c.x + q.dx); const a = Math.min(...xs, c.x - 30) - 20, b = Math.max(...xs, c.x + 30) + 20; return platforms.some(p => p.x < b + 40 && p.x + p.w > a - 40); }).length;
   return { stats: platStats, groups: groups.length, nPlat: P.length, stairs, s3, shapes, maxH: P.length ? Math.max(...P.map(q => q.h)) : 0, bad,
            nCf: cfiles.length, cfUp, comp, clustersNear: near, ck: checkpoints.map(k => [k.target, Math.round(k.x)]), len: inFolders() ? curFolder().len : 0 };
 }"""
@@ -178,7 +178,7 @@ async def rates(b):
         check('shape/clear: ' + name, not agg.get(key), agg.get(key, [])[:4])
     check('heights seen: 80, 160 and 240 all occur, nothing higher', maxh == 240, maxh)
     check('files: every folder 3-5 corrupted files, every cluster 1-2 corrupted + 4 normal (1000 folders)', not files_bad, files_bad[:3])
-    check('files: corrupted files never on platforms; clusters keep 40 from every step', cfup == 0 and near == 0, [cfup, near])
+    check('files: platform clusters only on clean step-2/step-3 (>=160) platforms; floor clusters keep 40 from every step', cfup == 0 and near == 0, [cfup, near])
     check('save points: every folder still gets 2, at 1/3 and 2/3 +- 600', not ckbad, ckbad[:3])
     check('save points: Endless still gets one at 6000 and 12000 (+-600) in every 20,000-unit run', not eck, eck[:3])
     check('no page errors (rates)', not errs, errs[:3])
@@ -325,7 +325,7 @@ async def shots(b):
 
 # v0.4.4 A1: support walls are the floor tile at native size, stacked top to bottom (never stretched)
 WALLCALLS = r"""() => {
-  const imgs = new Set([...PCB.green, ...PCB.red]), calls = [], orig = drawSupportBoard, od = ctx.drawImage;
+  const imgs = new Set([...PCB.wallG, ...PCB.wallR, ...PCB.green, ...PCB.red]), calls = [], orig = drawSupportBoard, od = ctx.drawImage;
   let cur = null;
   drawSupportBoard = function (p, gy) { cur = p; try { return orig(p, gy); } finally { cur = null; } };
   ctx.drawImage = function (img, ...a) { if (cur && imgs.has(img)) calls.push({ x: cur.x, top: cur.top, a: a.slice() }); return od.call(this, img, ...a); };

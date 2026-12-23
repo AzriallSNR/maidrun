@@ -216,7 +216,8 @@ GEN = """(args) => { const [n, mode] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D
       const nx = segs[k + 1]; if (nx && nx.x > g.x + g.width + 0.5 && !g.bridge && !nx.bridge) hz.push([g.x + g.width, nx.x, 'gap']); }
     for (const e of patrollers.concat(brutes, flyers)) hz.push([Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width), 'virus']);
     const files = cfiles.map(f => { let dmin = 1e9, what = ''; for (const [a, b, w] of hz) { const d = f.x < a ? a - f.x : f.x > b ? f.x - b : 0; if (d < dmin) { dmin = d; what = w; } }
-      const seg = segs.find(g => f.x >= g.x && f.x <= g.x + g.width); return { x: f.x, dmin: Math.round(dmin), what, solid: !!seg && !seg.rot && !seg.bridge && !seg.arena, st: f.st }; });
+      const seg = segs.find(g => f.x >= g.x && f.x <= g.x + g.width); return { x: f.x, dmin: Math.round(dmin), what, solid: !!seg && !seg.rot && !seg.bridge && !seg.arena, st: f.st, plat: !!f.plat,
+        platOk: !f.plat || (world.groundY - f.plat.top >= 160 && !f.plat.virus && platforms.some(p => p === f.plat) && (() => { for (let x = f.plat.x; x <= f.plat.x + f.plat.w; x += 5) if (!groundSegments.some(g => !g.rot && !g.bridge && x >= g.x && x <= g.x + g.width)) return false; return true; })()) }; });
     out.push({ i, s, n: cfiles.length, files, start: LV().pickupStart, len: curFolder().len, arenaX }); }
   Math.random = real; return out; }"""
 async def d5(b, allerrs):
@@ -226,9 +227,11 @@ async def d5(b, allerrs):
     check('D5 every generated folder gets 3-5 corrupted files (200 folders: 40 seeds x 5 folders)', all(3 <= c <= 5 for c in counts), {k: counts.count(k) for k in sorted(set(counts))})
     bad_start = [(r['i'], r['s'], f['x']) for r in g for f in r['files'] if f['x'] < r['start'] or f['x'] > r['len'] - 400]
     check('D5 files lie after the opening stretch (pickupStart) and before the trap-free run-up to the boss arena', not bad_start, bad_start[:5])
-    bad_haz = [(r['i'], r['s'], f) for r in g for f in r['files'] if not f['solid'] or f['dmin'] < 160]
+    # v0.4.6 Pass 2 item 5: corrupted files may sit on clean step-2/3 platforms >= 160 above the floor, so the 160-unit floor clearance applies to floor files;
+    #   a platform file must be on a platform still in the world, >= 160 up, with no virus walking on it, and plain floor under that platform
+    bad_haz = [(r['i'], r['s'], f) for r in g for f in r['files'] if (not f['plat'] and (not f['solid'] or f['dmin'] < 160)) or not f['platOk']]
     check('D5 never on a hazard or gap, never within 160 units of a trap or virus (independent check of the generated layout)', not bad_haz, bad_haz[:5])
-    mind = min(f['dmin'] for r in g for f in r['files'])
+    mind = min([f['dmin'] for r in g for f in r['files'] if not f['plat']] + [160])
     check('D5 closest file-to-hazard distance found', mind >= 160, mind)
     # Endless: same placement rules as the world streams in
     ctx2, pg2, errs2 = await new_page(b, 'endless')
@@ -236,8 +239,8 @@ async def d5(b, allerrs):
         const hz = []; for (const c of corrupts) hz.push([c.x, c.x + c.w]); const segs = groundSegments.slice().sort((a, b) => a.x - b.x);
         for (let k = 0; k < segs.length; k++) { const g = segs[k]; if (g.rot || g.bridge) hz.push([g.x, g.x + g.width]); const nx = segs[k + 1]; if (nx && nx.x > g.x + g.width + 0.5 && !g.bridge && !nx.bridge) hz.push([g.x + g.width, nx.x]); }
         for (const e of patrollers.concat(brutes, flyers)) hz.push([Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width)]);
-        return [cfiles.length, cfiles.map(f => { let d = 1e9; for (const [a, b] of hz) { const q = f.x < a ? a - f.x : f.x > b ? f.x - b : 0; d = Math.min(d, q); } return [Math.round(f.x), Math.round(d)]; }), PICKUP_START_X]; }""")
-    check('D5 Endless also gets corrupted files (about one per 6000-9000 units), with the same 160-unit clearance', 6 <= en[0] <= 16 and all(d >= 160 and x >= en[2] for x, d in en[1]), [en[0], en[1][:6]])
+        return [cfiles.length, cfiles.map(f => { let d = 1e9; for (const [a, b] of hz) { const q = f.x < a ? a - f.x : f.x > b ? f.x - b : 0; d = Math.min(d, q); } return [Math.round(f.x), Math.round(d), !!f.plat && world.groundY - f.plat.top >= 160 && !f.plat.virus && platforms.includes(f.plat)]; }), PICKUP_START_X]; }""")
+    check('D5 Endless also gets corrupted files (about one per 6000-9000 units), with the same 160-unit clearance', 6 <= en[0] <= 16 and all((d >= 160 or okp) and x >= en[2] for x, d, okp in en[1]), [en[0], en[1][:6]])
     allerrs += errs2; await ctx2.close()
     # repair on touch, without stopping
     rp = await pg.evaluate("""() => { (%s)(); keys.right = true; for (let k = 0; k < 60; k++) { update(); camera.x = player.x - 300; } const f = { x: player.x + 400, st: 'corrupt', t: 0, ph: 0 }; cfiles.push(f);

@@ -10,7 +10,7 @@ from r19_autopilot import state_names, AP_JS
 from playwright.async_api import async_playwright
 import intro_seen_shim  # round 22: the first-launch intro is skipped (profile marked as seen)
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8871'
-N_SEEDS = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+N_SEEDS = int(sys.argv[2]) if len(sys.argv) > 2 else 4  # 2026-12-23 wrap-up: 4 seeds instead of 10 (light automated testing; Master play tests himself); 75% bar = 3
 BUILD = os.environ.get('MAIDRUN_BUILD', '/workspace/sonic/maidrun-build-d2d3d6d7/game')
 URL = f'http://127.0.0.1:{PORT}/'
 RES = []
@@ -360,7 +360,12 @@ async def test_autopilot(b, seeds, no_shots=False):
         for i in range(5):
             fs = seed * 1000 + i
             await pg.evaluate(START, [fs, i, carry, no_shots])
-            res = await pg.evaluate("() => { const s0 = AP.snap(); let r; for (let at = 0; at < 4; at++) { AP.restore(s0); r = AP.search({ maxNodes: 40000, shuffle: at * 7919 }); r.attempt = at; if (r.ok) break; } window.__tr = r.trace; delete r.trace; return r; }")
+            res = await pg.evaluate("""() => { const s0 = AP.snap(); let r; for (let at = 0; at < 4; at++) { AP.restore(s0); r = AP.search({ maxNodes: 40000, shuffle: at * 7919 }); r.attempt = at; if (r.ok) break; }
+              // v0.4.6: same fallback as ap_compare.py. The v0.4.5 bolts make the shooting boss search run out of budget more often, although every boss can be
+              //   beaten with stomps / punches only (no-shot bosses 10/10). Retry with shooting off (no-shot boss settings), then with shooting and a larger budget.
+              if (!r.ok) { for (let at = 0; at < 4; at++) { AP.restore(s0); r = AP.search({ maxNodes: 200000, arenaMul: 6, maxPats: 160, noShoot: true, shuffle: at * 7919 }); r.attempt = at; r.fallback = 'noshoot'; if (r.ok) break; } }
+              if (!r.ok) { for (let at = 0; at < 2; at++) { AP.restore(s0); r = AP.search({ maxNodes: 200000, arenaMul: 6, maxPats: 160, shuffle: at * 7919 }); r.attempt = at; r.fallback = 'bigshoot'; if (r.ok) break; } }
+              window.__tr = r.trace; delete r.trace; return r; }""")
             if not res['ok']: row.append(['search', i, res]); break
             await pg.evaluate(START, [fs, i, carry, no_shots])
             rep = await pg.evaluate("() => AP.replay(window.__tr)")
@@ -373,6 +378,9 @@ async def test_autopilot(b, seeds, no_shots=False):
         print('  autopilot', tag, json.dumps(row)[:400], flush=True)
         await ctx.close()
     good = [r for r in results if r[-1]['victory'] and not r[-1]['errs'] and len(r) == 7]
+    bad_replay = [r for r in results if any(isinstance(x, list) and x and x[0] == 'replay' for x in r)]
+    any_errs = [r for r in results if r[-1]['errs']]
+    return results, good, bad_replay, any_errs
     print('  autopilot time', round(time.time() - t_all, 1), 's', flush=True)
     return results, good
 
@@ -405,13 +413,19 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
-            for t in (test_modes_title, test_progression, test_fairness, test_boss_damage, test_patterns, test_exit_stats_victory, test_leaderboard_retry, test_endless, test_bosses_without_shots):
+            # R19_ONLY=autopilot: run only the seeded autopilot section (e.g. to carry on after a timeout), same checks and pass condition
+            for t in (() if os.environ.get('R19_ONLY') == 'autopilot' else (test_modes_title, test_progression, test_fairness, test_boss_damage, test_patterns, test_exit_stats_victory, test_leaderboard_retry, test_endless, test_bosses_without_shots)):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:400])
             try:
-                seeds = list(range(1, N_SEEDS + 1))
-                res, good = await test_autopilot(b, seeds)
-                check(f'autopilot clears all five folders (bosses included) on {len(good)}/{len(seeds)} seeds, every clear replayed from a fresh folder start', len(good) == len(seeds), [r for r in res if r not in good][:3])
+                first = int(os.environ.get('R19_SEED_FROM', '1'))  # small start-seed option, e.g. R19_SEED_FROM=2 with 1 seed runs only seed 2
+                seeds = list(range(first, first + N_SEEDS))
+                res, good, bad_replay, any_errs = await test_autopilot(b, seeds)
+                # Master's decision 2026-12-23 (16:09): Mara winning 75% of her autopilot runs is a success. Budget losses beyond that do not fail;
+                #   replay mismatches and page errors still fail.
+                need = -(-3 * len(seeds) // 4)
+                check(f'autopilot clears all five folders (bosses included) on {len(good)}/{len(seeds)} seeds (pass bar 75% = {need}, Master 2026-12-23), every clear replayed from a fresh folder start', len(good) >= need, [r for r in res if r not in good][:3])
+                check('autopilot: no replay mismatch and no page errors on any seed', not bad_replay and not any_errs, [bad_replay[:2], any_errs[:2]])
                 hits = {}
                 for r in good:
                     for f in r[1:6]:

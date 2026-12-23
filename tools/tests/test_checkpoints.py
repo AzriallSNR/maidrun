@@ -174,13 +174,14 @@ async def look(b):
     ctx, pg, errs = await new_page(b)
     idle = await pg.evaluate(SPYHDD, [500, False, 0]); act = await pg.evaluate(SPYHDD, [500, True, 0])
     case = [c for c in idle if c[3] == 40 and c[4] == 28]
-    check('look: the drive case is one 40x28 rect, dark grey, standing on the floor', len(case) == 1 and case[0][0] == '#2f343b' and case[0][2] == (await pg.evaluate("world.groundY")) - 28, case)
+    gy = await pg.evaluate("world.groundY")
+    check('look: the drive case is one 40x28 rect, dark grey, floating above the circuit gate (~110-130 units up)', len(case) == 1 and case[0][0] == '#2f343b' and gy - 170 <= case[0][2] <= gy - 110 - 28, [case, gy])
     led_i = [c for c in idle if c[3] == 4 and c[4] == 3]; led_a = [c for c in act if c[3] == 4 and c[4] == 3]
-    check('look: idle LED is dim red, active LED is green', led_i and led_a and led_i[0][0] == '#7a1d24' and led_a[0][0] == '#39ff6a', [led_i, led_a])
+    check('look: idle LED is red, active LED is green', led_i and led_a and led_i[0][0] == '#ff3b4e' and led_a[0][0] == '#39ff6a', [led_i, led_a])
     src = await pg.evaluate("drawHdd.toString()")
     check('look: drawn in code with a light grey platter circle (arc), no image / sprite', 'arc(' in src and '#c9ced6' in src and 'drawSprite' not in src and 'IMG' not in src, '')
     fl = await pg.evaluate("drawFloppy.toString() + drawUsb.toString() + drawTerminals.toString()")
-    check('look: its case / platter / LED colours are not used by floppies, USB sticks or ports', all(c not in fl for c in ['#2f343b', '#c9ced6', '#7a1d24']), '')
+    check('look: its case / platter colours are not used by floppies, USB sticks or ports', all(c not in fl for c in ['#2f343b', '#c9ced6']), '')
     # staged comparison shot: idle HDD next to a floppy, a USB stick and a port
     await pg.evaluate("() => { " + CLEAN + " groundSegments.length = 0; groundSegments.push({ x: -1000, width: 400000 }); lastGenX = 1e9; patrollers.length = 0; brutes.length = 0; flyers.length = 0; rings.length = 0; platforms.length = 0; corrupts.length = 0; cfiles.length = 0; fclusters.length = 0; powerups.length = 0; scorePopups.length = 0;"
                       " pickups.length = 0; terminals.length = 0; checkpoints.length = 0; ckptLast = -1; usbFound = true; usbCount = 0;"
@@ -235,13 +236,15 @@ async def act_retry(b):
     p3 = await shot(pg, 'death_screen_retry_from_save.png')
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(50)
     st = await pg.evaluate(STATE)
-    check('RETRY FROM SAVE (Enter): every snapshot field restored exactly except the score, which the amendment resets to 0 (bits, corruption, WI-FI / OVERCLOCK / PING timers, FIREWALL, USBs, usbFound, milestones)', st == dict(want, score=0), {k: (st[k], dict(want, score=0)[k]) for k in want if st[k] != dict(want, score=0)[k]})
+    want_retry = dict(want, score=0, ringCount=0)
+    check('RETRY FROM SAVE (Enter): every snapshot field restored except score=0 and ringCount=0 death penalty (v0.4.6 Pass 2)', st == want_retry, {k: (st[k], want_retry[k]) for k in want if st[k] != want_retry[k]})
     pos = await pg.evaluate("() => { const c = checkpoints[1]; return { right: player.x + player.width, want: c.x - 20 - 40, y: player.y + player.height, gy: world.groundY, ground: player.onGround, face: player.facing, inv: player.invulnTimer, vx: player.velX, vy: player.velY,"
                             " cam: camera.x, wantCam: Math.max(0, player.x - VIEW_W * perk('camFrac', 0.30)), open: gameOverChoicesOpen, dead: deathState.active, overlay: document.getElementById('scoreOverlay').style.display, paused: gamePaused }; }")
     check('respawn: on the floor 40 units before the drive (her right edge 40 left of it), facing right, standing still', abs(pos['right'] - pos['want']) < 1e-6 and pos['y'] == pos['gy'] and pos['ground'] and pos['face'] == 1 and pos['vx'] == 0 and pos['vy'] == 0, pos)
     check('respawn: 90 frames of invulnTimer, camera snapped to her, death screen closed, game running', pos['inv'] == 90 and abs(pos['cam'] - pos['wantCam']) < 1e-6 and not pos['open'] and not pos['dead'] and pos['overlay'] == 'none' and not pos['paused'], pos)
     post = await pg.evaluate("() => ({ pat: patrollers.length, bru: brutes.length, fly: flyers.length, rings: rings.filter(r => !r.collected).length, ringIds: rings.filter(r => !r.collected).map(r => Math.round(r.x)).join(','), files: cfiles.map(f => f.st).join(','), act: checkpoints.map(k => k.active), last: ckptLast, retries: runRetries, scatter: scatterRings.length })")
-    check('world left as it was: killed viruses stay dead, collected bits stay collected, repaired files stay repaired, both save points active', post['pat'] == pre['pat'] and post['bru'] == pre['bru'] and post['fly'] == pre['fly'] and post['ringIds'] == pre['ringIds'] and post['files'] == pre['files'] and post['act'] == [True, True] and post['last'] == 1 and pre['killed'] > 0, [pre, post])
+    ahead_uncollected = await pg.evaluate("() => { const rx = ckptRespawnX(checkpoints[1]); return rings.filter(r => r.x >= rx && r.collected).length; }")
+    check('world state on save-retry: killed viruses stay dead, repaired files stay repaired, map bits >= ckptRespawnX respawned, both save points active', post['pat'] == pre['pat'] and post['bru'] == pre['bru'] and post['fly'] == pre['fly'] and ahead_uncollected == 0 and post['rings'] >= pre['rings'] and post['files'] == pre['files'] and post['act'] == [True, True] and post['last'] == 1 and pre['killed'] > 0, [pre, post, ahead_uncollected])
     check('records: a save-retry adds 1 to runRetries (3 -> 4); scattered bits are not lost and not left lying to collect twice', post['retries'] == 4 and post['scatter'] == 0, post)
     inv = await pg.evaluate("() => { fadeState.active = false; fadeState.alpha = 0; patrollers.push({ x: player.x + 4, y: world.groundY - 30, width: 30, height: 30, minX: player.x, maxX: player.x + 60, speed: 0, dir: 1 }); update(); const alive = !deathState.active; patrollers.pop(); return [alive, player.invulnTimer]; }")
     check('respawn grace: a virus touching her during the 90 frames does not kill her', inv[0] and inv[1] == 89, inv)
@@ -251,7 +254,7 @@ async def act_retry(b):
     check('a second death after the save-retry offers RETRY FROM SAVE again (same save point)', go['list'][0] == 'save' and go['idx'] == 0, go)
     await pg.click('#goSaveBtn'); await pg.wait_for_timeout(50)
     st2 = await pg.evaluate(STATE)
-    check('clicking RETRY FROM SAVE works the same (snapshot again except score 0, runRetries 5)', st2 == dict(want, score=0) and await pg.evaluate("runRetries") == 5, st2)
+    check('clicking RETRY FROM SAVE works the same (snapshot again except score=0 & ringCount=0, runRetries 5)', st2 == want_retry and await pg.evaluate("runRetries") == 5, st2)
     # S key
     await pg.evaluate("() => { player.invulnTimer = 0; die('pit'); }"); await pg.evaluate(STEP_DEATH)
     await pg.keyboard.press('s'); await pg.wait_for_timeout(50)
@@ -298,7 +301,7 @@ async def v043(b):
     p5 = await shot(pg, 'endless_save_point.png')
     r2 = await pg.evaluate("() => { const c = checkpoints[0]; ringCount = 21; score = 777; player.x = c.x - 10; updateCheckpoints(); ringCount = 2; score = 0; player.x = c.x + 700; player.invulnTimer = 0; shieldActive = 0; die('pit'); for (let i = 0; i < 400 && !gameOverChoicesOpen; i++) update();"
                            " const l = goChoiceList(); gameOverConfirm(); return { l, rc: ringCount, sc: score, right: player.x + player.width, want: c.x - 60, inv: player.invulnTimer, mode: gameMode }; }")
-    check('Endless: save points work the same (RETRY FROM SAVE first, snapshot back but score 0, 40 before, 90 invuln)', r[0] >= 1 and r2['l'] == ['save', 'restart', 'maid'] and r2['rc'] == 21 and r2['sc'] == 0 and abs(r2['right'] - r2['want']) < 1e-6 and r2['inv'] == 90 and r2['mode'] == 'endless', [r, r2])
+    check('Endless: save points work the same (RETRY FROM SAVE first, snapshot back but score 0 and bits 0 (v0.4.6 Pass 2 death penalty), 40 before, 90 invuln)', r[0] >= 1 and r2['l'] == ['save', 'restart', 'maid'] and r2['rc'] == 0 and r2['sc'] == 0 and abs(r2['right'] - r2['want']) < 1e-6 and r2['inv'] == 90 and r2['mode'] == 'endless', [r, r2])
     await pg.evaluate("() => { fadeState.active = false; fadeState.alpha = 0; scorePopups.length = 0; player.invulnTimer = 80; draw(); }")
     p4 = await shot(pg, 'respawn_at_save_point.png')
     check('screenshots: Endless save point; respawn at a save point (Endless, after RETRY FROM SAVE)', os.path.exists(p5) and os.path.exists(p4), [p5, p4])

@@ -103,10 +103,11 @@ GEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5
     for (let k = 0; k < segs.length; k++) { const g = segs[k]; if (g.rot || g.bridge) hz.push([g.x, g.x + g.width]); const nx = segs[k + 1]; if (nx && nx.x > g.x + g.width + 0.5 && !g.bridge && !nx.bridge) hz.push([g.x + g.width, nx.x]); }
     for (const e of patrollers.concat(brutes, flyers)) hz.push([Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width)]);
     const dmin = (x) => { let d = 1e9; for (const [a, b] of hz) { const q = x < a ? a - x : x > b ? x - b : 0; d = Math.min(d, q); } return d; };
+    const plainUnder = (p) => { for (let x = p.x; x <= p.x + p.w; x += 5) if (!groundSegments.some(g => !g.rot && !g.bridge && x >= g.x && x <= g.x + g.width)) return false; return true; };
     const solid = (x, hw) => segs.some(g => !g.rot && !g.bridge && !g.arena && x - hw >= g.x && x + hw <= g.x + g.width);
     out.push({ i, n: cfiles.length, lone: cfiles.filter(f => !f.cl || !fclusters.includes(f.cl)).length, bottom: world.groundY - cfileBottom(), lift: CFILE_LIFT,
       cl: fclusters.map(c => ({ icon: c.icon, bad: c.files.filter(q => q.f).length, norm: c.files.filter(q => !q.f).length, badUp: c.files.filter(q => q.f).map(q => q.up), badAt: c.files.filter(q => q.f).every(q => q.f.x === c.x + q.dx),
-        badX: c.files.filter(q => q.f).map(q => q.f.x), sig: c.files.map(q => q.dx + ':' + q.up + ':' + (q.f ? 1 : 0)).join(','), badD: c.files.filter(q => q.f).map(q => Math.round(dmin(q.f.x))), badSolid: c.files.filter(q => q.f).every(q => solid(q.f.x, 20)),
+        plat: !!c.plat, platOk: !c.plat || (world.groundY - c.plat.top >= 160 && c.plat.w >= 180 && !c.plat.virus && !c.plat.port && !c.plat.pickup && plainUnder(c.plat)), badX: c.files.filter(q => q.f).map(q => q.f.x), sig: c.files.map(q => q.dx + ':' + q.up + ':' + (q.f ? 1 : 0)).join(','), badD: c.files.filter(q => q.f).map(q => Math.round(dmin(q.f.x))), badSolid: c.files.filter(q => q.f).every(q => solid(q.f.x, 20)),
         floorNormOk: c.files.filter(q => !q.f && !q.up).every(q => solid(c.x + q.dx, 18) && dmin(c.x + q.dx) >= 30), term: c.files.filter(q => q.f).some(q => terminals.some(t => q.f.x > t.x - 80 && q.f.x < t.x + t.w + 80)), x: c.x })),
       start: LV().pickupStart, len: curFolder().len }); }
   Math.random = real; return out; }"""
@@ -123,12 +124,15 @@ async def a2(b, allerrs):
     check('A2 each cluster has 4 normal files (about 4, as in the mockup)', all(c['norm'] == 4 for c in cls), sorted(set(c['norm'] for c in cls)))
     check('A2 both 1- and 2-corrupted clusters occur', any(c['bad'] == 1 for c in cls) and any(c['bad'] == 2 for c in cls))
     check('A2 every corrupted file stays on the floor (height 0, cfileBottom == ground, CFILE_LIFT 0)', all(u == 0 for c in cls for u in c['badUp']) and all(r['bottom'] == 0 and r['lift'] == 0 for r in g) and all(c['badAt'] for c in cls))
-    check('A2 placement kept: corrupted files on solid floor, >= 160 from any hazard / gap / virus range, clear of terminals', all(c['badSolid'] and min(c['badD']) >= 160 and not c['term'] for c in cls), [c for c in cls if not (c['badSolid'] and min(c['badD']) >= 160 and not c['term'])][:3])
+    # v0.4.6 Pass 2 item 5: clusters may sit on step-2/3 platforms (>= 160 up); the floor rules below apply to the floor clusters (platform ones checked apart)
+    fcls = [c for c in cls if not c['plat']]; pcls = [c for c in cls if c['plat']]
+    check('A2 placement kept: corrupted files on solid floor, >= 160 from any hazard / gap / virus range, clear of terminals', all(c['badSolid'] and min(c['badD']) >= 160 and not c['term'] for c in fcls), [c for c in fcls if not (c['badSolid'] and min(c['badD']) >= 160 and not c['term'])][:3])
     check('A2 placement kept: corrupted files after pickupStart and before the run-up to the arena', all(r['start'] <= x <= r['len'] - 400 - 160 for r in g for c in r['cl'] for x in c['badX']))
-    check('A2 floor normal files are on solid floor, not over a hazard or gap', all(c['floorNormOk'] for c in cls))
+    check('A2 floor normal files are on solid floor, not over a hazard or gap', all(c['floorNormOk'] for c in fcls))
+    check('A2 (v0.4.6 Pass 2) platform clusters occur, on a clean step-2/3 platform >= 160 up and >= 180 wide, solid floor under it, 1 corrupted + 4 normal files', len(pcls) > 0 and all(c['platOk'] and c['bad'] == 1 and c['norm'] == 4 for c in pcls), [len(pcls), [c for c in pcls if not c['platOk']][:2]])
     check('A2 each folder uses its own folder tint icon (desktop..system32)', all(c['icon'] == r['i'] + 1 for r in g for c in r['cl']))
-    sigs = set(c['sig'] for c in cls)
-    check('A2 layouts vary from cluster to cluster', len(sigs) >= len(cls) * 0.9, [len(sigs), len(cls)])
+    sigs = set(c['sig'] for c in fcls)   # v0.4.6 Pass 2: floor layouts are jittered; the compact platform layouts are a fixed set of 3 (x flip), so variety is checked on the floor clusters
+    check('A2 layouts vary from cluster to cluster', len(sigs) >= len(fcls) * 0.9, [len(sigs), len(fcls), len(cls)])
     # drawing: hub height, order (lines behind folder and files), dashed pink for corrupted, solid light blue for normal
     dr = await pg.evaluate("""() => { (%s)(); fclusters.length = 0; const c = makeCluster(player.x + 420, 2, [], 0, 1e9); camera.x = c.x - 640; const s = %s; return { s, gy: world.groundY, cx: c.x }; }""" % (STAGE, SPYDRAW))
     s, gy = dr['s'], dr['gy']
@@ -338,8 +342,8 @@ PGEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F
       virus: patrollers.concat(brutes).filter(e => e.plat === p && e.y + e.height === p.top && e.minX >= p.x && e.maxX <= p.x + p.w).length,
       pickup: pickups.filter(q => q.plat === p).length, port: terminals.filter(t => t.plat === p && t.by === p.top).length,
       flyer: flyers.some(f => f.minX < p.x + p.w && f.maxX + f.width > p.x && false) })),
-      clustersNear: fclusters.filter(c => { const xs = c.files.map(q => c.x + q.dx); const a = Math.min(...xs, c.x - 30) - 20, b = Math.max(...xs, c.x + 30) + 20; return platforms.some(p => p.x < b + 40 && p.x + p.w > a - 40); }).length,
-      cfileUp: cfiles.filter(f => !f.cl).length, nCfiles: cfiles.length }); }
+      clustersNear: fclusters.filter(c => !c.plat).filter(c => { const xs = c.files.map(q => c.x + q.dx); const a = Math.min(...xs, c.x - 30) - 20, b = Math.max(...xs, c.x + 30) + 20; return platforms.some(p => p.x < b + 40 && p.x + p.w > a - 40); }).length,
+      cfileUp: cfiles.filter(f => !f.cl).length, platBad: fclusters.filter(c => c.plat && (world.groundY - c.plat.top < 160 || c.plat.virus || c.plat.port || c.plat.pickup)).length, nCfiles: cfiles.length }); }
   Math.random = real; return out; }"""
 
 async def platbits(b, allerrs):
@@ -374,7 +378,8 @@ async def platbits(b, allerrs):
     nv, npk, npt = sum(1 for p in pl if p['virus']), sum(1 for p in pl if p['pickup']), sum(1 for p in pl if p['port'])
     check('B3 some platforms carry a ground virus that walks the platform (turns at its ends)', nv >= 10, nv)
     check('B3 some platforms carry a floppy / USB stick; ports appear on some once a USB was found', npk >= 5 and npt >= 1, [npk, npt])
-    check('B3 folder-node clusters keep at least 40 from every platform; corrupted files never on platforms (all in floor clusters)', all(r['clustersNear'] == 0 and r['cfileUp'] == 0 and 3 <= r['nCfiles'] <= 5 for r in g), [(r['clustersNear'], r['nCfiles']) for r in g if r['clustersNear'] or not 3 <= r['nCfiles'] <= 5][:5])
+    # v0.4.6 Pass 2 item 5: folder/file clusters may sit on clean step-2/3 platforms (>= 160 up); floor clusters still keep 40 from every platform
+    check('B3 floor folder-node clusters keep at least 40 from every platform; every corrupted file is in a cluster; platform clusters only on clean step-2/3 (>= 160) platforms', all(r['clustersNear'] == 0 and r['cfileUp'] == 0 and r['platBad'] == 0 and 3 <= r['nCfiles'] <= 5 for r in g), [(r['clustersNear'], r['platBad'], r['nCfiles']) for r in g if r['clustersNear'] or r['platBad'] or not 3 <= r['nCfiles'] <= 5][:5])
     # physics
     ph = await pg.evaluate("""() => { const out = {}; const gy = world.groundY; const P = () => { platforms.length = 0; platforms.push({ x: player.x + 120, w: 240, top: gy - 80 }); return platforms[0]; };
         (%s)(); let p = P(); keys.right = true; keys.jumpPressed = true; keys.jump = true; let landed = false;
@@ -418,15 +423,15 @@ async def platbits(b, allerrs):
         let killed = 0; const realKill = killEnemy; killEnemy = (kind, e) => { if (kind !== 'flyer') killed++; return realKill(kind, e); };
         player.x = dx; player.y = gy - 400; for (let k = 0; k < 60; k++) { update(); camera.x = player.x - 288; player.invulnTimer = 99999; } cleanupWorld();
         collectTrackPickup = realCollect; killEnemy = realKill;
-        const n1 = [groundSegments.length, platforms.length, rings.filter(q => q.x < 10000).length + 1, patrollers.length + brutes.length + killed, pickups.length + got, cfiles.length, terminals.length];
+        const n1 = [groundSegments.length, platforms.length, rings.filter(q => q.x < 10000).length, patrollers.length + brutes.length + killed, pickups.length + got, cfiles.length, terminals.length];
         const drop = [Math.round(dx), player.onGround, deathState.active, got, killed];
         player.x = seg.x + seg.width / 2 - player.width / 2; player.y = gy - player.height; player.velY = 0; player.velX = 0; player.onGround = true; keys.left = true;
         //   (placed standing on the floor: dropping her in from 30 above could land on a brute, and the stomp bounce (velY -9) left her airborne, [False, -97, True])
         for (let k = 0; k < 20; k++) { update(); player.invulnTimer = 99999; } keys.left = false;
-        return { n0, n1, drop, back: [player.onGround, Math.round(player.y + player.height - gy), Math.round(camera.x) < 2000], file: [cfiles.includes(f), f.st], ring: rings.includes(r) }; }""" % (CLEAN, CLEAN))
+        return { n0, n1, drop, back: [player.onGround, Math.round(player.y + player.height - gy), Math.round(camera.x) < 2000], file: [cfiles.includes(f), f.st], ring: rings.includes(r) && r.collected }; }""" % (CLEAN, CLEAN))
     check('B3 nothing behind the camera is deleted any more (ground, platforms, bits, viruses, pickups, files, ports all kept)', gb['n0'] == gb['n1'], gb)
     check('B3 moving back left returns to an earlier part of the folder and the ground is still there', gb['back'] == [True, 0, True], gb['back'])
-    check('B3 a repaired file stays repaired and a collected bit stays collected after going back', gb['file'] == [True, 'clean'] and gb['ring'] is False, gb)
+    check('B3 a repaired file stays repaired and a collected bit stays collected after going back (v0.4.6 Pass 2: collected bits stay in the list, marked collected, so RETRY FROM SAVE can respawn them)', gb['file'] == [True, 'clean'] and gb['ring'] is True, gb)
     cy = await pg.evaluate("""() => { %s freshFolderStart(0, null); %s ringCount = 77; folderClear(); continueFromFolderOverlay(); return [folderIdx, ringCount]; }""" % (CLEAN, CLEAN))
     check('keep: bits still carry between folders', cy == [1, 77], cy)
     # screenshots: platform with bits, maid standing on a platform

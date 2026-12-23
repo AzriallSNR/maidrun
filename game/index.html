@@ -1089,7 +1089,15 @@
     //   by Retry folder (retryFolder replays folderEntry). Applies to Endless too. Any pickup path that gives the player a USB must call noteUsbFound()
     //   (the track pickup does; the D5 "repaired corrupted file" USB reward calls it as well).
     let usbFound = false;
+    let usbRampStartX = 0;
+    const PORT_CHANCE_BASE = 0.07, PORT_CHANCE_USB_MIN = 0.10, PORT_CHANCE_USB_MAX = 0.35, PORT_CHANCE_USB_STEP = 0.05, PORT_CHANCE_USB_DIST = 1000;
     function noteUsbFound() { usbFound = true; }
+    function portChanceAt(segX) {
+      if (usbCount <= 0) return PORT_CHANCE_BASE;
+      const origin = Math.max(lastTerminalX, usbRampStartX);
+      const dist = Math.max(0, segX - origin);
+      return Math.min(PORT_CHANCE_USB_MAX, PORT_CHANCE_USB_MIN + (dist / PORT_CHANCE_USB_DIST) * PORT_CHANCE_USB_STEP);
+    }
     let trackFeaturesOn = true;                                        // generation switch (tests)
     function bridgeFrame(seg) { const f = (worldClockMs / (1000 / 60) + seg.bridge.phase) % BRIDGE_PERIOD; return f < 0 ? f + BRIDGE_PERIOD : f; }
     function bridgeState(seg) { const f = bridgeFrame(seg); return f < BRIDGE_SOLID ? 'solid' : f < BRIDGE_SOLID + BRIDGE_WARN ? 'warn' : 'gone'; }
@@ -1099,8 +1107,8 @@
       if (!trackFeaturesOn) return null;
       if (featCooldown > 0) { featCooldown--; return 'calm'; }
       if (folderFinale(segX, segW)) return null;          // round 19: quiet run-up to the boss arena
-      if (segX >= LV().termStart && segW >= 360 && (Math.random() < 0.07 || segX - lastTerminalX > LV().termEvery)) {
-        lastTerminalX = segX;                              // the terminal slot is used up either way: a skipped terminal is NOT queued for later
+      if (segX >= LV().termStart && segW >= 360 && (Math.random() < portChanceAt(segX) || segX - lastTerminalX > LV().termEvery)) {
+        lastTerminalX = segX; usbRampStartX = Math.max(usbRampStartX, segX);   // v0.4.6 Pass 2: reset USB port ramp when a port spawns
         featCooldown = 1;
         // D6: no USB found yet this run -> no port here (skipped, not queued). The slot stays a quiet 'calm' stretch exactly where the port would have been,
         // so virus / trap density and pacing are the same as in v0.3.9 and the player still gets the normal breather (and the usual chance of a floppy / USB lying about).
@@ -1190,7 +1198,7 @@
     const CFILE_LIFT = 0;                 // gap between the ground and the bottom of the 40-unit file (0 = on the floor, as in v0.4.0)
     const CFILE_DROP_DX = 14;             // C3: the reward lands this far ahead of the file's centre (still over the file's own floor)
     const CFILE_DROP_VY = -4.5, CFILE_DROP_G = 0.35;   // C3: short pop up, then falls back to the floor
-    function cfileBottom() { return world.groundY - CFILE_LIFT; }
+    function cfileBottom(f) { return (f && f.by !== undefined ? f.by : world.groundY) - CFILE_LIFT; }
     const CFILE_ENDLESS_EVERY = 6000;     // Endless has no folders: about one file every 6000-9000 units after the opening stretch
     let cfiles = [], cfileRewards = [], cfilesPlaced = false, cfileNextX = 0;
     function cfileSpotOk(x, hz, lo, hi) {
@@ -1202,7 +1210,7 @@
       if (checkpoints.some(k => ckptGap(k.x - CKPT_W / 2, k.x + CKPT_W / 2, x - CFILE_DRAW / 2, x + CFILE_DRAW / 2) < PICKUP_CLEAR)) return false;   // v0.4.4 (Endless)
       return !cfiles.some(f => Math.abs(f.x - x) < 400);
     }
-    function addCfile(x) { const f = { x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }; cfiles.push(f); return f; }
+    function addCfile(x, plat) { const f = { x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }; if (plat) { f.plat = plat; f.by = plat.top; } cfiles.push(f); return f; }
 
     // ------------------------------------------------------------------
     // v0.4.2 A2 folder-node clusters (T2 mockup v2, approved by Master 2026-12-16).
@@ -1232,6 +1240,13 @@
       [[-132, 0], [-74, 66], [-30, 158], [48, 0], [96, 116], [140, 0]],
       [[-118, 0], [-80, 0], [-50, 124], [52, 132], [100, 70], [136, 0]]
     ];
+    // v0.4.6 Pass 2: compact 5-file layouts (1 corrupted + 4 normal) for higher platforms (step-2 / step-3, >= 160 above floor, width >= 180)
+    const NODE_PLAT_MIN_RISE = 160, NODE_PLAT_MIN_W = 180;
+    const NODE_PLAT_LAYOUTS = [
+      [[-50, 0], [-64, 58], [-54, 134], [56, 62], [52, 0]],
+      [[-52, 0], [-60, 64], [52, 136], [62, 58], [44, 0]],
+      [[-46, 0], [-62, 60], [-48, 138], [58, 66], [46, 0]],
+    ];
     let fclusters = [];
     function nodeFloorOk(x, hz) {        // a normal file on the floor: on solid ground, not over a hazard / gap, not on a terminal
       if (!groundSegments.some(sg => !sg.bridge && !sg.rot && !sg.arena && x - 18 >= sg.x && x + 18 <= sg.x + sg.width)) return false;
@@ -1258,6 +1273,53 @@
       fclusters.push(c);
       return c;
     }
+    // v0.4.6 Pass 2 fix: a save point keeps every platform 200 away, removing whole platform groups when it has to (v0.4.4). A group that
+    //   carries a folder/file cluster must never be removed (corrupted files near checkpoints are never removed or converted), so no cluster goes
+    //   on a platform group that a save point could still have to remove: in folders the two saves (len/3, 2len/3) search +-600 and keep 200
+    //   from platforms; in Endless the same around every 6000-unit slot not placed yet.
+    function platGroupInSaveWindow(p) {
+      const g = (p.group && p.group.steps) || [p];
+      const gl = Math.min(...g.map(q => q.x)), gr = Math.max(...g.map(q => q.x + q.w));
+      const reach = CKPT_SEARCH + CKPT_PLAT_CLEAR + CKPT_W / 2 + 10;
+      const hits = (t) => gr > t - reach && gl < t + reach;
+      if (inFolders()) { const len = curFolder().len; for (let i = 1; i <= CKPT_PER_FOLDER; i++) if (hits(Math.round(len * i / (CKPT_PER_FOLDER + 1)))) return true; return false; }
+      for (let t = ckptNextX; t - reach < gr; t += CKPT_ENDLESS_EVERY) if (hits(t)) return true;
+      return false;
+    }
+    function platFileOk(p, lo, hi) {
+      if (!p || world.groundY - p.top < NODE_PLAT_MIN_RISE || p.w < NODE_PLAT_MIN_W) return false;
+      if (p.virus || p.port || p.pickup || p.cluster) return false;
+      if (p.x < lo || p.x + p.w > hi) return false;
+      const hx = Math.round(p.x + p.w / 2);
+      if (fclusters.some(c => Math.abs(c.x - hx) < NODE_CLUSTER_GAP)) return false;
+      if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, p.x, p.x + p.w) < CKPT_PLAT_CLEAR)) return false;   // v0.4.6: 200, like every platform near a save point
+      if (platGroupInSaveWindow(p)) return false;
+      if (flyers.some(fl => fl.maxX + fl.width > p.x - 20 && fl.minX < p.x + p.w + 20 && fl.baseY < p.top + PLAT_THICK && fl.baseY + fl.height > p.top - 100)) return false;
+      if (cfiles.some(f => Math.abs(f.x - hx) < 400)) return false;
+      return true;
+    }
+    function makePlatCluster(p, lo, hi) {
+      if (!platFileOk(p, lo, hi)) return null;
+      const hx = Math.round(p.x + p.w / 2);
+      const L = NODE_PLAT_LAYOUTS[Math.floor(Math.random() * NODE_PLAT_LAYOUTS.length)];
+      const flip = Math.random() < 0.5 ? -1 : 1;
+      const maxDx = Math.floor(p.w / 2 - 22);
+      const slots = L.map(([dx, up]) => ({
+        dx: Math.max(-maxDx, Math.min(maxDx, Math.round(flip * dx))),
+        up: up ? Math.max(56, Math.round(up)) : 0,
+      }));
+      const cand = slots.filter(sl => !sl.up && hx + sl.dx - CFILE_DRAW / 2 >= p.x + 12 && hx + sl.dx + CFILE_DROP_DX + 18 <= p.x + p.w - 8 && !cfiles.some(f => Math.abs(f.x - (hx + sl.dx)) < 400));
+      if (!cand.length) return null;
+      const badSlot = cand[Math.floor(Math.random() * cand.length)];
+      const c = { x: hx, by: p.top, plat: p, icon: inFolders() ? 1 + Math.max(0, Math.min(folderIdx, FOLDERS.length - 1)) : 0, files: [] };
+      for (const sl of slots) {
+        if (sl === badSlot) { const f = addCfile(hx + sl.dx, p); f.cl = c; c.files.push({ dx: sl.dx, up: 0, f }); }
+        else c.files.push({ dx: sl.dx, up: sl.up, f: null });
+      }
+      p.cluster = true;
+      fclusters.push(c);
+      return c;
+    }
     function placeFolderFiles() {
       cfilesPlaced = true;
       const hz = hazardSpans(), lo = LV().pickupStart, hi = curFolder().len - 400 - CFILE_CLEAR;
@@ -1265,10 +1327,24 @@
       const n = CFILE_MIN + Math.floor(Math.random() * (CFILE_MAX - CFILE_MIN + 1));
       const ks = []; for (let left = n; left > 0;) { const k = left >= 2 && Math.random() < 0.5 ? 2 : 1; ks.push(k); left -= k; }   // clusters of 1 or 2
       const band = (hi - lo) / ks.length;
+      let platPlaced = 0;
       for (let i = 0; i < ks.length; i++) {             // spread: one try-band per cluster
-        for (let t = 0; t < 80; t++) { const hx = Math.round(lo + band * (i + Math.random())); if (makeCluster(hx, ks[i], hz, lo, hi)) break; }
+        const blo = lo + band * i, bhi = lo + band * (i + 1);
+        let done = false;
+        if (ks[i] === 1 && platPlaced < 2 && (platPlaced === 0 || Math.random() < 0.4)) {
+          const pcands = platforms.filter(p => p.x >= blo && p.x + p.w <= bhi && platFileOk(p, lo, hi));
+          if (pcands.length) {
+            const pick = pcands[Math.floor(Math.random() * pcands.length)];
+            if (makePlatCluster(pick, lo, hi)) { platPlaced++; done = true; }
+          }
+        }
+        if (!done) for (let t = 0; t < 80; t++) { const hx = Math.round(blo + Math.random() * band); if (makeCluster(hx, ks[i], hz, lo, hi)) break; }
       }
       for (let t = 0; t < 600 && cfiles.length < n; t++) {   // a band with no safe floor: try anywhere (late tries split a 2 into 1s)
+        if (platPlaced === 0 && t === 0) {
+          const pcands = platforms.filter(p => platFileOk(p, lo, hi));
+          if (pcands.length && makePlatCluster(pcands[Math.floor(Math.random() * pcands.length)], lo, hi)) { platPlaced++; continue; }
+        }
         const k = n - cfiles.length >= 2 && t < 300 ? 2 : 1;
         makeCluster(Math.round(lo + Math.random() * (hi - lo)), k, hz, lo, hi);
       }
@@ -1277,6 +1353,10 @@
     function placeEndlessFiles() {
       if (lastGenX < cfileNextX + 1500) return;          // wait until the hazards around the candidate stretch (cluster included) exist
       const hz = hazardSpans(); let k = Math.random() < 0.5 ? 2 : 1, c = null;
+      if (k === 1 && Math.random() < 0.45) {
+        const pcands = platforms.filter(p => p.x >= cfileNextX && p.x + p.w <= cfileNextX + 1300 && platFileOk(p, cfileNextX, cfileNextX + 1300));
+        if (pcands.length) c = makePlatCluster(pcands[Math.floor(Math.random() * pcands.length)], cfileNextX, cfileNextX + 1300);
+      }
       for (let t = 0; t < 60 && !c; t++) c = makeCluster(Math.round(cfileNextX + 150 + Math.random() * 1000), k, hz, cfileNextX, cfileNextX + 1300);
       if (!c && k === 2) { k = 1; for (let t = 0; t < 60 && !c; t++) c = makeCluster(Math.round(cfileNextX + 150 + Math.random() * 1000), 1, hz, cfileNextX, cfileNextX + 1300); }
       // same number of corrupted files per distance as v0.4.1; a stretch with no room (hazards, platforms) is retried 1000 further on
@@ -1287,12 +1367,13 @@
       const gy = world.groundY;
       for (const c of fclusters) {
         if (c.x - 220 > camera.x + VIEW_W || c.x + 220 < camera.x) continue;
-        const fy = gy - NODE_FOLDER_BOTTOM - NODE_FOLDER_SOLID, px = c.x, py = fy + NODE_PORT_Y;
+        const by = c.by !== undefined ? c.by : gy;
+        const fy = by - NODE_FOLDER_BOTTOM - NODE_FOLDER_SOLID, px = c.x, py = fy + NODE_PORT_Y;
         // node lines first, so they sit behind the folder and every file
         ctx.save(); ctx.lineCap = 'round';
         for (const n of c.files) {
           const bad = !!n.f && n.f.st !== 'clean';          // a repaired file's line turns into a normal one
-          const cx = c.x + n.dx, cy = n.f ? cfileBottom() - CFILE_DRAW * 0.45 : gy - n.up - NODE_FILE_SOLID + NODE_FILE * 0.55;
+          const cx = c.x + n.dx, cy = n.f ? cfileBottom(n.f) - CFILE_DRAW * 0.45 : by - n.up - NODE_FILE_SOLID + NODE_FILE * 0.55;
           ctx.setLineDash(bad ? [7, 7] : []);
           ctx.globalAlpha = 0.3; ctx.strokeStyle = bad ? '#ff7ab0' : '#96beff'; ctx.lineWidth = bad ? 5 : 4;
           ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, cy); ctx.stroke();
@@ -1301,7 +1382,7 @@
         }
         ctx.restore();
         drawSprite(ctx, 'fileNodes', [c.icon * 128, 0, 128, 128], c.x - NODE_FOLDER / 2, fy, NODE_FOLDER, NODE_FOLDER);
-        for (const n of c.files) if (!n.f) drawSprite(ctx, 'fileNodes', [NODE_FILE_CELL * 128, 0, 128, 128], c.x + n.dx - NODE_FILE / 2, gy - n.up - NODE_FILE_SOLID, NODE_FILE, NODE_FILE);
+        for (const n of c.files) if (!n.f) drawSprite(ctx, 'fileNodes', [NODE_FILE_CELL * 128, 0, 128, 128], c.x + n.dx - NODE_FILE / 2, by - n.up - NODE_FILE_SOLID, NODE_FILE, NODE_FILE);
       }
     }
 
@@ -1323,23 +1404,26 @@
       wipe = { f, side }; f.wipe = true;
       holdWipe();
     }
-    function holdWipe() {                 // pin her beside the file, on the ground, still
+    function holdWipe() {                 // pin her beside the file, on its floor/platform top, still
+      const wby = wipe.f.by !== undefined ? wipe.f.by : world.groundY;
       const cx = wipe.f.x - wipe.side * (WIPE_FILE_CX - WIPE_MAID_CX) * WIPE_SCALE;
-      player.x = cx - player.width / 2; player.y = world.groundY - player.height;
+      player.x = cx - player.width / 2; player.y = wby - player.height;
       player.velX = 0; player.velY = 0; player.onGround = true; player.facing = wipe.side;
       keys.jumpPressed = false; keys.attackPressed = false;
     }
     function endWipe() { if (wipe) wipe.f.wipe = false; wipe = null; }
     function wipeCell() { return Math.min(WIPE_N - 1, Math.floor(wipe.f.t * WIPE_N / perk('repairFrames', CFILE_REPAIR_FRAMES))); }   // v0.4.5: 16 cells spread over this character's repair (84; Lyra 69)
     function drawWipe() {
+      const wby = wipe.f.by !== undefined ? wipe.f.by : world.groundY;
       const s = WIPE_SCALE, dw = WIPE_FW * s, dh = WIPE_FH * s;
       const dx = wipe.side > 0 ? wipe.f.x - WIPE_FILE_CX * s : wipe.f.x - (WIPE_FW - WIPE_FILE_CX) * s;
-      drawSprite(ctx, 'wipe_' + curMaid().id, [wipeCell() * WIPE_FW, 0, WIPE_FW, WIPE_FH], dx, world.groundY - dh, dw, dh, wipe.side < 0);
+      drawSprite(ctx, 'wipe_' + curMaid().id, [wipeCell() * WIPE_FW, 0, WIPE_FW, WIPE_FH], dx, wby - dh, dw, dh, wipe.side < 0);
     }
     function updateCorruptedFiles() {
       const gy = world.groundY;
-      const fb = cfileBottom(), ft = fb - CFILE_DRAW;
       for (const f of cfiles) {
+        const fby = f.by !== undefined ? f.by : gy;
+        const fb = cfileBottom(f), ft = fb - CFILE_DRAW;
         if (f.st === 'corrupt') {
           const hw = CFILE_DRAW * 0.4;
           // touch: the file's middle 80 % in x; in y the v0.4.0 test (her feet below the file's top + 4), also bounded by the file's bottom
@@ -1355,10 +1439,10 @@
           const type = kind === 'floppy' ? POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)] : null;
           score += CFILE_SCORE;
           scorePopups.push({ x: f.x, y: ft - 18, text: '+' + CFILE_SCORE + ' REPAIRED', timer: 50, dy: -1, color: '#2ee59d' });
-          // C3: the reward drops out of the file. Rest height matches the track pickups (floppy centre 16, USB centre 32 above the floor).
-          //   (D6: no noteUsbFound() here any more; collectTrackPickup() calls it when she actually picks the stick up.)
-          cfileRewards.push({ kind, type, x: f.x, y: ft + CFILE_DRAW / 2, vx: CFILE_DROP_DX / 24, vy: CFILE_DROP_VY, t: 0, landed: false,
-            restY: gy - (kind === 'usb' ? 32 : 16), restX: f.x + CFILE_DROP_DX, w: kind === 'usb' ? 34 : 22, h: kind === 'usb' ? 16 : 22, wiped });
+          // C3 / v0.4.6 Pass 2: the reward drops out of the file and rests on the file's surface (f.by or floor).
+          const dropX = f.plat ? Math.min(f.plat.x + f.plat.w - 18, f.x + CFILE_DROP_DX) : f.x + CFILE_DROP_DX;
+          cfileRewards.push({ kind, type, x: f.x, y: ft + CFILE_DRAW / 2, vx: (dropX - f.x) / 24, vy: CFILE_DROP_VY, t: 0, landed: false,
+            restY: fby - (kind === 'usb' ? 32 : 16), restX: dropX, w: kind === 'usb' ? 34 : 22, h: kind === 'usb' ? 16 : 22, wiped });
         }
       }
       // C3: the reward is NOT pulled to her (no fly-in, no WI-FI pull). It pops up, falls back beside the file and stays.
@@ -1388,9 +1472,10 @@
         let fr = 7;
         if (f.st === 'corrupt') fr = (Math.floor(tm / 100) + f.ph) % 3;                      // 10 fps glitch loop
         else if (f.st === 'repair') fr = 3 + Math.min(3, Math.floor(f.t / (perk('repairFrames', CFILE_REPAIR_FRAMES) / 4)));   // C4: 4 cells over 1.4 s (21 frames each)
-        // red floor glow under a corrupted file
-        if (f.st === 'corrupt') { ctx.globalAlpha = 0.18 + 0.08 * Math.sin(tm / 160 + f.x); ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.ellipse(f.x, gy - 2, 22, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-        drawSprite(ctx, 'cfile', [fr * 128, 0, 128, 128], f.x - CFILE_DRAW / 2, cfileBottom() - CFILE_DRAW, CFILE_DRAW, CFILE_DRAW);
+        // red glow under a corrupted file (grounded to platform top or floor)
+        const fby = f.by !== undefined ? f.by : gy;
+        if (f.st === 'corrupt') { ctx.globalAlpha = 0.18 + 0.08 * Math.sin(tm / 160 + f.x); ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.ellipse(f.x, fby - 2, 22, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+        drawSprite(ctx, 'cfile', [fr * 128, 0, 128, 128], f.x - CFILE_DRAW / 2, cfileBottom(f) - CFILE_DRAW, CFILE_DRAW, CFILE_DRAW);
       }
       for (const r of cfileRewards) {                     // C3: lying rewards glow like track pickups so they read as "pick me up"
         if (r.x > camera.x + VIEW_W + 40 || r.x < camera.x - 40) continue;
@@ -1522,7 +1607,8 @@
         collectPowerup({ type: p.type });
         scorePopups.push({ x: p.x, y: p.y - 16, text: PU_INFO[p.type].label, timer: 40, dy: -1.2, color: PU_INFO[p.type].col });
       } else if (usbCount < USB_MAX) {
-        usbCount++; SFX.menuBlip();
+        const wasZero = usbCount === 0;
+        usbCount++; if (wasZero) usbRampStartX = Math.max(player.x, lastTerminalX); SFX.menuBlip();
         scorePopups.push({ x: p.x, y: p.y - 14, text: 'USB ' + usbCount + '/' + USB_MAX, timer: 40, dy: -1.2, color: '#9fe8ff' });
       } else {
         score += 50; SFX.menuBlip();
@@ -1636,7 +1722,7 @@
     const CKPT_PER_FOLDER = 2, CKPT_ENDLESS_EVERY = 6000, CKPT_SEARCH = 600, CKPT_STEP = 5;
     const CKPT_PLAT_CLEAR = 200;       // v0.4.4 platforms: no step within 200 of a save point (edge to edge), so it is never blocked or hidden
     let ckptIgnorePlat = false;
-    const CKPT_W = 40, CKPT_H = 28, CKPT_SPIN_FRAMES = 30, CKPT_RESPAWN_BACK = 40, CKPT_INVULN = 90;
+    const CKPT_W = 40, CKPT_H = 28, CKPT_GATE_H = 120, CKPT_SPIN_FRAMES = 30, CKPT_RESPAWN_BACK = 40, CKPT_INVULN = 90;
     let checkpoints = [], ckptLast = -1, ckptSeq = 0, ckptsPlaced = false;
     function ckptGap(a, b, l, r) { return r < a ? a - r : l > b ? l - b : 0; }            // edge-to-edge gap between [a, b] and [l, r] (0 = overlap)
     function ckptRespawnX(k) { return k.x - CKPT_W / 2 - CKPT_RESPAWN_BACK - player.width; }   // player.x (left edge) on RETRY FROM SAVE
@@ -1751,7 +1837,7 @@
         if (k2) {
           const a = k2.x - CKPT_W / 2, b = k2.x + CKPT_W / 2, gone = new Set();
           for (const p of platforms) if (ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR) gone.add(p.group);
-          for (const g of gone) removePlatGroup(g);
+          for (const g of gone) if (!g.steps.some(p => p.cluster)) removePlatGroup(g);
           ckptFit(k2.x);                                  // a virus that walked the removed platform is back on the floor: same clearance
           return k2;
         }
@@ -1812,25 +1898,69 @@
     }
     function ckptSnapshot() {
       return { x: player.x, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), score, corruption, corruptDrain,
-               magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, shieldActive, usbCount, usbFound, folderIdx, maid: curMaid().id, mode: gameMode };
+               magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, shieldActive, usbCount, usbFound, usbRampStartX, folderIdx, maid: curMaid().id, mode: gameMode };
     }
     function activateCkpt(k) {
       k.active = true; k.spin = CKPT_SPIN_FRAMES; k.snap = ckptSnapshot(); k.order = ++ckptSeq;
       ckptLast = checkpoints.indexOf(k);
       SFX.save();
-      scorePopups.push({ x: k.x, y: world.groundY - CKPT_H - 18, text: 'SAVED', timer: 50, dy: -0.9, color: '#39ff9c' });
+      scorePopups.push({ x: k.x, y: world.groundY - CKPT_GATE_H - CKPT_H - 14, text: 'SAVED', timer: 50, dy: -0.9, color: '#39ff9c' });
     }
     function updateCheckpoints() {
       const gy = world.groundY;
       for (const k of checkpoints) {
         if (k.spin > 0) k.spin--;
         if (k.active) continue;                          // once active it stays active; touching it again does nothing
-        if (player.x + player.width > k.x - CKPT_W / 2 && player.x < k.x + CKPT_W / 2 && player.y + player.height > gy - CKPT_H && player.y < gy) activateCkpt(k);
+        if (player.x + player.width > k.x - CKPT_W / 2 && player.x < k.x + CKPT_W / 2 && player.y + player.height > gy - CKPT_GATE_H - CKPT_H && player.y < gy) activateCkpt(k);
       }
     }
-    function drawHdd(cx, by, active, spin) {             // 40x28 hard drive standing on the floor at by: dark grey case, light grey platter, LED
-      const w = CKPT_W, h = CKPT_H, x = Math.round(cx - w / 2), y = by - h;
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + 2, by - 2, w, 3);                  // contact shadow
+    function drawHdd(cx, by, active, spin) {             // v0.4.6 Pass 2: floating 40x28 HDD hovering above a vertical PCB circuit gate/archway
+      const gateTop = by - CKPT_GATE_H;
+      const beamCol = active ? '#39ff6a' : '#ff3b4e';
+      const pulse = 0.5 + 0.5 * Math.sin(worldClockMs / 220 + cx);
+      const lx = Math.round(cx - 22), rx = Math.round(cx + 18);
+      // 1. Vertical data beam / gate column (from floor up to arch header)
+      ctx.save();
+      ctx.globalAlpha = active ? 0.16 + 0.08 * pulse : 0.12 + 0.08 * pulse;
+      ctx.fillStyle = beamCol;
+      ctx.fillRect(Math.round(cx - 14), gateTop + 6, 28, CKPT_GATE_H - 8);
+      ctx.globalAlpha = active ? 0.85 : 0.7;
+      ctx.strokeStyle = beamCol;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -(worldClockMs / 35);
+      ctx.beginPath(); ctx.moveTo(cx, by - 3); ctx.lineTo(cx, gateTop + 5); ctx.stroke();
+      ctx.setLineDash([]);
+      // Floor emitter glow strip
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = beamCol;
+      ctx.fillRect(Math.round(cx - 14), by - 3, 28, 3);
+      ctx.restore();
+      // 2. PCB circuit archway pylons & floor base pads
+      ctx.fillStyle = '#0c2a1d'; ctx.fillRect(lx, gateTop + 4, 4, CKPT_GATE_H - 6); ctx.fillRect(rx, gateTop + 4, 4, CKPT_GATE_H - 6);
+      ctx.fillStyle = '#1b6b47'; ctx.fillRect(lx + 1, gateTop + 5, 2, CKPT_GATE_H - 8); ctx.fillRect(rx + 1, gateTop + 5, 2, CKPT_GATE_H - 8);
+      ctx.fillStyle = '#c9b57a'; ctx.fillRect(lx, gateTop + 4, 1, CKPT_GATE_H - 6); ctx.fillRect(rx + 3, gateTop + 4, 1, CKPT_GATE_H - 6);
+      // Gold via ticks up both pylons
+      ctx.fillStyle = '#d9b14f';
+      for (let vy = by - 18; vy > gateTop + 10; vy -= 20) {
+        ctx.fillRect(lx + 1, vy, 2, 3); ctx.fillRect(rx + 1, vy, 2, 3);
+      }
+      // Floor base feet
+      ctx.fillStyle = '#1f252d'; ctx.fillRect(lx - 3, by - 6, 10, 6); ctx.fillRect(rx - 3, by - 6, 10, 6);
+      ctx.fillStyle = '#d9b14f'; ctx.fillRect(lx - 1, by - 5, 6, 2); ctx.fillRect(rx - 1, by - 5, 6, 2);
+      // Arch header connecting the pylons
+      ctx.fillStyle = '#133d2a'; ctx.fillRect(lx - 1, gateTop, 46, 6);
+      ctx.fillStyle = '#25875b'; ctx.fillRect(lx, gateTop + 1, 44, 2);
+      ctx.fillStyle = '#d9b14f'; ctx.fillRect(lx + 2, gateTop + 2, 4, 2); ctx.fillRect(rx - 2, gateTop + 2, 4, 2);
+      ctx.fillStyle = beamCol; ctx.fillRect(Math.round(cx - 5), gateTop + 2, 10, 2);
+      // 3. Floating 40x28 HDD hovering above the archway
+      const bob = Math.round(Math.sin(worldClockMs / 320 + cx) * 2.5);
+      const hddBy = gateTop - 4 + bob;
+      const w = CKPT_W, h = CKPT_H, x = Math.round(cx - w / 2), y = hddBy - h;
+      // Hover tether glow between arch header and HDD
+      ctx.globalAlpha = 0.35 + 0.15 * pulse; ctx.fillStyle = beamCol;
+      ctx.fillRect(Math.round(cx - 10), hddBy, 20, Math.max(2, gateTop - hddBy + 1));
+      ctx.globalAlpha = 1;
       ctx.fillStyle = '#2f343b'; ctx.fillRect(x, y, w, h);                                   // case
       ctx.fillStyle = '#4a515b'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h);         // bevel
       ctx.fillStyle = '#1c1f24'; ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x + w - 2, y, 2, h);
@@ -1844,8 +1974,8 @@
       ctx.fillStyle = '#3b4048'; ctx.beginPath(); ctx.arc(pcx, pcy, 2.5, 0, Math.PI * 2); ctx.fill();       // spindle
       ctx.strokeStyle = '#9aa2ad'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + w - 6, y + 5); ctx.lineTo(pcx + 4, pcy + 3); ctx.stroke();   // read arm
       ctx.fillStyle = '#9aa2ad'; ctx.fillRect(x + w - 8, y + 3, 4, 4);
-      const led = active ? '#39ff6a' : '#7a1d24';                                              // idle: dim red; active: green
-      if (active) { ctx.globalAlpha = 0.35; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(x + w - 6, y + h - 6, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+      const led = active ? '#39ff6a' : '#ff3b4e';                                              // idle: red; active: green
+      ctx.globalAlpha = active ? 0.4 : 0.25; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(x + w - 6, y + h - 6, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
       ctx.fillStyle = led; ctx.fillRect(x + w - 8, y + h - 8, 4, 3);
     }
     function drawCheckpoints() {
@@ -1865,16 +1995,18 @@
       deathState.active = false; deathState.pieces = []; deathState.digits = [];
       pendingScore = 0; lastRun = null;
       runRetries++;                                      // counts like Retry folder
-      ringCount = s.ringCount; bitsTotal = s.bitsTotal; bitEra = s.bitEra; milestoneLog = s.milestoneLog.slice(); score = 0;   // v0.4.4 amendment: any retry resets the score
+      ringCount = 0; bitsTotal = s.bitsTotal; bitEra = s.bitEra; milestoneLog = s.milestoneLog.slice(); score = 0;   // v0.4.6 Pass 2: 0 bits death penalty + score 0 on retry
       corruption = s.corruption; corruptDrain = s.corruptDrain;
       magnetTimer = s.magnetTimer; speedBoostTimer = s.speedBoostTimer; pingTimer = s.pingTimer; pingJumpUsed = s.pingJumpUsed; shieldActive = s.shieldActive;
-      usbCount = s.usbCount; usbFound = s.usbFound;
-      scatterRings = []; burstBits = []; pingRings = []; streak = 0; streakPopTimer = 0;   // the scattered bits are not lost (the count comes from the save) and can't be taken twice
+      usbCount = s.usbCount; usbFound = s.usbFound; usbRampStartX = s.usbRampStartX || 0;
+      scatterRings = []; burstBits = []; pingRings = []; streak = 0; streakPopTimer = 0;
       if (arenaLocked) {                                 // died in the boss arena: she is back outside it, so the fight starts again when she walks in
         arenaLocked = false; exitOpen = false; boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = [];
         patrollers = patrollers.filter(e => !e.boss);
       }
-      player.x = ckptRespawnX(k); player.y = world.groundY - player.height; player.velX = 0; player.velY = 0;
+      const rx = ckptRespawnX(k);
+      for (const r of rings) if (r.x >= rx) r.collected = false;   // v0.4.6 Pass 2: respawn map bits at or ahead of respawn point
+      player.x = rx; player.y = world.groundY - player.height; player.velX = 0; player.velY = 0;
       player.onGround = true; player.facing = 1; player.glowTimer = 0; player.hurtTimer = 0; player.invulnTimer = CKPT_INVULN; prevOnGround = true;
       camera.x = Math.max(0, player.x - VIEW_W * perk('camFrac', 0.30)); camera.stretch = 1;   // camera snaps to her
       fadeState.active = true; fadeState.phase = 'in'; fadeState.alpha = 1; fadeState.rate = RESTART_FADE_RATE;
@@ -2030,7 +2162,7 @@
       fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
-      corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
+      corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
       lastGenX = Math.max(0, seedX - 200);
     }
@@ -2173,6 +2305,7 @@
         if (p.virus || !trackFeaturesOn || segX < LV().pickupStart) continue;
         if (usbFound && segX >= LV().termStart && Math.random() < PLAT_PORT_CHANCE && !terminals.some(t => Math.abs(t.x - sx) < 1500)) {
           terminals.push({ x: Math.round(sx + sw / 2 - 20), w: 40, h: 64, by: top, pending: true, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null, plat: p });
+          usbRampStartX = Math.max(usbRampStartX, sx);
           p.port = true; continue;
         }
         if (Math.random() < PLAT_PICKUP_CHANCE) {
@@ -2200,21 +2333,89 @@
     //   the underside of the slab (p.top + PLAT_THICK) down to the ground line. Built from the floor's own pre-rendered PCB tiles, placed on
     //   the floor's 240-unit tile grid so the traces line up with the floor below: solder mask, copper traces, gold pads / vias, chips.
     //   v0.4.4 A1: the 64-row tile is stacked (native size, never stretched) and cropped at the ground line. Green or red with the floor (pcbRedAt), full opacity, deterministic (no time or random input). Behind the floor, never solid.
+    const WALL_CHIP_MARGIN = 6;
     function drawSupportBoard(p, gy) {
       pcbEnsure();
       const y0 = p.top + PLAT_THICK, h = gy - y0, w = p.w;
       if (h <= 0 || w <= 0) return;
-      const k = pcbRedAt(p.x + w / 2);
+      const k = pcbRedAt(p.x + w / 2), busy = PCB.busy, t = PCB.clock;
+      const m = WALL_CHIP_MARGIN;
+      // Also keep chips clear of any stair-step wall drawn on top of this wall
+      let visL = p.x + m, visR = p.x + w - m;
+      const myIdx = platforms.indexOf(p);
+      if (myIdx >= 0) {
+        for (let qi = myIdx + 1; qi < platforms.length; qi++) {
+          const q = platforms[qi];
+          if (q.top + PLAT_THICK < gy && q.x < p.x + w && q.x + q.w > p.x) {
+            if (q.x > p.x && q.x < p.x + w) visR = Math.min(visR, q.x - m);
+            if (q.x + q.w > p.x && q.x + q.w < p.x + w) visL = Math.max(visL, q.x + q.w + m);
+          }
+        }
+      }
       ctx.save();
       ctx.beginPath(); ctx.rect(p.x, y0, w, h); ctx.clip();
-      // v0.4.4 A1 (Master 2026-12-17): never stretched. The floor tile is drawn at its native size (PCB_TW x PCB_TH) and stacked top to
-      //   bottom from the underside of the slab; the clip crops the last copy at the floor line. No scaling on either axis.
+      // v0.4.6 Pass 2: native-size tiled circuit board (no stretching), chips drawn ONLY when full bounding box fits cleanly inside wall bounds,
+      //   plus the same animated pulsing circuit nodes (LEDs + trace pulses) as the main floor.
       const put = (img, tx, ty, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(img, tx, ty, PCB_TW, PCB_TH); ctx.globalAlpha = 1; };
-      for (let ty = y0; ty < gy; ty += PCB_TH) {
+      let row = 0;
+      for (let ty = y0; ty < gy; ty += PCB_TH, row++) {
+        const drawnChips = [];
         for (let i = Math.floor(p.x / PCB_TW); i * PCB_TW < p.x + w; i++) {
-          const v = pcbVariantAt(i), tx = i * PCB_TW;
-          if (k < 0.995) put(PCB.green[v], tx, ty, 1);
-          if (k > 0.005) put(PCB.red[v], tx, ty, k);
+          const v = pcbVariantAt(i), tx = i * PCB_TW, lay = PCB.layouts[v];
+          if (k < 0.995) put(PCB.wallG[v], tx, ty, 1);
+          if (k > 0.005) put(PCB.wallR[v], tx, ty, k);
+          if (busy > 0.02) {
+            ctx.globalCompositeOperation = 'lighter';
+            if (k < 0.995) put(PCB.glowG[v], tx, ty, busy * 0.6 * (1 - k));
+            if (k > 0.005) put(PCB.glowR[v], tx, ty, busy * 0.6 * k);
+            ctx.globalCompositeOperation = 'source-over';
+          }
+          // Draw IC chips/processors only where their full bounding box fits inside the wall bounds with inner margin
+          const skippedChipLed = new Set();
+          for (const part of lay.parts) {
+            if (part.t !== 'chip') continue;
+            const cx0 = tx + part.x - 1, cx1 = tx + part.x + part.w + 1, cy0 = ty + 19, cy1 = ty + 51;
+            if (cx0 >= visL && cx1 <= visR && cy0 >= y0 + 2 && cy1 <= gy - m) {
+              ctx.save(); ctx.translate(tx, ty); pcbDrawPart(ctx, part); ctx.restore();
+              drawnChips.push([cx0, cx1]);
+            } else {
+              skippedChipLed.add((part.x + part.w - 6) + ',' + 25.5);
+            }
+          }
+          // Animated pulsing circuit LEDs (same heartbeat/busy flicker as main floor)
+          for (let j = 0; j < lay.leds.length; j++) {
+            const [lx, ly, c] = lay.leds[j];
+            if (skippedChipLed.has(lx + ',' + ly)) continue;
+            const wx = tx + lx, wy = ty + ly;
+            if (wx < p.x + 4 || wx + 3 > p.x + w - 4 || wy < y0 + 3 || wy + 3 > gy - 3) continue;
+            const fast = busy > 0.05;
+            const on = skyHash(i * 13 + j + row * 37, Math.floor(t / (fast ? 50 : 650)) + j * 977) < (fast ? 0.35 + 0.6 * busy : 0.45);
+            ctx.fillStyle = on ? (c ? '#ffc04d' : '#7dff9a') : '#1d2a1c'; ctx.fillRect(wx, wy, 2.6, 1.8);
+            if (on) {
+              ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fast ? 0.35 + 0.55 * busy : 0.3;
+              ctx.drawImage(PCB.dots[c ? 4 : 0], wx - 3.7, wy - 4.1, 10, 10);
+              ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+            }
+          }
+        }
+        // Animated light pulses running along the support wall's copper trace lanes (matching drawPcbPulses on the main floor)
+        if (PCB.pulses.length) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const chipHit = (x, lane) => (lane === 1 || lane === 2) && drawnChips.some(c => x >= c[0] && x <= c[1]);
+          for (const pl of PCB.pulses) {
+            const px = pl.x;
+            if (px < p.x + 4 || px > p.x + w - 4) continue;
+            const py = ty + pcbLaneY(px, pl.lane);
+            if (py < y0 + 3 || py > gy - 3 || chipHit(px, pl.lane)) continue;
+            const dot = PCB.dots[Math.round(pcbRedAt(px) * 4)];
+            const a = Math.min(1, pl.pow * Math.min(1, pl.life / 20, (pl.max - pl.life) / 6 + 0.25));
+            const s = pl.kick ? 11 : 8, ttx = px - pl.dir * s * 0.7;
+            if (ttx >= p.x + 4 && ttx <= p.x + w - 4 && !chipHit(ttx, pl.lane)) {
+              ctx.globalAlpha = a * 0.55; ctx.drawImage(dot, ttx - s, ty + pcbLaneY(ttx, pl.lane) - s * 0.3, s * 2, s * 0.6);
+            }
+            ctx.globalAlpha = a; ctx.drawImage(dot, px - s / 2, py - s / 2, s, s);
+          }
+          ctx.restore();
         }
       }
       // darker board edges down the left and right ends, FR4 edge line, and a thin shadow under the slab
@@ -2348,7 +2549,7 @@
       //   stay collected); killed viruses were already removed when killed; repaired files keep their state. Only the short-lived
       //   effects below are trimmed. resetWorld() still clears everything for a new folder / run.
       const killX = camera.x - 600;
-      rings = rings.filter(r => !r.collected);
+      // v0.4.6 Pass 2: keep collected map bits in rings so saveRetry() can respawn bits at or ahead of ckptRespawnX(k)
       scatterRings = scatterRings.filter(s => s.alpha > 0 && s.x > killX);
       trailParticles = trailParticles.filter(p => p.alpha > 0);
     }
@@ -4191,7 +4392,7 @@
     };
     const PCB_CHIP_LABELS = ['MR-32', '8051', 'NE555', '74HC04', 'MAID-OS', 'BIOS', 'SYS-32', 'ATM328', 'RAM 4K', 'KRNL'];
     const PCB_BANDS = ['#1b1b1b', '#7a3b10', '#d42a1e', '#ff8a1f', '#f2d02b', '#2e9b57', '#2b5bd7', '#8e44ad', '#8a8a8a', '#f5f5f5'];
-    const PCB = { S: 0, layouts: null, green: [], red: [], glowG: [], glowR: [], dots: [], pulses: [], rings: [], spans: [], busy: 0, hold: 0, clean: 0, clock: 0, lastPerf: null, kicks: 0 };
+    const PCB = { S: 0, layouts: null, green: [], red: [], wallG: [], wallR: [], glowG: [], glowR: [], dots: [], pulses: [], rings: [], spans: [], busy: 0, hold: 0, clean: 0, clock: 0, lastPerf: null, kicks: 0 };
     function pcbRng(seed) {
       let a = seed >>> 0;
       return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -4330,7 +4531,7 @@
         g.fillStyle = '#1d2a1c'; g.fillRect(x + w - 6, 25.5, 2.6, 1.8);
       }
     }
-    function pcbRenderTile(lay, pal, S, glow) {
+    function pcbRenderTile(lay, pal, S, glow, noChips) {
       const cv = document.createElement('canvas'); cv.width = Math.ceil(PCB_TW * S); cv.height = Math.ceil(PCB_TH * S);
       const g = cv.getContext('2d'); g.scale(S, S); g.lineCap = 'round'; g.lineJoin = 'round';
       const path = (pts, dy) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1] + (dy || 0)); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1] + (dy || 0)); };
@@ -4362,7 +4563,7 @@
       g.lineCap = 'round';
       for (const st of lay.stubs) { g.strokeStyle = '#b9762f'; g.lineWidth = 1.8; path(st); g.stroke(); g.strokeStyle = '#eeb06a'; g.lineWidth = 0.5; path(st, -0.5); g.stroke(); }
       for (const [x, y] of lay.vias) { g.fillStyle = '#d9b14f'; g.beginPath(); g.arc(x, y, 1.9, 0, 6.283); g.fill(); g.fillStyle = '#07140d'; g.beginPath(); g.arc(x, y, 0.8, 0, 6.283); g.fill(); }
-      for (const p of lay.parts) pcbDrawPart(g, p);
+      for (const p of lay.parts) if (!noChips || p.t !== 'chip') pcbDrawPart(g, p);
       g.fillStyle = pal.silk; g.globalAlpha = 0.75; g.font = 'bold 4.2px monospace'; g.textBaseline = 'middle'; g.textAlign = 'left';
       for (const lb of lay.labels) g.fillText(lb[2], lb[0], lb[1] + 0.3);
       g.globalAlpha = 1;
@@ -4379,6 +4580,7 @@
       if (PCB.S === S) return;
       const L = pcbLayouts(); PCB.S = S;
       PCB.green = L.map(l => pcbRenderTile(l, PCB_PAL.green, S, false)); PCB.red = L.map(l => pcbRenderTile(l, PCB_PAL.red, S, false));
+      PCB.wallG = L.map(l => pcbRenderTile(l, PCB_PAL.green, S, false, true)); PCB.wallR = L.map(l => pcbRenderTile(l, PCB_PAL.red, S, false, true));
       PCB.glowG = L.map(l => pcbRenderTile(l, PCB_PAL.green, S, true)); PCB.glowR = L.map(l => pcbRenderTile(l, PCB_PAL.red, S, true));
       PCB.dots = [0, 0.25, 0.5, 0.75, 1].map(k => pcbDot(pcbMix(PCB_PAL.green.glow, PCB_PAL.red.glow, k)));
     }

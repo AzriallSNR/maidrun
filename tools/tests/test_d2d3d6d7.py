@@ -212,7 +212,9 @@ async def test_d3(b, P0):
     # tunnelling: a narrow gap of 30 units must not be skipped at 25 units per step, wherever in the step the bolt lands
     tun = await pg.evaluate("""() => { let miss = 0, tot = 0; for (let off = 0; off < 25; off++) { (%s)(); const gy = world.groundY; const hand = handPos();
         const e = { x: hand.x + 300 + off, y: hand.y - 15, width: 30, height: 30, minX: 0, maxX: 99999, speed: 0, dir: 1 }; patrollers.push(e); player.facing = 1;
-        fireHomingRing(); for (let n = 0; n < 40; n++) { update(); player.invulnTimer = 99999; } tot++; if (patrollers.includes(e)) miss++; }
+        // v0.4.5 bolts: the target is ~300 ahead, past AIM_SURE 150, so a shot gets a random aim error; this check is about tunnelling, so it uses the centre roll (no error), like the D3 curving check
+        const as0 = aimSpread; aimSpread = (d, roll) => as0(d, 0.5);
+        fireHomingRing(); for (let n = 0; n < 40; n++) { update(); player.invulnTimer = 99999; } tot++; if (patrollers.includes(e)) miss++; aimSpread = as0; }
         return [miss, tot, segHitsRect(0, 0, 100, 0, 40, -5, 10, 10), segHitsRect(0, 0, 100, 0, 40, 5, 10, 10), segHitsRect(0, 0, 30, 0, 40, -5, 10, 10)]; }""" % STAGE)
     check('D3 swept hit test: a 30-wide virus is hit at every possible sub-step phase (0 of 25 missed), segHitsRect passes through / misses / stops short correctly', tun[0] == 0 and tun[2] is True and tun[3] is False and tun[4] is False, tun)
     bs = await pg.evaluate("""() => { %s freshFolderStart(4, null); const gy = world.groundY; player.x = arenaX + 320; player.y = gy - player.height; player.invulnTimer = 99999;
