@@ -105,7 +105,7 @@ GEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5
     const dmin = (x) => { let d = 1e9; for (const [a, b] of hz) { const q = x < a ? a - x : x > b ? x - b : 0; d = Math.min(d, q); } return d; };
     const plainUnder = (p) => { for (let x = p.x; x <= p.x + p.w; x += 5) if (!groundSegments.some(g => !g.rot && !g.bridge && x >= g.x && x <= g.x + g.width)) return false; return true; };
     const solid = (x, hw) => segs.some(g => !g.rot && !g.bridge && !g.arena && x - hw >= g.x && x + hw <= g.x + g.width);
-    out.push({ i, n: cfiles.length, lone: cfiles.filter(f => !f.cl || !fclusters.includes(f.cl)).length, bottom: world.groundY - cfileBottom(), lift: CFILE_LIFT,
+    out.push({ i, n: cfiles.filter(f => !f.fanExtra).length, lone: cfiles.filter(f => !f.fanExtra && (!f.cl || !fclusters.includes(f.cl))).length, bottom: world.groundY - cfileBottom(), lift: CFILE_LIFT,
       cl: fclusters.map(c => ({ icon: c.icon, bad: c.files.filter(q => q.f).length, norm: c.files.filter(q => !q.f).length, badUp: c.files.filter(q => q.f).map(q => q.up), badAt: c.files.filter(q => q.f).every(q => q.f.x === c.x + q.dx),
         plat: !!c.plat, platOk: !c.plat || (world.groundY - c.plat.top >= 160 && c.plat.w >= 180 && !c.plat.virus && !c.plat.port && !c.plat.pickup && plainUnder(c.plat)), badX: c.files.filter(q => q.f).map(q => q.f.x), sig: c.files.map(q => q.dx + ':' + q.up + ':' + (q.f ? 1 : 0)).join(','), badD: c.files.filter(q => q.f).map(q => Math.round(dmin(q.f.x))), badSolid: c.files.filter(q => q.f).every(q => solid(q.f.x, 20)),
         floorNormOk: c.files.filter(q => !q.f && !q.up).every(q => solid(c.x + q.dx, 18) && dmin(c.x + q.dx) >= 30), term: c.files.filter(q => q.f).some(q => terminals.some(t => q.f.x > t.x - 80 && q.f.x < t.x + t.w + 80)), x: c.x })),
@@ -158,7 +158,7 @@ async def a2(b, allerrs):
     # endless
     ctx, pg, errs = await new_page(b, 'endless')
     en = await pg.evaluate("""() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 90000; cx += 500) { camera.x = cx; generateWorld(); }
-        return { n: cfiles.length, cl: fclusters.map(c => [c.icon, c.files.filter(q => q.f).length, c.files.filter(q => !q.f).length]), lone: cfiles.filter(f => !f.cl).length }; }""")
+        const ordCf = cfiles.filter(f => !f.fanExtra); return { n: ordCf.length, cl: fclusters.map(c => [c.icon, c.files.filter(q => q.f).length, c.files.filter(q => !q.f).length]), lone: ordCf.filter(f => !f.cl).length }; }""")
     check('A2 Endless gets the same clusters with the plain folder.png icon (1-2 corrupted + 4 normal each)', en['cl'] and all(c[0] == 0 and c[1] in (1, 2) and c[2] == 4 for c in en['cl']) and en['lone'] == 0 and 5 <= en['n'] <= 18, en)
     allerrs += errs; await ctx.close()
 
@@ -334,7 +334,7 @@ PGEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F
   const real = Math.random, out = [];
   for (let i = 0; i < 5; i++) for (let s = 1; s <= n; s++) { Math.random = mul(s * 3571 + i * 17); folderIdx = i; resetWorld(0); usbFound = (s % 2 === 0); bitEra = 0; trackFeaturesOn = true; lastGenX = 0; generateWorld();
     const gy = world.groundY, segs = groundSegments.slice().sort((a, b) => a.x - b.x), safeEnd = segs.length > 2 ? segs[2].x + segs[2].width : 0;
-    out.push({ i, plats: platforms.map(p => ({ x: p.x, w: p.w, rise: gy - p.top,
+    out.push({ i, plats: platforms.filter(p => !p.fan).map(p => ({ x: p.x, w: p.w, rise: gy - p.top,
       solid: (() => { for (let x = p.x; x <= p.x + p.w; x += 5) if (!segs.some(g => !g.rot && !g.bridge && !g.arena && x >= g.x && x <= g.x + g.width)) return false; return true; })(),   // v0.4.4: continuous plain floor (a stair step may reach over the next, gap-free segment)
       below: platforms.some(q => q !== p && Math.abs(q.top - (p.top + 80)) < 0.01 && Math.abs(Math.abs(q.x - p.x) - 120) < 0.01),   // v0.4.4 stairs: the step below this one (A1: before it going up, after it on an UP-DOWN going down)
       safe: p.x < safeEnd, arena: !!arenaX && p.x + p.w > arenaX - 1,
@@ -343,7 +343,7 @@ PGEN = """(args) => { const [n] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F
       pickup: pickups.filter(q => q.plat === p).length, port: terminals.filter(t => t.plat === p && t.by === p.top).length,
       flyer: flyers.some(f => f.minX < p.x + p.w && f.maxX + f.width > p.x && false) })),
       clustersNear: fclusters.filter(c => !c.plat).filter(c => { const xs = c.files.map(q => c.x + q.dx); const a = Math.min(...xs, c.x - 30) - 20, b = Math.max(...xs, c.x + 30) + 20; return platforms.some(p => p.x < b + 40 && p.x + p.w > a - 40); }).length,
-      cfileUp: cfiles.filter(f => !f.cl).length, platBad: fclusters.filter(c => c.plat && (world.groundY - c.plat.top < 160 || c.plat.virus || c.plat.port || c.plat.pickup)).length, nCfiles: cfiles.length }); }
+      cfileUp: cfiles.filter(f => !f.fanExtra && !f.cl).length, platBad: fclusters.filter(c => c.plat && (world.groundY - c.plat.top < 160 || c.plat.virus || c.plat.port || c.plat.pickup)).length, nCfiles: cfiles.filter(f => !f.fanExtra).length }); }
   Math.random = real; return out; }"""
 
 async def platbits(b, allerrs):
@@ -501,7 +501,7 @@ async def platbits(b, allerrs):
     check('B3 support: the full board is not solid, running along the floor passes through it', bd['run'][0] is False and bd['run'][1] is True, bd['run'])
     allerrs += errs; await ctx.close()
     ctx, pg, errs = await new_page(b, mode='endless')
-    en = await pg.evaluate("() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 60000; cx += 500) { camera.x = cx; generateWorld(); cleanupWorld(); } return [platforms.length, platforms.every(p => world.groundY - p.top === 80 || platforms.some(q => q.top === p.top + 80 && Math.abs(q.x - p.x) === 120)), groundSegments[0].x, rings.some(r => r.x < 2000)]; }")   # v0.4.4: stair steps 160 / 240 have the step below
+    en = await pg.evaluate("() => { resetWorld(0); trackFeaturesOn = true; lastGenX = 0; for (let cx = 0; cx < 60000; cx += 500) { camera.x = cx; generateWorld(); cleanupWorld(); } const ordP = platforms.filter(p => !p.fan); return [ordP.length, ordP.every(p => world.groundY - p.top === 80 || ordP.some(q => q.top === p.top + 80 && Math.abs(q.x - p.x) === 120)), groundSegments[0].x, rings.some(r => r.x < 2000)]; }")   # v0.4.4: stair steps 160 / 240 have the step below
     check('B3 Endless gets platforms too, and its ground behind the camera is kept (first segment still at 0)', en[0] >= 10 and en[1] and en[2] == 0 and en[3], en)
     allerrs += errs; await ctx.close()
 

@@ -124,7 +124,7 @@ async def rates(b):
     check('constants: PLAT_CHANCE 0.55, stairs 0.30, 3rd step 0.33, rise 80, +120 forward, spacing 160, max 3 steps, 200 from save points', k == [0.55, 0.30, 0.33, 80, 120, 160, 3, 200], k)
     k2 = await pg.evaluate("[PLAT_SHAPE_UP, PLAT_SHAPE_UPDOWN, PLAT_SHAPE_DROP, PLAT_DROP_GAP_MIN, PLAT_DROP_GAP_MAX]")
     check('constants (A1): shapes UP 0.40 / UP-DOWN 0.35 / DROP 0.25, drop gap 80-140', k2 == [0.40, 0.35, 0.25, 80, 140], k2)
-    tot = {'slots': 0, 'groups': 0, 'stairs': 0, 'stairs3': 0, 'up': 0, 'updown': 0, 'drop': 0, 'removed': 0, 'removedStairs': 0, 'removedStairs3': 0, 'removed_up': 0, 'removed_updown': 0, 'removed_drop': 0}; wsh = {'up': 0, 'updown': 0, 'drop': 0}; wg = ws = w3 = 0; agg = {}; files_bad = []; near = 0; cfup = 0; ckbad = []; maxh = 0
+    tot = {'slots': 0, 'groups': 0, 'stairs': 0, 'stairs3': 0, 'up': 0, 'updown': 0, 'drop': 0, 'removed': 0, 'removedStairs': 0, 'removedStairs3': 0, 'removed_up': 0, 'removed_updown': 0, 'removed_drop': 0, 'removedFans': 0, 'removedFansStairs': 0, 'removedFansStairs3': 0, 'removedFans_up': 0, 'removedFans_updown': 0, 'removedFans_drop': 0}; wsh = {'up': 0, 'updown': 0, 'drop': 0}; wg = ws = w3 = 0; agg = {}; files_bad = []; near = 0; cfup = 0; ckbad = []; maxh = 0
     for i in range(5):
         for s in range(200):
             await pg.evaluate(SEED, 31000 + i * 1000 + s)
@@ -159,12 +159,12 @@ async def rates(b):
     print('INFO shapes generator', {kk: tot[kk] for kk in ('up', 'updown', 'drop')}, [round(m, 4) for m in mix], 'world', wsh, flush=True)
     check('shape mix (A1): UP / UP-DOWN / DROP per stair within +-0.05 of 0.40 / 0.35 / 0.25', abs(mix[0] - 0.40) <= 0.05 and abs(mix[1] - 0.35) <= 0.05 and abs(mix[2] - 0.25) <= 0.05 and sum(tot[kk] for kk in ('up', 'updown', 'drop')) == tot['stairs'], [round(m, 4) for m in mix])
     check('shape mix (A1): shapes re-derived from the worlds = the generator minus groups removed for save points (exact), and Endless has all three',
-          all(wsh[kk] == tot[kk] - tot['removed_' + kk] for kk in wsh) and all(etot[kk] > 0 for kk in ('up', 'updown', 'drop')), [wsh, {kk: etot[kk] for kk in wsh}, {kk: tot['removed_' + kk] for kk in wsh}])
+          all(wsh[kk] == tot[kk] - tot['removed_' + kk] - tot['removedFans_' + kk] for kk in wsh) and all(etot[kk] > 0 for kk in ('up', 'updown', 'drop')), [wsh, {kk: etot[kk] for kk in wsh}, {kk: tot['removed_' + kk] for kk in wsh}])
     egr = etot['groups'] / max(1, etot['slots'])
     check('rate: Endless alone also has groups per slot 0.55 +- 0.03 and stairs', abs(egr - 0.55) <= 0.03 and etot['stairs'] > 0 and etot['stairs3'] > 0, [round(egr, 4), etot])
     # re-derived from the world (save points may remove a few whole groups, so the world counts may be slightly lower than the generator's)
     check('world: groups / stairs / 3-step stairs found in the generated worlds = the generator minus the whole groups removed for save points (exact)',
-          wg == tot['groups'] - tot['removed'] and ws == tot['stairs'] - tot['removedStairs'] and w3 == tot['stairs3'] - tot['removedStairs3'] and tot['removed'] <= tot['groups'] * 0.10, [wg, ws, w3, tot])
+          wg == tot['groups'] - tot['removed'] - tot.get('removedFans', 0) and ws == tot['stairs'] - tot['removedStairs'] - tot.get('removedFansStairs', 0) and w3 == tot['stairs3'] - tot['removedStairs3'] - tot.get('removedFansStairs3', 0) and tot['removed'] <= tot['groups'] * 0.03 and tot.get('removedFans', 0) <= 1020 * 4, [wg, ws, w3, tot])
     for key, name in [('above240', 'zero platforms above 240'), ('rise', 'zero pieces more than 80 above the piece she reaches them from (UP, UP-DOWN and DROP)'), ('orphan', 'zero orphan platforms (every piece is reached from the floor via the 80-high up steps of its group)'),
                       ('fourSteps', 'never a 4th step'), ('dx', 'every step (up or down) is +120 forward of the one before it (overlapping it)'),
                       ('downBeforeTop', 'a lower piece only ever comes after the top step (down steps / landings are reached from above)'),

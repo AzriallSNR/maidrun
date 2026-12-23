@@ -1341,6 +1341,7 @@
       if (terminals.some(t => x > t.x - 80 && x < t.x + t.w + 80)) return false;
       if (pickups.some(p => Math.abs(p.x - x) < 60)) return false;
       if (checkpoints.some(k => ckptGap(k.x - CKPT_W / 2, k.x + CKPT_W / 2, x - CFILE_DRAW / 2, x + CFILE_DRAW / 2) < PICKUP_CLEAR)) return false;   // v0.4.4 (Endless)
+      if (fanReserved.some(r => x >= r.a - 230 && x <= r.b + 230)) return false;   // v0.4.8: keep floor clusters (incl. normal files) >= 40 from reserved fan platforms
       return !cfiles.some(f => Math.abs(f.x - x) < 400);
     }
     function addCfile(x, plat) { const f = { x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }; if (plat) { f.plat = plat; f.by = plat.top; } cfiles.push(f); return f; }
@@ -2380,7 +2381,7 @@
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       ducts = []; ductSlotNext = DUCT_ENDLESS_EVERY; ductsDone = false; if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0;   // v0.4.7 ducts + slide
-      fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
+      fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
       lastGenX = Math.max(0, seedX - 200);
@@ -2491,6 +2492,7 @@
       if (inFolders() && folderFinale(segX, segW)) return;           // quiet run-up to the boss arena (the arena itself is never generated here)
       const lo = Math.max(segX + PLAT_EDGE, platLastEnd + PLAT_SPACING), hi = segX + segW - PLAT_EDGE;   // spacing from the end of the last step
       if (lo + PLAT_MIN_W > hi) return;                               // not a slot: no room after the previous group
+      if (fanReserved.some(r => ckptGap(lo, hi, r.a, r.b) < FAN_STAIR_CLEAR + 10)) return;   // v0.4.8: keep ordinary platforms & stairs clear of reserved fan platforms without biasing PLAT_CHANCE / PLAT_STAIR_CHANCE
       platStats.slots++;
       if (Math.random() >= PLAT_CHANCE) return;
       const w = Math.round(PLAT_MIN_W + Math.random() * (Math.min(PLAT_MAX_W, hi - lo) - PLAT_MIN_W));
@@ -2504,6 +2506,7 @@
       }
       // a stair never reaches the run-up: the segment under its last piece must not be a run-up segment (conservative: a full segment clear)
       if (inFolders()) while (n > 1 && platShapeEnd(x, w, n, shape, dropGap) + PLAT_EDGE + MAX_SEGMENT + 400 > curFolder().len) n--;
+      while (n > 1 && fanReserved.some(r => ckptGap(x, platShapeEnd(x, w, n, shape, dropGap), r.a, r.b) < FAN_STAIR_CLEAR + 10)) n--;   // v0.4.8: 700-unit stair clearance from reserved fan platforms
       if (n < 2) shape = 'single';
       const wUse = shape === 'updown' ? Math.min(w, (2 * n - 2) * PLAT_STAIR_DX) : w;   // a pyramid's wide first step never runs under its last (80) down step
       const pieces = platShapeSteps(x, wUse, n, shape, dropGap);
@@ -2538,8 +2541,14 @@
       pickups = pickups.filter(q => q.plat || !q.pending || q.x < x - 20 || q.x > end + 20);
       if (end > segX + segW) platShadowEnd = end;
     }
-    function removePlatGroup(g) {                         // v0.4.4: a whole group goes (never an upper step alone); its virus goes back to the floor
-      platStats.removed = (platStats.removed || 0) + 1; if (g.n > 1) { platStats.removedStairs = (platStats.removedStairs || 0) + 1; platStats['removed_' + g.shape] = (platStats['removed_' + g.shape] || 0) + 1; } if (g.n > 2) platStats.removedStairs3 = (platStats.removedStairs3 || 0) + 1;   // (counts only; test_platforms)
+    function removePlatGroup(g, forFan) {                 // v0.4.4: a whole group goes (never an upper step alone); its virus goes back to the floor
+      if (forFan) {
+        platStats.removedFans = (platStats.removedFans || 0) + 1;
+        if (g.n > 1) { platStats.removedFansStairs = (platStats.removedFansStairs || 0) + 1; platStats['removedFans_' + g.shape] = (platStats['removedFans_' + g.shape] || 0) + 1; }
+        if (g.n > 2) platStats.removedFansStairs3 = (platStats.removedFansStairs3 || 0) + 1;
+      } else {
+        platStats.removed = (platStats.removed || 0) + 1; if (g.n > 1) { platStats.removedStairs = (platStats.removedStairs || 0) + 1; platStats['removed_' + g.shape] = (platStats['removed_' + g.shape] || 0) + 1; } if (g.n > 2) platStats.removedStairs3 = (platStats.removedStairs3 || 0) + 1;   // (counts only; test_platforms)
+      }
       for (const p of g.steps) {
         rings = rings.filter(r => !p.rings.includes(r));
         pickups = pickups.filter(q => q.plat !== p);
@@ -2821,7 +2830,42 @@
     const FAN_FLOOR_PAD = 300, FAN_CLEAR = 250, FAN_CKPT_CLEAR = 200, FAN_STAIR_CLEAR = 700;
     const FAN_ENDLESS_EVERY = 6000, FAN_BITS = 8;
     let fans = [], fanSlotNext = FAN_ENDLESS_EVERY, fansDone = false, fanFlight = false;
+    let fansEnabled = true, fanReserved = [], fanReserveNext = FAN_ENDLESS_EVERY, fanSeed = 0;
     let fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };
+    function pickReservedFanC(lo, hi, avoidTargets, slot) {
+      const cands = [];
+      for (let c = Math.ceil(lo / 20) * 20; c <= hi; c += 20) {
+        const a = c - FAN_PLAT_PRE, b = c + FAN_PLAT_POST;
+        if (avoidTargets.some(t => c >= t - 1400 && c <= t + 950)) continue;
+        if (fanReserved.some(r => ckptGap(a, b, r.a, r.b) < FAN_CLEAR + 100)) continue;
+        cands.push(c);
+      }
+      if (!cands.length) return null;
+      return cands[Math.floor(fanHash(fanSeed ^ Math.imul(slot, 2654435761), 97) * cands.length)];
+    }
+    function reserveFolderFans() {
+      if (!fansEnabled || !inFolders() || fanReserved.length) return;
+      const len = curFolder().len, mid = len / 2;
+      const avoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
+      const c1 = pickReservedFanC(3400, mid - 300, avoid, folderIdx * 10 + 1);
+      if (c1 !== null) fanReserved.push({ c: c1, a: c1 - FAN_PLAT_PRE, b: c1 + FAN_PLAT_POST, spanA: c1 - FAN_FLOOR_PAD, spanB: c1 + FAN_PLAT_POST + FAN_FLOOR_PAD, placed: false });
+      const c2 = pickReservedFanC(mid + 300, len - 400 - FAN_PLAT_POST - 100, avoid, folderIdx * 10 + 2);
+      if (c2 !== null) fanReserved.push({ c: c2, a: c2 - FAN_PLAT_PRE, b: c2 + FAN_PLAT_POST, spanA: c2 - FAN_FLOOR_PAD, spanB: c2 + FAN_PLAT_POST + FAN_FLOOR_PAD, placed: false });
+    }
+    function reserveEndlessFansTo(maxX) {
+      if (!fansEnabled || inFolders() || lastGenX > camera.x + 50000) return;
+      while (fanReserveNext - 3000 <= maxX) {
+        const slot = fanReserveNext; fanReserveNext += FAN_ENDLESS_EVERY;
+        const lo = Math.max(3500, slot - 2400), hi = slot + 2400;
+        const k0 = Math.max(1, Math.floor((lo - 1500) / CKPT_ENDLESS_EVERY));
+        const k1 = Math.ceil((hi + 1500) / CKPT_ENDLESS_EVERY);
+        const avoid = []; for (let k = k0; k <= k1; k++) avoid.push(k * CKPT_ENDLESS_EVERY);
+        const c = pickReservedFanC(lo, hi, avoid, slot);
+        if (c !== null) fanReserved.push({ c, a: c - FAN_PLAT_PRE, b: c + FAN_PLAT_POST, spanA: c - FAN_FLOOR_PAD, spanB: c + FAN_PLAT_POST + FAN_FLOOR_PAD, placed: false });
+      }
+    }
+    function inReservedFanSpan(l, r) { return fanReserved.some(fn => l < fn.spanB && r > fn.spanA); }
+    function fanPtInSpan(x, pad) { return fanReserved.some(fn => x >= fn.spanA - pad && x <= fn.spanB + pad); }
 
     function fanHash(x, salt) {
       let h = (Math.imul(Math.floor(x) | 0, 0x27d4eb2d) ^ Math.imul(salt | 0, 0x165667b1)) | 0;
@@ -2862,7 +2906,7 @@
     function removeFanPlatGroup(g, fanSpanA, fanSpanB) {
       const displaced = cfiles.filter(f => f.plat && g.steps.includes(f.plat));
       fclusters = fclusters.filter(c => !c.plat || !g.steps.includes(c.plat));
-      removePlatGroup(g);
+      removePlatGroup(g, true);
       for (const f of displaced) {
         f.plat = null; delete f.by;
         fanRelocateCfile(f, fanSpanA, fanSpanB);
@@ -2886,6 +2930,7 @@
             if (inAnyFanSpan(pL, pR)) continue;
             if (checkpoints.some(k => ckptGap(pL, pR, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < PICKUP_CLEAR)) continue;
             if (cfiles.some(cf => !cf.plat && ckptGap(pL, pR, cf.x - CFILE_DRAW / 2, cf.x + CFILE_DRAW / 2) < CFILE_CLEAR + 30)) continue;
+            if (corrupts.some(cr => ckptGap(pL, pR + w, cr.x, cr.x + cr.w) < 160)) continue;
             const d = Math.abs(tx - origX);
             if (d < bestD) { bestD = d; best = { x: tx, minX: pL, maxX: pR }; }
           }
@@ -3012,11 +3057,22 @@
     function placeFolderFans() {
       if (fansDone) return;
       fansDone = true;
+      if (!fansEnabled) return;
       const before = countOrdPlats();
       fanStats.groupsBefore = before.groups; fanStats.platsBefore = before.plats;
       const len = curFolder().len, mid = len / 2;
-      placeFanIn(1200, mid - 10, folderIdx * 100 + 1);
-      placeFanIn(mid, len - 400 - FAN_PLAT_POST, folderIdx * 100 + 2);
+      for (const r of fanReserved) {
+        if (r.placed) continue;
+        const ev = fanCandidateEval(r.c);
+        if (ev) {
+          for (const grp of ev.groups) removeFanPlatGroup(grp, r.spanA, r.spanB);
+          if (ev.groups.length === 0) fanStats.clean++; else if (ev.groups.length === 1) fanStats.rem1++; else fanStats.rem2++;
+          addFan(r.c); r.placed = true; fanStats.placed++;
+        }
+      }
+      // Fallback if either half still lacks a fan
+      if (!fans.some(f => f.cx < mid)) placeFanIn(1200, mid - 10, folderIdx * 100 + 1);
+      if (!fans.some(f => f.cx >= mid)) placeFanIn(mid, len - 400 - FAN_PLAT_POST, folderIdx * 100 + 2);
       const after = countOrdPlats();
       fanStats.groupsAfter = after.groups; fanStats.platsAfter = after.plats;
     }
@@ -3033,10 +3089,19 @@
       fanStats.groupsAfter = after.groups; fanStats.platsAfter = after.plats;
     }
     function placeEndlessFans() {
-      if (lastGenX > camera.x + 50000) return;           // synthetic flat-runway tests
-      while (lastGenX >= fanSlotNext + FAN_ENDLESS_EVERY / 2 + 1200) {
-        const slot = fanSlotNext; fanSlotNext += FAN_ENDLESS_EVERY;
-        placeFanIn(slot - FAN_ENDLESS_EVERY / 2 + 300, slot + FAN_ENDLESS_EVERY / 2 - 300, slot);
+      if (!fansEnabled || lastGenX > camera.x + 50000) return;           // synthetic flat-runway tests
+      for (const r of fanReserved) {
+        if (r.placed || lastGenX < r.spanB + 600) continue;
+        const ev = fanCandidateEval(r.c);
+        if (ev) {
+          for (const grp of ev.groups) removeFanPlatGroup(grp, r.spanA, r.spanB);
+          if (ev.groups.length === 0) fanStats.clean++; else if (ev.groups.length === 1) fanStats.rem1++; else fanStats.rem2++;
+          addFan(r.c); r.placed = true; fanStats.placed++;
+        } else {
+          r.placed = true; // try fallback in its 6000 stretch
+          const slot = Math.round(r.c / FAN_ENDLESS_EVERY) * FAN_ENDLESS_EVERY;
+          placeFanIn(slot - FAN_ENDLESS_EVERY / 2 + 300, slot + FAN_ENDLESS_EVERY / 2 - 300, slot);
+        }
       }
     }
     function drawFans() {
@@ -3124,8 +3189,12 @@
         const segW = Math.floor(MIN_SEGMENT + Math.random() * (MAX_SEGMENT - MIN_SEGMENT));
         groundSegments.push({ x: segX, width: segW });
         genCount++;
+        if (genCount === 1 && fanSeed === 0) { fanSeed = (Math.imul(segW, 2654435761) ^ Math.imul(folderIdx + 1, 0x9e3779b1)) | 0; if (inFolders()) reserveFolderFans(); }
+        if (!inFolders()) reserveEndlessFansTo(segX + segW + 4000);
         const safeZone = genCount <= 3;
-        let feat = pickFeature(segX, segW);        // round 16: 'terminal' | 'corrupt' | 'rot' | 'calm' (no viruses) | null
+        const inFanSpan = fanReserved.length > 0 && inReservedFanSpan(segX, segX + segW);
+        const fanBlocksFeat = fanReserved.length > 0 && (inFanSpan || fanPtInSpan(segX + segW / 2, 120));
+        let feat = fanBlocksFeat ? (featCooldown > 0 ? (featCooldown--, 'calm') : null) : pickFeature(segX, segW);   // v0.4.8: preserve cooldown, don't place traps/ports inside reserved fan span
         const shaded = segX < platShadowEnd;       // v0.4.4: the last step of a stair reaches over this segment: plain floor under it
         if (shaded && feat !== null && feat !== 'calm') feat = null;
 
@@ -3147,7 +3216,7 @@
 
         // Enemies
         const nPat0 = patrollers.length, nBru0 = brutes.length, nFly0 = flyers.length;   // v0.4.2 B3: which ones this segment spawned
-        if (!safeZone && !feat && segW > 250 && Math.random() < L.pat) {
+        if (!safeZone && !feat && !fanBlocksFeat && segW > 250 && Math.random() < L.pat) {
           const margin = 30;
           const px = segX + margin + Math.random() * (segW - margin * 2 - 24);
           const pspd = (1.5 + Math.random() * 2.0) * L.spd;
@@ -3176,7 +3245,7 @@
             });
           }
         }
-        if (!safeZone && !feat && segW > 380 && Math.random() < L.bru) {
+        if (!safeZone && !feat && !fanBlocksFeat && segW > 380 && Math.random() < L.bru) {
           const margin = 30;
           brutes.push({
             x: segX + margin + Math.random() * (segW - margin * 2 - 44),
@@ -3205,7 +3274,7 @@
         // Gap with ring arc (v0.4.4: never under a stair step; a gap rolled there is owed and made after the next segment past the stair,
         //   so the number of gaps per folder stays as before)
         let gapNow = Math.random() < L.gapChance;
-        if (platShadowEnd + PLAT_EDGE > segX + segW) { if (gapNow) gapOwed++; gapNow = false; }
+        if (platShadowEnd + PLAT_EDGE > segX + segW || (fanReserved.length > 0 && fanReserved.some(fn => segX + segW + L.maxGap >= fn.spanA && segX + segW <= fn.spanB))) { if (gapNow) gapOwed++; gapNow = false; }
         else if (!gapNow && gapOwed > 0) { gapOwed--; gapNow = true; }
         if (gapNow) {
           const gap = L.minGap + Math.random() * (L.maxGap - L.minGap);
@@ -4916,7 +4985,7 @@
       folderIdx = i; arenaLocked = false; exitOpen = false; boss = null; arenaX = 0;
       cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = []; worms = []; spywares = [];
       ducts = []; ductsDone = false;   // v0.4.7: setupFolder can follow beginRun() without resetWorld (tests); ducts belong to this folder only
-      fans = []; fansDone = false; fanFlight = false;   // v0.4.8 CPU cooler fans
+      fans = []; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0;   // v0.4.8 CPU cooler fans
       if (carry) {
         score = carry.score; ringCount = carry.ringCount; bitsTotal = carry.bitsTotal; bitEra = carry.bitEra;
         milestoneLog = carry.milestoneLog.slice(); shieldActive = carry.shieldActive; usbCount = carry.usbCount; usbFound = !!carry.usbFound;   // D6: folder-entry state (Retry) / carried state (next folder)
