@@ -2885,7 +2885,7 @@
             const pR = isFinite(pad) && pad > 80 ? tx + w + pad : Math.min(sR + w, tx + w + 60);
             if (inAnyFanSpan(pL, pR)) continue;
             if (checkpoints.some(k => ckptGap(pL, pR, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < PICKUP_CLEAR)) continue;
-            if (cfiles.some(cf => !cf.plat && ckptGap(pL, pR, cf.x - CFILE_DRAW / 2, cf.x + CFILE_DRAW / 2) < CFILE_CLEAR)) continue;
+            if (cfiles.some(cf => !cf.plat && ckptGap(pL, pR, cf.x - CFILE_DRAW / 2, cf.x + CFILE_DRAW / 2) < CFILE_CLEAR + 30)) continue;
             const d = Math.abs(tx - origX);
             if (d < bestD) { bestD = d; best = { x: tx, minX: pL, maxX: pR }; }
           }

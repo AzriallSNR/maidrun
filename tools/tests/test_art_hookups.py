@@ -199,7 +199,7 @@ async def d4(b, allerrs):
     miss = await pg.evaluate("""() => { const seen = {}; for (let n = 0; n < 400; n++) { (%s)(); shieldActive = 1; magnetTimer = 1; speedBoostTimer = 1; seen[portPowerupChoice()] = 1; (%s)(); seen['all_' + portPowerupChoice()] = 1; } return Object.keys(seen).sort(); }""" % (STAGE, STAGE))
     check('D4 with nothing held the auto-pick can choose any of the 4 (PING included)', all(('all_' + k) in miss for k in ['magnet', 'shield', 'speed', 'ping']), miss)
     fl = await pg.evaluate("""() => { (%s)(); const n = {}; for (let k = 0; k < 800; k++) { addPickup('floppy', 1000, 300); const p = pickups.pop(); n[p.type] = (n[p.type] || 0) + 1; }
-        collectTrackPickup({ kind: 'floppy', type: 'ping', x: 600, y: 300 }); return [n, pingTimer]; }""" % STAGE)
+        if (typeof cacheState !== 'undefined') cacheState = 'none'; collectTrackPickup({ kind: 'floppy', type: 'ping', x: 600, y: 300 }); return [n, pingTimer]; }""" % STAGE)
     check('D4 floppies can carry PING (about 1 in 4) and picking one up starts PING', 120 < fl[0].get('ping', 0) < 280 and fl[1] == 600, fl)
     # screenshot: mid-air ping jump with the ring
     await pg.evaluate("() => { (%s)(); pingTimer = PING_FRAMES; keys.jumpPressed = true; update(); for (let k = 0; k < 12; k++) update(); keys.jumpPressed = true; update(); update(); update(); }" % STAGE)
