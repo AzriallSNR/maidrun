@@ -239,6 +239,76 @@ async def t_gate(b):
     check('save gate: opening 72, posts 6; trigger covers the full gate width; not outside it; jumping through saves', r['open'] == 72 and r['post'] == 6 and r['edge'] and not r['outside'] and r['jump'], r)
     holo = await pg.evaluate("() => { const k = checkpoints[0]; return [k.active, k.snap && k.snap.maid]; }")
     check('save gate: saved gate records the maid who saved (hologram source)', holo[0] and holo[1] == 'mara', holo)
+    # Master Dec 23 17:49: Game Boy dark-green hologram inside the green gate opening (all 14 maids, pixel verification)
+    all14 = await pg.evaluate("""(ids) => {
+      resetWorld(0); beginRun(); setupFolder(1, null); fadeState.active = false; fadeState.alpha = 0; folderCard = 0;
+      const k = checkpoints[0]; k.active = true;
+      player.x = k.x + 200; player.y = world.groundY - player.height; camera.x = k.x - VIEW_W / 2;
+      let drawn = 0;
+      for (const id of ids) { k.snap = { maid: id }; draw(); drawn++; }
+      return { drawn, cached: Object.keys(holoCache).length };
+    }""", MAIDS)
+    check('save gate: draw() with a saved gate succeeds for all 14 maids (cached canvases, no page error)', all14['drawn'] == 14 and all14['cached'] >= 14 and not errs, [all14, errs[:2]])
+    pxchk = await pg.evaluate("""() => {
+      resetWorld(0); beginRun(); setupFolder(1, null); fadeState.active = false; fadeState.alpha = 0; folderCard = 0;
+      patrollers.length = 0; brutes.length = 0; flyers.length = 0; rings.length = 0; pickups.length = 0;
+      const k = checkpoints[0];
+      player.x = k.x + 220; player.y = world.groundY - player.height; camera.x = k.x - VIEW_W / 2;
+      worldClockMs = 300;
+      const cv = document.querySelector('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+      const sx = cv.width / VIEW_W, sy = cv.height / VIEW_H;
+      const cx = (k.x - camera.x), gy = (world.groundY + WORLD_OY);
+      const bob = Math.round(Math.sin(worldClockMs / 320 + k.x) * 2.5);
+      const hddTop = gy - CKPT_GATE_H - 4 + bob - CKPT_H;
+      // 1) Active saved gate with Mara inside
+      k.active = true; k.snap = { maid: 'mara' }; draw();
+      const luma = (r, gr, b) => 0.299 * r + 0.587 * gr + 0.114 * b;
+      const boxSamples = [];
+      for (const dx of [-28, 28]) for (const dy of [-90, -65, -40, -20]) {
+        const d = g.getImageData(Math.round((cx + dx) * sx), Math.round((gy + dy) * sy), 1, 1).data;
+        boxSamples.push([d[0], d[1], d[2], luma(d[0], d[1], d[2])]);
+      }
+      const boxMinLuma = Math.min(...boxSamples.map(s => s[3]));
+      const boxMinG = Math.min(...boxSamples.map(s => s[1]));
+      // Check figure pixels inside the opening
+      const pal = HOLO_GB_PAL;
+      const matchShade = (r, gr, b) => pal.findIndex(p => Math.abs(r - p[0]) <= 3 && Math.abs(gr - p[1]) <= 3 && Math.abs(b - p[2]) <= 3);
+      const shadesSeen = new Set();
+      let figPx = 0, brighterThanBox = 0, cyanPx = 0;
+      const fx0 = Math.round((cx - 26) * sx), fy0 = Math.round((gy - CKPT_GATE_H + CKPT_HEADER_H + 2) * sy);
+      const fw = Math.round(52 * sx), fh = Math.round((CKPT_GATE_H - CKPT_HEADER_H - 6) * sy);
+      const fdata = g.getImageData(fx0, fy0, fw, fh).data;
+      for (let i = 0; i < fdata.length; i += 4) {
+        const r = fdata[i], gr = fdata[i + 1], b = fdata[i + 2];
+        const si = matchShade(r, gr, b);
+        if (si >= 0) {
+          shadesSeen.add(si); figPx++;
+          if (luma(r, gr, b) >= boxMinLuma || gr >= boxMinG) brighterThanBox++;
+        }
+        if (b > gr + 20 && b > 150) cyanPx++;
+      }
+      // Capture pixels above the HDD with saved gate
+      const ax = Math.round((cx - 34) * sx), ay = Math.max(0, Math.round((hddTop - 135) * sy));
+      const aw = Math.round(68 * sx), ah = Math.max(1, Math.round((hddTop - 5) * sy) - ay);
+      const aboveSaved = Array.from(g.getImageData(ax, ay, aw, ah).data);
+      // 2) Active gate with NO snap (same green HDD & beam, no figure) -> above HDD must be identical
+      k.snap = null; draw();
+      const aboveNoSnap = Array.from(g.getImageData(ax, ay, aw, ah).data);
+      let aboveDiff = 0;
+      for (let i = 0; i < aboveSaved.length; i += 4) {
+        if (aboveSaved[i] !== aboveNoSnap[i] || aboveSaved[i+1] !== aboveNoSnap[i+1] || aboveSaved[i+2] !== aboveNoSnap[i+2]) aboveDiff++;
+      }
+      // 3) Unsaved (red) gate -> no dark-green figure inside opening
+      k.active = false; k.snap = { maid: 'mara' }; draw();
+      let redFigPx = 0;
+      const rdata = g.getImageData(Math.round((cx - 20) * sx), Math.round((gy - 75) * sy), Math.round(40 * sx), Math.round(65 * sy)).data;
+      for (let i = 0; i < rdata.length; i += 4) {
+        if (matchShade(rdata[i], rdata[i + 1], rdata[i + 2]) >= 0) redFigPx++;
+      }
+      return { figPx, shades: Array.from(shadesSeen).sort(), brighterThanBox, cyanPx, aboveDiff, redFigPx, boxMinLuma: Math.round(boxMinLuma), boxMinG };
+    }""")
+    check('save gate: Game Boy figure is inside the opening (3-4 dark-green shades, darker than box, no cyan), nothing above HDD, none on unsaved gate',
+          pxchk['figPx'] > 200 and len(pxchk['shades']) >= 3 and pxchk['brighterThanBox'] == 0 and pxchk['cyanPx'] == 0 and pxchk['aboveDiff'] == 0 and pxchk['redFigPx'] == 0, pxchk)
     check('no page errors (gate)', not errs, errs[:2]); await ctx.close()
 
 

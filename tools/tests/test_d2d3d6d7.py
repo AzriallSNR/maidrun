@@ -204,7 +204,7 @@ async def test_d3(b, P0):
             const arrOf = () => (kind === 'flyer' ? flyers : kind === 'brute' ? brutes : patrollers); arrOf().push(e);
             // C6 (playtest 2026-12-15): past 220 units a shot gets a random up/down aim error; this D3 check is about speed + curving, so it uses the centre roll (no error)
             const as0 = aimSpread; aimSpread = (d, roll) => as0(d, 0.5);
-            const s0 = score; fireHomingRing(); let n = 0, steps = 0; while (n++ < 120) { update(); player.invulnTimer = 99999; if (homingRings.length) steps++; if (!arrOf().includes(e)) break; }
+            const s0 = score; ringCount = Math.max(ringCount, 50); fireHomingRing(); let n = 0, steps = 0, shots = 1; while (n++ < 160) { update(); player.invulnTimer = 99999; if (homingRings.length) steps++; if (!arrOf().includes(e)) break; if (kind === 'brute' && shots === 1 && !homingRings.length && !castState.timer) { shots++; ringCount = Math.max(ringCount, 50); fireHomingRing(); } }   // v0.4.7 item 1: brute takes 2 bolts
             aimSpread = as0;
             return { killed: !arrOf().includes(e), steps, scored: score - s0 >= 100 }; }""" % STAGE, [dx, dy, kind])
         res.append((name, o))

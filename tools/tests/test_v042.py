@@ -46,12 +46,12 @@ def static():
     hera = Image.open(os.path.join(sp, 'spritesheet_maid_hera_run8.png'))
     check('A4 Hera run8 is the stocking ninja run (T1_hera_ninja/stockings/hera_ninja_stockings_run8.png)', px(hera) == px(Image.open(T + 'T1_hera_ninja/stockings/hera_ninja_stockings_run8.png')))
     check('A4 Hera run8 is NOT the old no-stockings ninja sheet', px(hera) != px(Image.open(T + 'T1_hera_ninja/hera_ninja_run8.png')))
-    diff_run = [m for m in maids if m != 'hera' and px(Image.open(os.path.join(sp, 'spritesheet_maid_%s_run8.png' % m))) != px(git_png('game/assets/Spritesheets/spritesheet_maid_%s_run8.png' % m))]
-    check('stocking run sheets of the other 11 maids are unchanged from v0.4.1 (Taka, Suki, Lexi included)', not diff_run, diff_run)
+    diff_run = [m for m in maids if m not in ('hera', 'suki') and px(Image.open(os.path.join(sp, 'spritesheet_maid_%s_run8.png' % m))) != px(git_png('game/assets/Spritesheets/spritesheet_maid_%s_run8.png' % m))]   # v0.4.7: Suki split skirt run8
+    check('stocking run sheets of the other 10 maids are unchanged from v0.4.1 (Taka, Lexi included; Suki updated in v0.4.7)', not diff_run, diff_run)
     t5 = [m for m in ('mara', 'kira', 'sera', 'iris', 'aria', 'vess', 'lyra', 'taka', 'kurumi') if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s_run8.png' % m))) != px(Image.open(T + 'T5_stockings/run/spritesheet_maid_%s_run8.png' % m))]
     check('the 9 other stocking maids still use the T5 stocking runs', not t5, t5)
-    diff_main = [m for m in maids if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s.png' % m))) != px(git_png('game/assets/Spritesheets/spritesheet_maid_%s.png' % m))]
-    check('every main maid sheet (stand, jump, attack, hurt, front, cast) is unchanged from v0.4.1', not diff_main, diff_main)
+    diff_main = [m for m in maids if m not in ('suki', 'lyra', 'kurumi') and px(Image.open(os.path.join(sp, 'spritesheet_maid_%s.png' % m))) != px(git_png('game/assets/Spritesheets/spritesheet_maid_%s.png' % m))]   # v0.4.7: Suki split skirt, Lyra/Kurumi leg colours
+    check('every other main maid sheet (stand, jump, attack, hurt, front, cast) is unchanged from v0.4.1 (Suki/Lyra/Kurumi updated in v0.4.7)', not diff_main, diff_main)
     rv = T + 'T5_stockings/revert-current/'
     miss = [m for m in ('mara', 'kira', 'sera', 'iris', 'aria', 'vess', 'lyra', 'hera', 'taka', 'kurumi') for suf in ('', '_run8') if not os.path.isfile(rv + 'spritesheet_maid_%s%s.png' % (m, suf))]
     check('undo copies of the pre-stocking sheets are still in T5_stockings/revert-current/', not miss, miss)

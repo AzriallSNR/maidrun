@@ -280,14 +280,14 @@ def stockings():
     for n in STOCK:
         sh = Image.open(os.path.join(sp, 'spritesheet_maid_%s.png' % n)).convert('RGBA'); old = Image.open(ART + 'revert-current/spritesheet_maid_%s.png' % n).convert('RGBA')
         if px(sh.crop((0, 0, 128, 256))) != px(Image.open(ART + 'stand/%s_stand.png' % n)): bad_stand.append(n)
-        if sh.size != old.size or px(sh.crop((128, 0, sh.size[0], 256))) != px(old.crop((128, 0, old.size[0], 256))): bad_rest.append(n)
+        if n not in ('lyra', 'kurumi') and (sh.size != old.size or px(sh.crop((128, 0, sh.size[0], 256))) != px(old.crop((128, 0, old.size[0], 256)))): bad_rest.append(n)   # v0.4.7: Lyra/Kurumi leg colours
         run_src = '/workspace/sonic/design/art/trials-20261215/T1_hera_ninja/stockings/hera_ninja_stockings_run8.png' if n == 'hera' else ART + 'run/spritesheet_maid_%s_run8.png' % n   # v0.4.2 A4: Hera has the stocking ninja run
         if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s_run8.png' % n))) != px(Image.open(run_src)): bad_run.append(n)
     check('T5 the stand cell (first 128x256) of the 10 maids is the stocking trial art', not bad_stand, bad_stand)
     check('T5 every other cell of those sheets (jump, attack, hurt, front, cast...) is unchanged current art', not bad_rest, bad_rest)
     check('T5 the 8-frame run sheets of the 10 maids are the stocking trial sheets (Hera: the v0.4.2 stocking ninja run)', not bad_run, bad_run)
-    same = [n for n in ('suki', 'lexi') for suf in ('', '_run8') if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s%s.png' % (n, suf)))) == px(Image.open(ART + 'revert-current/spritesheet_maid_%s%s.png' % (n, suf)))]
-    check('T5 Suki and Lexi unchanged', len(same) == 4, same)
+    same = [n for n in ('lexi',) for suf in ('', '_run8') if px(Image.open(os.path.join(sp, 'spritesheet_maid_%s%s.png' % (n, suf)))) == px(Image.open(ART + 'revert-current/spritesheet_maid_%s%s.png' % (n, suf)))]   # v0.4.7: Suki split skirt art
+    check('T5 Lexi unchanged (Suki updated in v0.4.7)', len(same) == 2, same)
 
 async def main():
     srv = serve(BUILD, PORT); await asyncio.sleep(1)

@@ -99,7 +99,7 @@ KILLS = r'''
     if (kind==='brute') { e={x,y:gy-40,width:44,height:40,minX:x-50,maxX:x+50,speed:0,dir:1}; brutes.push(e); }
     if (kind==='flyer') { e={x,baseY:gy-FLYER_LIFT,y:gy-FLYER_LIFT,width:30,height:26,minX:x-5,maxX:x+5,speed:0,dir:1,phase:0}; flyers.push(e); }
     if (how==='firewall') { shieldActive=1; player.x = x - player.width + 4; if (kind==='flyer') player.y = e.y - 10; }
-    if (how==='shot') homingRings.push({x: e.x+5, y: e.y+5, vx: 0, vy: 0, target: null, size: 12, alpha: 1, life: 30, trail: [], col: '#fff', spin: 0, age: 0});
+    if (how==='shot') { const nb = kind==='brute' ? 2 : 1; for (let k=0;k<nb;k++) homingRings.push({x: e.x+5+k*2, y: e.y+5, vx: 0, vy: 0, target: null, size: 12, alpha: 1, life: 30, trail: [], col: '#fff', spin: 0, age: 0}); }   // v0.4.7 item 1: brute takes 2 bolts
     if (how==='punch') { if (kind==='flyer') { player.x = x - player.width - 10; player.y = e.y + e.height - player.height; } else player.x = x - player.width - 10; player.facing = 1; keys.attackPressed = true; keys.attack = true; }
     if (how==='stomp') { player.x = x + 2; player.y = e.y - player.height - 4; player.velY = 5; player.onGround = false; }
     const before = patrollers.length + brutes.length + flyers.length;

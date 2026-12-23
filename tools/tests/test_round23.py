@@ -241,10 +241,10 @@ async def test_rename_local(b):
     await pg.evaluate("() => { lastRun = {id: null, score: 0, bits: 0, dist: 0}; }")
     await pg.evaluate("() => { openNameEdit(); document.getElementById('nameEditInput').value = 'Alexander'; closeNameEdit(true); }"); await pg.wait_for_timeout(150)
     names = await pg.evaluate("Leaderboard.all().map(r => [r.name, r.score, r.maid])")
-    check('renaming yourself renames your one row (Alex -> Alexander keeps 300 and the maid)', names == [['Jacen', 900, 'kurumi'], ['Alexander', 300, 'lexi']], names)
+    check('v0.4.7 item 2: renaming yourself does not relabel old rows (Alex keeps 300; player name becomes Alexander)', names == [['Jacen', 900, 'kurumi'], ['Alex', 300, 'lexi']] and await pg.evaluate('getPlayerName()') == 'Alexander', names)
     await pg.evaluate("() => { openNameEdit(); document.getElementById('nameEditInput').value = 'jacen'; closeNameEdit(true); }"); await pg.wait_for_timeout(150)
     names = await pg.evaluate("Leaderboard.all().map(r => [r.name, r.score])")
-    check('renaming into a name that already has a row merges: the better score (900) stays, no duplicate', len(names) == 1 and names[0][1] == 900, names)
+    check('v0.4.7 item 2: renaming into an existing name does not relabel or merge old rows (both rows stay)', names == [['Jacen', 900], ['Alex', 300]], names)
     check('no page errors (rename)', not errs, errs[:2]); await ctx.close()
 
 async def test_server_client(b):
@@ -266,7 +266,7 @@ async def test_server_client(b):
     # rename follows on the server (your row moves; no ghost under the old name)
     await A.evaluate("() => { document.getElementById('scoreOverlay').style.display='none'; lastRun = {id: null, score: 0, bits: 0, dist: 0}; openNameEdit(); document.getElementById('nameEditInput').value = 'Daddy'; closeNameEdit(true); }")
     await wait_for(A, "Leaderboard.pending()===0"); await A.wait_for_timeout(300)
-    check('rename: the server row moves from Dad to Daddy (still 800, still one row)', summary(LB) == [('Jacen', 1000, 'kurumi'), ('Daddy', 800, 'mara')], summary(LB))
+    check('v0.4.7 item 2: rename does not relabel the server row (Dad stays 800; player name becomes Daddy)', summary(LB) == [('Jacen', 1000, 'kurumi'), ('Dad', 800, 'mara')] and await A.evaluate('getPlayerName()') == 'Daddy', summary(LB))
     check('no page errors (server + client)', not ea and not eb, (ea[:2], eb[:2])); await ctxA.close(); await ctxB.close()
 
 async def test_offline_queue(b):

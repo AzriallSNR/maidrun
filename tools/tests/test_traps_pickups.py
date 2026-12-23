@@ -160,7 +160,8 @@ BOT = r'''
   const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
   const realRandom=Math.random, gy=world.groundY;
   const HOLDS=[0,4,8,12,16,20,26,34];
-  const table = HOLDS.map(k => { SAFE(); player.velX=RUN_SPEED; keys.right=true; const x0=CX(); keys.jumpPressed=true; keys.jump=true; let n=0;
+  if (slide.active) endSlide(); slide.cool = 0;
+  const table = HOLDS.map(k => { SAFE(); if (slide.active) endSlide(); slide.cool = 0; player.velX=RUN_SPEED; keys.right=true; const x0=CX(); keys.jumpPressed=true; keys.jump=true; let n=0;
     for (let i=0;i<200;i++){ keys.jump = i<k; update(); n++; if (i>2 && player.onGround) break; } keys.right=false; keys.jump=false; return CX()-x0; });
   const res=[];
   for (const seed of seeds){
@@ -177,6 +178,7 @@ BOT = r'''
       if (hold>=0){ keys.jump = hold>0; hold--; }
       else if (player.onGround){
         const cx=CX(), R=runs(), cur=R.find(([a,b])=>cx>=a-1 && cx<=b+1);
+        const nd = ducts.find(d => d.x > cx && d.x - cx < 80); if (nd && !slide.active && slide.cool <= 0) keys.buyPressed = true;   // v0.4.7: slide under cable ducts
         const edge = cur ? cur[1] : cx; const nc = corrupts.filter(c=>c.x+c.w>cx-player.width/2).sort((a,b)=>a.x-b.x)[0];
         const trig = (cx+player.velX >= edge-1) || (nc && cx+player.velX >= nc.x-24 && nc.x < edge);
         if (trig){ let k=-1; for (let i=0;i<HOLDS.length;i++){ if (safeLanding(cx+table[i], R)) { k=i; break; } }

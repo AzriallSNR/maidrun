@@ -191,8 +191,8 @@ async def test_cards(b):
     await pg.keyboard.press('n'); await pg.wait_for_timeout(100)
     check('N on the game-over card opens the name editor', await pg.evaluate("nameEditOpen"))
     await pg.fill('#nameEditInput', 'Renamed'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(150)
-    r = await pg.evaluate("[getPlayerName(), Leaderboard.all().some(r=>r.name==='Renamed'&&r.score===900)&&!Leaderboard.all().some(r=>r.name==='Tester'), nameEditOpen, gameOverChoicesOpen]")
-    check('rename from the game-over card renames the player (round 23: the one row, best 900)', r == ['Renamed', True, False, True], r)
+    r = await pg.evaluate("[getPlayerName(), Leaderboard.all().some(r=>r.name==='Tester'&&r.score===900)&&!Leaderboard.all().some(r=>r.name==='Renamed'), nameEditOpen, gameOverChoicesOpen]")
+    check('v0.4.7 item 2: rename from the game-over card updates the player name without relabeling the old Tester row', r == ['Renamed', True, False, True], r)
     # title screen: N / tap opens the editor; typing a space never starts the game
     await pg.evaluate("() => { document.getElementById('scoreOverlay').style.display='none'; closeGameOverChoices(); gamePaused=false; gameState='title'; }")
     await pg.keyboard.press('n'); await pg.wait_for_timeout(100)

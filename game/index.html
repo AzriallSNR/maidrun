@@ -1656,7 +1656,7 @@
       }
       updateCorruptedFiles();                                  // D5
       // USB port terminals: auto-plug a carried USB, else Down/S buys for PORT_PRICE bits
-      let near = null;
+      let near = null, portBought = false;
       for (const t of terminals) {
         if (!usbFound) break;                               // D6: nothing to plug into / buy at until a USB has been found (also blocks the 30-bit buy)
         if (t.flash > 0) t.flash--;
@@ -1668,13 +1668,14 @@
         near = t;
         if (usbCount > 0) { usbCount--; t.used = true; t.via = 'usb'; t.plug = PLUG_FRAMES; SFX.menuBlip(); }
         else if (buy) {
+          portBought = true;
           if (ringCount >= PORT_PRICE) {
             t.used = true; t.via = 'bits'; t.plug = PLUG_FRAMES; SFX.menuBlip();   // bits are charged when the choice is confirmed
           } else { t.deny = 24; ringDenyTimer = 20; SFX.denied(); }
         }
       }
       nearTerminal = near;
-      if (buy && !buyAtPort && !(near && !near.used && usbFound && usbCount === 0)) startSlide();   // v0.4.7 item 8
+      if (buy && !portBought && !buyAtPort) startSlide();   // v0.4.7 item 8: at a port where Down buys, buying wins
     }
     // ---- drawing ----
     function drawUsb(cx, cy, sc, led) {                                // horizontal stick, metal plug on the right
@@ -1737,7 +1738,9 @@
     const CKPT_W = 40, CKPT_H = 28, CKPT_GATE_H = 120, CKPT_SPIN_FRAMES = 30, CKPT_RESPAWN_BACK = 40, CKPT_INVULN = 90;
     let checkpoints = [], ckptLast = -1, ckptSeq = 0, ckptsPlaced = false;
     // v0.4.7 item 4: a gate she passes through: opening CKPT_OPEN (72) between posts CKPT_POST_W (6) wide, thicker header (still 120 high)
-    const CKPT_OPEN = 72, CKPT_POST_W = 6, CKPT_HEADER_H = 10, CKPT_BEAM_ALPHA = 0.35, HOLO_ALPHA = 0.5, HOLO_BOB = 4;
+    const CKPT_OPEN = 72, CKPT_POST_W = 6, CKPT_HEADER_H = 10, CKPT_BEAM_ALPHA = 0.35;
+    // v0.4.7 item 4 (Master Dec 23 17:49): Game Boy 4-shade dark green palette, all darker than the rendered green box fill
+    const HOLO_GB_PAL = [[7, 26, 13], [16, 52, 26], [26, 76, 37], [36, 98, 46]];
     function ckptGap(a, b, l, r) { return r < a ? a - r : l > b ? l - b : 0; }            // edge-to-edge gap between [a, b] and [l, r] (0 = overlap)
     function ckptRespawnX(k) { return k.x - CKPT_W / 2 - CKPT_RESPAWN_BACK - player.width; }   // player.x (left edge) on RETRY FROM SAVE
     function ckptPlainFloor(x) { return groundSegments.some(g => !g.bridge && !g.rot && !g.arena && x >= g.x && x <= g.x + g.width); }
@@ -1953,6 +1956,7 @@
       ctx.fillStyle = beamCol;
       ctx.fillRect(lx + PW, by - 3, CKPT_OPEN, 3);
       ctx.restore();
+      if (active && k && k.snap) drawSaveHologram(cx, by, k.snap.maid);
       // 2a. Back post & floor base pad
       ctx.fillStyle = '#0c2a1d'; ctx.fillRect(lx, gateTop + 4, PW, CKPT_GATE_H - 6);
       ctx.fillStyle = '#1b6b47'; ctx.fillRect(lx + 1, gateTop + 5, PW - 2, CKPT_GATE_H - 8);
@@ -2003,44 +2007,54 @@
       ctx.fillStyle = beamCol; ctx.fillRect(Math.round(cx - 6), gateTop + 3, 12, 3);
       }
     }
-    // v0.4.7 item 4: hologram of the maid who saved, her stand frame, cyan tint, 50% transparent, slow 4-unit bob, while the gate is saved
+    // v0.4.7 item 4: Game Boy 4-shade dark-green figure of the maid who saved, inside the green gate opening (feet on ground, below header)
     const holoCache = {};
-    function holoTint(k, rect, col) {                   // drawSpriteTinted is local to draw(); the hologram has its own tint cache
-      const key = k + rect.join(',') + col;
-      let cv = holoCache[key];
-      if (!cv) {
+    function holoGbSprite(k, rect) {
+      const key = k + '|' + rect.join(',');
+      let ent = holoCache[key];
+      if (!ent) {
         const src = IMG[k]; if (!src || !src.complete || !src.naturalWidth) return null;
-        cv = document.createElement('canvas'); cv.width = rect[2]; cv.height = rect[3];
-        const g = cv.getContext('2d');
-        g.drawImage(src, rect[0], rect[1], rect[2], rect[3], 0, 0, rect[2], rect[3]);
-        g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, rect[2], rect[3]);
-        holoCache[key] = cv;
+        const w = rect[2], h = rect[3];
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.drawImage(src, rect[0], rect[1], w, h, 0, 0, w, h);
+        const idata = g.getImageData(0, 0, w, h);
+        const d = idata.data;
+        let minX = w, maxX = -1, minY = h, maxY = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4;
+            if (d[i + 3] < 64) { d[i + 3] = 0; continue; }
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+            const luma = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const shade = HOLO_GB_PAL[luma < 64 ? 0 : luma < 128 ? 1 : luma < 192 ? 2 : 3];
+            d[i] = shade[0]; d[i + 1] = shade[1]; d[i + 2] = shade[2]; d[i + 3] = 255;
+          }
+        }
+        g.putImageData(idata, 0, 0);
+        if (maxX < minX) { minX = 0; maxX = w - 1; minY = 0; maxY = h - 1; }
+        ent = { cv, minX, maxX, minY, maxY, w, h };
+        holoCache[key] = ent;
       }
-      return cv;
+      return ent;
     }
-    function drawSaveHologram(cx, hddTop, maidId) {
+    function drawSaveHologram(cx, by, maidId) {
       const id = MAIDS.some(m => m.id === maidId) ? maidId : curMaid().id;
-      let hw = MAID_W, hh = MAID_H;
-      const bob = Math.sin(worldClockMs / 600) * HOLO_BOB;
-      let bottom = hddTop - 6 + bob;
-      const topLimit = -WORLD_OY + 4;                                   // nothing cut off at the top of the screen: shrink if needed
-      if (bottom - hh < topLimit) { const f = (bottom - topLimit) / hh; hh *= f; hw *= f; }
       const [k, rect] = maidSprite(id, 'stand');
-      ctx.save();
-      ctx.globalAlpha = HOLO_ALPHA;
-      const hcv = holoTint(k, rect, '#5ff7ff');
-      if (hcv) { const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(hcv, Math.round(cx - hw / 2), Math.round(bottom - hh), hw, hh); ctx.imageSmoothingEnabled = prev; }
-      ctx.globalAlpha = HOLO_ALPHA * 0.35;                              // faint scanlines
-      ctx.fillStyle = '#0a3a44';
-      for (let y = Math.round(bottom - hh); y < bottom; y += 4) ctx.fillRect(Math.round(cx - hw / 2), y, hw, 1);
-      ctx.restore();
-    }
-    function drawSaveHolograms() {
-      for (const k of checkpoints) {
-        if (!k.active || !k.snap || k.x - CKPT_W > camera.x + VIEW_W + 40 || k.x + CKPT_W < camera.x - 40) continue;
-        const bob = Math.round(Math.sin(worldClockMs / 320 + k.x) * 2.5);
-        drawSaveHologram(k.x, world.groundY - CKPT_GATE_H - 4 + bob - CKPT_H, k.snap.maid);
-      }
+      const ent = holoGbSprite(k, rect);
+      if (!ent) return;
+      const visW = (ent.maxX - ent.minX + 1) * (MAID_W / ent.w);
+      const visH = (ent.maxY - ent.minY + 1) * (MAID_H / ent.h);
+      const maxW = CKPT_OPEN - 6, maxH = CKPT_GATE_H - CKPT_HEADER_H - 6;
+      const scale = Math.min(1, maxW / Math.max(1, visW), maxH / Math.max(1, visH));
+      const hw = Math.round(MAID_W * scale), hh = Math.round(MAID_H * scale);
+      const midX = ((ent.minX + ent.maxX + 1) / 2 / ent.w) * hw;
+      const botY = ((ent.maxY + 1) / ent.h) * hh;
+      const prev = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(ent.cv, Math.round(cx - midX), Math.round(by - botY), hw, hh);
+      ctx.imageSmoothingEnabled = prev;
     }
     function drawCheckpoints(layer) {
       for (const k of checkpoints) {
@@ -2623,8 +2637,8 @@
       placeDuctIn(mid, len - 1500, folderIdx * 10 + 1);
     }
     function placeEndlessDucts() {
+      if (lastGenX > camera.x + 50000) return;           // synthetic flat-runway tests set lastGenX = 99999 or 1e9
       while (lastGenX >= ductSlotNext + DUCT_ENDLESS_EVERY / 2 + 1500) {
-        if (lastGenX > camera.x + 100000 && ductSlotNext > camera.x + VIEW_W + 4000) break;
         // wait until the save points around this slot exist (they are placed once the world is CKPT_SEARCH + CKPT_ENDLESS_AHEAD past them)
         const slot = ductSlotNext; ductSlotNext += DUCT_ENDLESS_EVERY;
         placeDuctIn(slot - DUCT_ENDLESS_EVERY / 2 + 300, slot + DUCT_ENDLESS_EVERY / 2 - 300, slot);
@@ -2713,7 +2727,7 @@
             minX: segX + 10, maxX: segX + segW - 44,
             speed: (1.5 + Math.random() * 2.0) * L.spd,
             dir: Math.random() < 0.5 ? 1 : -1,
-            hp: 2, flash: 0, crackSeed: Math.random(),                      // v0.4.7 item 1: a brute takes 2 bolts
+            hp: 2, flash: 0, crackSeed: platHash(segX, 7),                  // v0.4.7 item 1: a brute takes 2 bolts (deterministic hash so generator RNG is unchanged)
           });
         }
 
@@ -5662,7 +5676,6 @@
         if (player.glowTimer > 0) ctx.restore();
       }
       drawCheckpoints('front');                           // v0.4.7 item 4: front post + header in front of the maid
-      drawSaveHolograms();                                // v0.4.7 item 4: hologram of the maid who saved, above the hard drive
       drawDucts();                                        // v0.4.7 item 8
       drawShotFx();
 

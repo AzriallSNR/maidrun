@@ -203,7 +203,7 @@ async def act_retry(b):
     r = await pg.evaluate("() => { const k = checkpoints[0]; player.x = k.x - 160; player.y = world.groundY - player.height; player.velX = 0; player.velY = 0; player.onGround = true; camera.x = player.x - 288; corruption = 0;"
                           " const out = { before: k.active, saves0: window.__saves }; keys.right = true; let f = 0; for (; f < 120 && !k.active; f++) update(); keys.right = false;"
                           " out.after = k.active; out.frames = f; out.spin = k.spin; out.saves = window.__saves - out.saves0; out.popup = scorePopups.filter(p => p.text === 'SAVED').length; out.last = ckptLast;"
-                          " out.overlap = player.x + player.width > k.x - 20 && player.x < k.x + 20; return out; }")
+                          " const hw = (typeof CKPT_OPEN !== 'undefined' ? CKPT_OPEN / 2 + CKPT_POST_W : 20); out.overlap = player.x + player.width > k.x - hw && player.x < k.x + hw; return out; }")
     check('activation: running into the drive activates it when her body overlaps it', r['before'] is False and r['after'] is True and r['overlap'] and r['last'] == 0, r)
     check('activation: SFX blip once, one "SAVED" popup, platter spin starts at 30 frames', r['saves'] == 1 and r['popup'] == 1 and 28 <= r['spin'] <= 30, r)
     sp = await pg.evaluate("() => { const k = checkpoints[0]; for (let i = 0; i < 40; i++) updateCheckpoints(); return k.spin; }")
