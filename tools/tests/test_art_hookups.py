@@ -218,7 +218,7 @@ GEN = """(args) => { const [n, mode] = args; const mul=(a)=>()=>{ a|=0; a=a+0x6D
     const files = cfiles.map(f => { let dmin = 1e9, what = ''; for (const [a, b, w] of hz) { const d = f.x < a ? a - f.x : f.x > b ? f.x - b : 0; if (d < dmin) { dmin = d; what = w; } }
       const seg = segs.find(g => f.x >= g.x && f.x <= g.x + g.width); return { x: f.x, dmin: Math.round(dmin), what, solid: !!seg && !seg.rot && !seg.bridge && !seg.arena, st: f.st, plat: !!f.plat,
         platOk: !f.plat || (world.groundY - f.plat.top >= 160 && !f.plat.virus && platforms.some(p => p === f.plat) && (() => { for (let x = f.plat.x; x <= f.plat.x + f.plat.w; x += 5) if (!groundSegments.some(g => !g.rot && !g.bridge && x >= g.x && x <= g.x + g.width)) return false; return true; })()) }; });
-    out.push({ i, s, n: cfiles.length, files, start: LV().pickupStart, len: curFolder().len, arenaX }); }
+    const ordFiles = files.filter((_, idx) => !cfiles[idx].fanExtra); out.push({ i, s, n: ordFiles.length, files: ordFiles, start: LV().pickupStart, len: curFolder().len, arenaX }); }
   Math.random = real; return out; }"""
 async def d5(b, allerrs):
     ctx, pg, errs = await new_page(b, 'folders', maid='kira')   # v0.4.2 A3: Mara-Jade kneels for the repair now (test_v042); the run-on repair is checked on Kira
@@ -239,7 +239,7 @@ async def d5(b, allerrs):
         const hz = []; for (const c of corrupts) hz.push([c.x, c.x + c.w]); const segs = groundSegments.slice().sort((a, b) => a.x - b.x);
         for (let k = 0; k < segs.length; k++) { const g = segs[k]; if (g.rot || g.bridge) hz.push([g.x, g.x + g.width]); const nx = segs[k + 1]; if (nx && nx.x > g.x + g.width + 0.5 && !g.bridge && !nx.bridge) hz.push([g.x + g.width, nx.x]); }
         for (const e of patrollers.concat(brutes, flyers)) hz.push([Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width)]);
-        return [cfiles.length, cfiles.map(f => { let d = 1e9; for (const [a, b] of hz) { const q = f.x < a ? a - f.x : f.x > b ? f.x - b : 0; d = Math.min(d, q); } return [Math.round(f.x), Math.round(d), !!f.plat && world.groundY - f.plat.top >= 160 && !f.plat.virus && platforms.includes(f.plat)]; }), PICKUP_START_X]; }""")
+        const ordCf = cfiles.filter(f => !f.fanExtra); return [ordCf.length, ordCf.map(f => { let d = 1e9; for (const [a, b] of hz) { const q = f.x < a ? a - f.x : f.x > b ? f.x - b : 0; d = Math.min(d, q); } return [Math.round(f.x), Math.round(d), !!f.plat && world.groundY - f.plat.top >= 160 && !f.plat.virus && platforms.includes(f.plat)]; }), PICKUP_START_X]; }""")
     check('D5 Endless also gets corrupted files (about one per 6000-9000 units), with the same 160-unit clearance', 6 <= en[0] <= 16 and all((d >= 160 or okp) and x >= en[2] for x, d, okp in en[1]), [en[0], en[1][:6]])
     allerrs += errs2; await ctx2.close()
     # repair on touch, without stopping

@@ -117,7 +117,7 @@ async def placement(b):
     await ctx.close()
 
 # ------------------------------------------------------------------ FILES: save points never remove / convert corrupted files or change clusters
-FILESIG = """() => JSON.stringify({ n: cfiles.length, cf: cfiles.map(f => Math.round(f.x * 10) / 10).sort((a, b) => a - b),
+FILESIG = """() => JSON.stringify({ n: cfiles.filter(f => !f.fanExtra).length, cf: cfiles.filter(f => !f.fanExtra).map(f => Math.round(f.x * 10) / 10).sort((a, b) => a - b),
   cl: fclusters.map(c => [Math.round(c.x * 10) / 10, c.files.length, c.files.filter(n => n.f).length, c.files.filter(n => !n.f).length,
                           c.files.map(n => [n.dx, n.up, n.f ? Math.round(n.f.x * 10) / 10 : null])]),
   dangling: fclusters.some(c => c.files.some(n => n.f && !cfiles.includes(n.f))), ck: checkpoints.length })"""

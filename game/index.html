@@ -2884,7 +2884,8 @@
             const pL = isFinite(pad) && pad > 80 ? tx - pad : Math.max(sL, tx - 60);
             const pR = isFinite(pad) && pad > 80 ? tx + w + pad : Math.min(sR + w, tx + w + 60);
             if (inAnyFanSpan(pL, pR)) continue;
-            if (checkpoints.some(k => ckptGap(pL, pR, k.x - CKPT_OPEN / 2 - CKPT_POST_W, k.x + CKPT_OPEN / 2 + CKPT_POST_W) < 120)) continue;
+            if (checkpoints.some(k => ckptGap(pL, pR, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < PICKUP_CLEAR)) continue;
+            if (cfiles.some(cf => !cf.plat && ckptGap(pL, pR, cf.x - CFILE_DRAW / 2, cf.x + CFILE_DRAW / 2) < CFILE_CLEAR)) continue;
             const d = Math.abs(tx - origX);
             if (d < bestD) { bestD = d; best = { x: tx, minX: pL, maxX: pR }; }
           }
@@ -2921,7 +2922,8 @@
       const gapTo = (l, r) => ckptGap(a, b, l, r);
       if (checkpoints.some(k => gapTo(k.x - CKPT_OPEN / 2 - CKPT_POST_W, k.x + CKPT_OPEN / 2 + CKPT_POST_W) < FAN_CKPT_CLEAR)) return null;
       if (terminals.some(t => gapTo(t.x, t.x + t.w) < FAN_CLEAR)) return null;
-      if (corrupts.some(cr => cr.x < spanB && cr.x + cr.w > spanA)) return null;
+      if (corrupts.some(cr => gapTo(cr.x, cr.x + cr.w) < FAN_CLEAR || (cr.x < spanB && cr.x + cr.w > spanA))) return null;
+      if (fclusters.some(fc => !fc.plat && ckptGap(a, b, ckptClusterSpan(fc)[0], ckptClusterSpan(fc)[1]) < 40)) return null;
       if (ducts.some(d => gapTo(d.x, d.x + d.w) < FAN_CLEAR)) return null;
       if (fans.some(fn => gapTo(fn.platA, fn.platB) < FAN_CLEAR)) return null;
       const hitGroups = new Set();
@@ -3223,8 +3225,8 @@
       }
       settlePickups();
       if (trackFeaturesOn) {                                   // D5: corrupted files once the hazards around them exist
-        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !fansDone) placeFolderFans(); if (arenaX && !ckptsPlaced) { placeFolderCkpts(); retryMissingFolderFans(); } if (arenaX && ckptsPlaced) placeFolderDucts(); }   // v0.4.8: CPU cooler fans (1120 span) before save gates & ducts
-        else { placeEndlessFiles(); placeEndlessFans(); placeEndlessCkpts(); placeEndlessDucts(); }
+        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) placeFolderFans(); if (arenaX && ckptsPlaced) placeFolderDucts(); }   // v0.4.4: save points; v0.4.8: CPU cooler fans after save points, before ducts
+        else { placeEndlessFiles(); placeEndlessCkpts(); placeEndlessFans(); placeEndlessDucts(); }
       }
     }
 

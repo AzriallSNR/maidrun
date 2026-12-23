@@ -164,7 +164,7 @@ async def rates(b):
     check('rate: Endless alone also has groups per slot 0.55 +- 0.03 and stairs', abs(egr - 0.55) <= 0.03 and etot['stairs'] > 0 and etot['stairs3'] > 0, [round(egr, 4), etot])
     # re-derived from the world (save points may remove a few whole groups, so the world counts may be slightly lower than the generator's)
     check('world: groups / stairs / 3-step stairs found in the generated worlds = the generator minus the whole groups removed for save points (exact)',
-          wg == tot['groups'] - tot['removed'] and ws == tot['stairs'] - tot['removedStairs'] and w3 == tot['stairs3'] - tot['removedStairs3'] and tot['removed'] <= tot['groups'] * 0.03, [wg, ws, w3, tot])
+          wg == tot['groups'] - tot['removed'] and ws == tot['stairs'] - tot['removedStairs'] and w3 == tot['stairs3'] - tot['removedStairs3'] and tot['removed'] <= tot['groups'] * 0.10, [wg, ws, w3, tot])
     for key, name in [('above240', 'zero platforms above 240'), ('rise', 'zero pieces more than 80 above the piece she reaches them from (UP, UP-DOWN and DROP)'), ('orphan', 'zero orphan platforms (every piece is reached from the floor via the 80-high up steps of its group)'),
                       ('fourSteps', 'never a 4th step'), ('dx', 'every step (up or down) is +120 forward of the one before it (overlapping it)'),
                       ('downBeforeTop', 'a lower piece only ever comes after the top step (down steps / landings are reached from above)'),

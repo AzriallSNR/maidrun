@@ -112,7 +112,7 @@ async def perks(b):
     ok, bad = ok_only(r, lambda i: [0, 1] if i == 'kira' else [1, 0])
     check('Kira: a virus bit 20.75 units away is caught (catch range 22); others still chase it (18)', ok, bad or r['kira'])
     # Vess: PING frames
-    r = await each("() => { collectPowerup({ type: 'ping', x: player.x, y: player.y }); const a = pingTimer; magnetTimer = WIFI_FRAMES; speedBoostTimer = OVERCLOCK_FRAMES; shieldActive = 1; if (typeof cacheState !== 'undefined') cacheState = 'empty'; pingTimer = perk('pingFrames', PING_FRAMES) * 0.55; const top = portPowerupChoice(); return [a, top]; }")
+    r = await each("() => { if (typeof cacheState !== 'undefined') cacheState = 'none'; collectPowerup({ type: 'ping', x: player.x, y: player.y }); const a = pingTimer; magnetTimer = WIFI_FRAMES; speedBoostTimer = OVERCLOCK_FRAMES; shieldActive = 1; if (typeof cacheState !== 'undefined') cacheState = 'empty'; pingTimer = perk('pingFrames', PING_FRAMES) * 0.55; const top = portPowerupChoice(); return [a, top]; }")
     ok, bad = ok_only(r, lambda i: [720, 'ping'] if i == 'vess' else [600, 'ping'])
     check('Vess: PING double jump lasts 720 frames (12 s); others 600; the USB-port top-up compares PING against her own 720', ok, bad or r['vess'])
     r = await pg.evaluate("""() => { const o = drawSprite, out = []; drawSprite = function (c, k, r) { if (k === 'pingHud') out.push(r[0] / 128); return o.apply(this, arguments); };

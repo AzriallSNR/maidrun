@@ -148,7 +148,7 @@ async def test_d2(b, P0):
     check('D2 no page errors (folders)', not errs, errs[:2]); await ctx.close()
 
     ctx, pg, errs = await new_page(b, 'endless', PORT)
-    e = await pg.evaluate("""() => { patrollers.length=0; brutes.length=0; flyers.length=0; player.invulnTimer=99999;
+    e = await pg.evaluate("""() => { patrollers.length=0; brutes.length=0; flyers.length=0; if(typeof worms!=='undefined')worms.length=0; if(typeof spywares!=='undefined')spywares.length=0; if(typeof fans!=='undefined')fans.length=0; cfiles.length=0; player.invulnTimer=99999;
         groundSegments.length=0; groundSegments.push({x:-1000,width:400000}); lastGenX=1e9; player.x=60; for (let i=0;i<1500;i++){ keys.right=true; update(); player.invulnTimer=99999; } keys.right=false;
         return [gameMode, arenaX, groundSegments.some(g=>g.arena), !!boss, Math.round(player.x), [0, 5000, 20000, 60000].map(pcbRedAt), LV().termEvery, LV().trapStart, LV().termStart, LV().pickupStart]; }""")
     check('D2 Endless unchanged: no arena or boss however far she runs, board stays green, original tuning (terminals every 9000, trapStart 6000, termStart 3600, pickupStart 2400)',
