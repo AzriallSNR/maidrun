@@ -56,7 +56,11 @@ AP_JS = r'''
   const JMP = (h, d1, d2, sw) => ({ t: 'jump', h, d1, d2: d2 === undefined ? d1 : d2, sw: sw === undefined ? 999 : sw });
   const SHOOT = (d) => ({ t: 'shoot', d });
   const AIRJ = (d) => ({ t: 'run', d, n: 4, j: 1 });
+  // v0.4.7: slide under a cable duct through the real Down / S control (keys.buyPressed). Offered first when a duct is just ahead.
+  const SLD = () => ({ t: 'slide' });
+  function ductAhead() { return typeof ducts !== 'undefined' && ducts.some(d => d.x + d.w > player.x && d.x - (player.x + player.width) < 320); }
   function groundCands() {
+    if (ductAhead() && !slide.active) return [SLD(), JMP(24, 1), RUN(1), JMP(16, 1), JMP(24, 1, 0, 14), RUN(0), RUN(-1)];
     return [RUN(1), JMP(16, 1), JMP(8, 1), JMP(24, 1), JMP(3, 1), JMP(16, 1, 0, 10), JMP(24, 1, 0, 14), JMP(24, 0), JMP(10, 0), RUN(0), RUN(-1), JMP(16, -1), JMP(24, 1, -1, 18)];
   }
   function cands() {
@@ -98,6 +102,7 @@ AP_JS = r'''
     let r = 'ok';
     if (window.__apSearching && boss && bossAlive() && boss.patsDone > (window.__apMaxPats || 40)) return 'dead';   // search only: no progress on the boss after 40 patterns = prune
     if (a.t === 'run') { for (let f = 0; f < a.n && r === 'ok'; f++) r = frame(a.d, !!a.j, a.k && f < a.n - 1); return r; }
+    if (a.t === 'slide') { keys.buyPressed = true; const x0 = player.x; for (let f = 0; f < 110 && r === 'ok'; f++) { r = frame(1, false, false); if (f > 2 && !slide.active && player.x > x0 + 20) break; if (f > 20 && Math.abs(player.x - x0) < 1 && !slide.active) break; } return r; }
     if (a.t === 'shoot') { if (a.d !== player.facing) r = frame(a.d, false, false); if (r !== 'ok') return r; keys.right = keys.left = false; fireHomingRing(); for (let f = 0; f < 3 && r === 'ok'; f++) r = frame(0, false, false); return r; }
     keys.jump = false;
     for (let f = 0; f < 150 && r === 'ok'; f++) {
