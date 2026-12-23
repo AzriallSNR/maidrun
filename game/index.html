@@ -59,7 +59,7 @@
     <button id="muteBtn">🔊</button>
     <div id="touchControls">
       <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button></div>
-      <div class="grp"><button data-k="slide" id="touchSlide">SLIDE</button><button data-k="buy" style="display:none">PORT</button><button data-k="homing">★</button><button data-k="attack">PUNCH</button><button data-k="jump">JUMP</button></div>
+      <div class="grp"><button data-k="cache" id="touchCache" style="display:none; border-color:rgba(255,102,204,0.8); color:#ff99dd;">CACHE</button><button data-k="slide" id="touchSlide">SLIDE</button><button data-k="buy" style="display:none">PORT</button><button data-k="homing">★</button><button data-k="attack">PUNCH</button><button data-k="jump">JUMP</button></div>
     </div>
     <!-- START OVERLAY BUTTON — covers full canvas, real DOM element -->
     <button id="startOverlayBtn" style="position:absolute; top:0; left:0; width:100%; height:100%; background:transparent; border:none; cursor:pointer; z-index:3; padding:0; margin:0; -webkit-tap-highlight-color:transparent; outline:none;" aria-label="Start game"></button>
@@ -420,7 +420,7 @@
     const RUN_SPEED       = 10;
 
     // Attack
-    const ATTACK_RANGE    = 38;
+    const ATTACK_RANGE    = 50; // v0.4.8: +12 reach (~1/3 further)
     const ATTACK_HEIGHT   = 28;
     const ATTACK_DURATION = 10;
     const ATTACK_COOLDOWN = 18;
@@ -470,8 +470,36 @@
       magnet: { label: 'WI-FI', col: '#3fd8ff' },
       shield: { label: 'FIREWALL', col: '#ff7a2b' },
       speed:  { label: 'OVERCLOCK', col: '#b6ff3b' },
-      ping:   { label: 'PING', col: '#ffd640' }               // D4: double jump
+      ping:   { label: 'PING', col: '#ffd640' },              // D4: double jump
+      cache:  { label: 'CACHE', col: '#ff66cc' },             // v0.4.8: store one power-up
+      ram:    { label: 'RAM BOOST', col: '#f5f6fa' }          // v0.4.8: 64-bit jump boost
     };
+    function drawPowerupIcon(ctx, type, dx, dy, dw, dh) {
+      if (type === 'cache') {
+        const im = IMG.puCache;
+        if (im && im.complete && im.naturalWidth) { ctx.drawImage(im, 0, 0, 128, 128, dx, dy, dw, dh); return; }
+        // code-drawn placeholder: pink memory chip with storage slot
+        ctx.save();
+        ctx.fillStyle = '#24142c'; ctx.fillRect(dx + dw * 0.12, dy + dh * 0.12, dw * 0.76, dh * 0.76);
+        ctx.strokeStyle = '#ff66cc'; ctx.lineWidth = Math.max(1, dw * 0.08); ctx.strokeRect(dx + dw * 0.12, dy + dh * 0.12, dw * 0.76, dh * 0.76);
+        ctx.fillStyle = '#ff66cc'; ctx.fillRect(dx + dw * 0.28, dy + dh * 0.34, dw * 0.44, dh * 0.32);
+        ctx.fillStyle = '#ffd6f4'; ctx.fillRect(dx + dw * 0.38, dy + dh * 0.42, dw * 0.24, dh * 0.16);
+        ctx.restore(); return;
+      }
+      if (type === 'ram') {
+        const im = IMG.puRam;
+        if (im && im.complete && im.naturalWidth) { ctx.drawImage(im, 0, 0, 128, 128, dx, dy, dw, dh); return; }
+        // code-drawn placeholder: white RAM stick with gold pins + upward arrow
+        ctx.save();
+        ctx.fillStyle = '#1b2838'; ctx.fillRect(dx + dw * 0.1, dy + dh * 0.42, dw * 0.8, dh * 0.42);
+        ctx.strokeStyle = '#f5f6fa'; ctx.lineWidth = Math.max(1, dw * 0.06); ctx.strokeRect(dx + dw * 0.1, dy + dh * 0.42, dw * 0.8, dh * 0.42);
+        ctx.fillStyle = '#ffd166'; ctx.fillRect(dx + dw * 0.18, dy + dh * 0.82, dw * 0.64, dh * 0.12);
+        ctx.fillStyle = '#f5f6fa';
+        ctx.beginPath(); ctx.moveTo(dx + dw * 0.5, dy + dh * 0.08); ctx.lineTo(dx + dw * 0.76, dy + dh * 0.38); ctx.lineTo(dx + dw * 0.6, dy + dh * 0.38); ctx.lineTo(dx + dw * 0.6, dy + dh * 0.62); ctx.lineTo(dx + dw * 0.4, dy + dh * 0.62); ctx.lineTo(dx + dw * 0.4, dy + dh * 0.38); ctx.lineTo(dx + dw * 0.24, dy + dh * 0.38); ctx.closePath(); ctx.fill();
+        ctx.restore(); return;
+      }
+      drawSprite(ctx, 'powerups', SPU[type] || SPU.magnet, dx, dy, dw, dh);
+    }
 
     // --- Bit economy, milestones and bit-counter eras ---
     const SHOT_COST = 15;                                    // v0.4.5 bolts: 15 bits per lightning shot (was 10); refusal reads NEED <shotCost> BITS
@@ -511,7 +539,7 @@
     function playerFrameName() {
       if (player.hurtTimer > 0) return 'hurt';
       if (castState.timer > 0) return castState.timer > CAST_TOTAL - CAST_WINDUP ? 'cast1' : 'cast2';
-      if (attackState.active) return 'attack';
+      if (attackState.active) return attackState.timer >= 7 ? 'punchWind' : attackState.timer >= 4 ? 'punchHit' : 'punchBack';
       if (slide.active) return 'slide';                                   // v0.4.7 item 8
       if (!player.onGround) return player.velY > 1 ? 'fall' : 'jump';    // v0.4.7 item 5: falling picture once she is coming down
       if (Math.abs(player.velX) > 0.5) return 'run' + (1 + Math.floor(player.animPhase) % RUN8_N);   // D1: run1..run8
@@ -530,6 +558,11 @@
         const k = 'air_' + id, im = IMG[k];
         if (im && im.complete && im.naturalWidth) return [k, [name === 'slide' ? 128 : 0, 0, 128, 256]];
         return ['maid_' + id, maidFrame('jump')];
+      }
+      if (name === 'punchWind' || name === 'punchHit' || name === 'punchBack') {   // v0.4.8: 3-cell punch sheet; missing -> attack
+        const k = 'punch_' + id, im = IMG[k];
+        if (im && im.complete && im.naturalWidth) return [k, [(name === 'punchWind' ? 0 : name === 'punchHit' ? 1 : 2) * 128, 0, 128, 256]];
+        return ['maid_' + id, maidFrame('attack')];
       }
       return ['maid_' + id, maidFrame(name)];
     }
@@ -569,6 +602,10 @@
       // phase 2 art hookups
       for (const m of MAIDS) sheets['run8_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_run8.png';   // D1
       for (const m of MAIDS) sheets['air_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_air.png';    // v0.4.7: cell 0 fall, cell 1 slide (falls back to jump)
+      const optionalSheets = {};
+      for (const m of MAIDS) optionalSheets['punch_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_punch.png'; // v0.4.8: 3-cell punch (falls back to attack)
+      optionalSheets.puCache = 'assets/Spritesheets/spritesheet_powerups_cache.png';    // v0.4.8: CACHE icon (128x128)
+      optionalSheets.puRam = 'assets/Spritesheets/spritesheet_powerups_ram.png';        // v0.4.8: RAM BOOST icon (128x128)
       sheets.pingRing = 'assets/Spritesheets/spritesheet_ping_ring.png';          // D4: 6 cells of 192x96, ring centre (96,48)
       sheets.pingHud = 'assets/Spritesheets/spritesheet_ping_hud_timer.png';      // D4: 8 cells of 128, full -> nearly empty
       sheets.cfile = 'assets/Spritesheets/spritesheet_corrupted_file.png';        // D5: 8 cells of 128 (3 corrupt, 4 repair, 1 clean)
@@ -576,6 +613,25 @@
       sheets.fwBubble = 'assets/Spritesheets/spritesheet_firewall_bubble.png';    // D8: 256 cells, row 0 loop x8, row 1 pop x6
       sheets.fileNodes = 'assets/Spritesheets/spritesheet_file_nodes.png';        // v0.4.2 A2: 7 cells of 128: folder (endless), desktop, downloads, documents, program files, system32, normal file
       for (const m of MAIDS) sheets['wipe_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_wipe.png';   // v0.4.5: every character's cleaning wipe (v0.4.2 A3 Mara-Jade only), 16 cells of 192x256, facing right, ground row 255
+      const loadOptional = (allowSet) => {
+        for (const [key, url] of Object.entries(optionalSheets)) {
+          const fname = url.split('/').pop();
+          if (allowSet && !allowSet.has(fname)) continue;
+          IMG[key] = new Image();
+          IMG[key].src = url + '?v=' + BUILD_VER;
+        }
+      };
+      if (typeof fetch === 'function' && /^https?:/i.test(location.protocol)) {
+        fetch('assets/Spritesheets/', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(txt => {
+          if (txt && txt.indexOf('spritesheet_bits.png') >= 0) {
+            const present = new Set();
+            for (const url of Object.values(optionalSheets)) { const fn = url.split('/').pop(); if (txt.indexOf(fn) >= 0) present.add(fn); }
+            loadOptional(present);
+          } else loadOptional(null);
+        }).catch(() => loadOptional(null));
+      } else {
+        loadOptional(null);
+      }
       let loaded = 0;
       const total = Object.keys(sheets).length;
       const onload = () => { if (++loaded === total) callback(); };
@@ -747,6 +803,29 @@
     // D4 PING: while pingTimer > 0 the maid gets one extra mid-air jump per airtime (90% of a normal jump)
     const PING_FRAMES = 600, PING_JUMP_MULT = 0.9, PING_RING_FRAMES = 18;       // 10 s; ring = 6 cells at 20 fps, played once
     let pingTimer = 0, pingJumpUsed = false, pingRings = [];
+    // v0.4.8 CACHE & RAM BOOST
+    let cacheState = 'none';       // 'none' | 'empty' | 'magnet' | 'shield' | 'speed' | 'ping'
+    const RAM_PRICE = 64, RAM_FRAMES = 480, RAM_JUMP_V = -10.55, RAM_MAX_RISE = 350;
+    let ramTimer = 0, ramJumpActive = false, ramBursts = [];
+    function spawnRamBurst(cx, by) {
+      for (let i = 0; i < 10; i++) {
+        const a = Math.PI + (i / 9) * Math.PI, sp = 1.6 + (i % 3) * 1.1;
+        ramBursts.push({ x: cx + (i - 4.5) * 3, y: by - 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7 - 0.8, life: 14, max: 14, sz: 4 + (i % 2) * 2 });
+      }
+    }
+    function releaseCache() {
+      if (gameState !== 'playing' || portChoice || gamePaused || deathState.active || (typeof wipe !== 'undefined' && wipe)) return false;
+      if (cacheState === 'none' || cacheState === 'empty') return false;
+      if (cacheState === 'shield' && shieldActive > 0) {
+        SFX.denied();
+        scorePopups.push({ x: player.x + player.width / 2, y: player.y - 16, text: 'HAVE', timer: 36, dy: -1, color: PU_INFO.shield.col });
+        return false;
+      }
+      const stored = cacheState; cacheState = 'empty';
+      collectPowerup({ type: stored }, true);
+      scorePopups.push({ x: player.x + player.width / 2, y: player.y - 16, text: PU_INFO[stored].label, timer: 40, dy: -1.1, color: PU_INFO[stored].col });
+      return true;
+    }
     let shieldActive = 0;    // >0 = blocks one hit
     let speedBoostTimer = 0; // >0 = OVERCLOCK: the world (enemies, drops) runs at half speed; the maid stays normal
     // Power-up tuning (frames at 60 Hz). FIREWALL has no timer: shieldActive just flags "armed" until it blocks one hit.
@@ -1057,7 +1136,7 @@
         if (e.repeat) return;
         const k = e.key;
         chooserHeld.add(k.length === 1 ? k.toLowerCase() : k);   // C1: swallow this key's auto-repeat after the chooser closes (no surprise jump / punch)
-        if (k === '1' || k === '2' || k === '3' || k === '4') { portChoice.sel = +k - 1; confirmPortChoice(+k - 1); }
+        if (k >= '1' && k <= String(PORT_CHOICES.length)) { portChoice.sel = +k - 1; confirmPortChoice(+k - 1); }
         else if (k === 'ArrowLeft' || k === 'a' || k === 'A') portChoiceMove(-1);
         else if (k === 'ArrowRight' || k === 'd' || k === 'D') portChoiceMove(1);
         // C1 (playtest 2026-12-15): the action buttons drive the chooser so hands never leave them.
@@ -1075,6 +1154,7 @@
       }
       if (gameState === 'playing' && deathState.active) { if (e.key === ' ' || e.key.indexOf('Arrow') === 0) e.preventDefault(); return; }   // round 18: keys are ignored while the death animation plays
       if (gameState === 'playing' && (e.key === 'r' || e.key === 'R') && !e.repeat) { restartRun(); return; }
+      if (gameState === 'playing' && (e.key === 'v' || e.key === 'V') && !e.repeat) { releaseCache(); return; }
       if (e.key === 'ArrowLeft')  keys.left = true;
       if (e.key === 'ArrowRight') keys.right = true;
       if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Space' || e.key === 'x' || e.key === 'X') {
@@ -1107,7 +1187,7 @@
     // ============================================================
     // ATTACK STATE
     // ============================================================
-    let attackState = { active: false, timer: 0, cooldown: 0 };
+    let attackState = { active: false, timer: 0, cooldown: 0, hitFlash: 0 };
 
     // ============================================================
     // DEATH & FADE
@@ -1565,6 +1645,7 @@
         life: 26 + Math.random() * 14, max: 40, size: 3 + Math.random() * 3, col: i % 3 ? '#5a2a52' : '#ff6ad5', g: 0.3 });
       if (SFX.fizzle) SFX.fizzle();
     }
+    function portChoicePrice(k) { return k === 'ram' ? RAM_PRICE : PORT_PRICE; }
     function portPowerupChoice() {
       const missing = [];
       if (shieldActive <= 0) missing.push('shield');
@@ -1572,12 +1653,13 @@
       if (speedBoostTimer <= 0) missing.push('speed');
       if (pingTimer <= 0) missing.push('ping');                                    // D4
       if (missing.length) return missing[Math.floor(Math.random() * missing.length)];
+      if (cacheState === 'none') return 'cache';                                   // v0.4.8: CACHE never replaces a missing real power-up
       const left = [['magnet', magnetTimer / WIFI_FRAMES], ['speed', speedBoostTimer / OVERCLOCK_FRAMES], ['ping', pingTimer / perk('pingFrames', PING_FRAMES)]];
-      left.sort((a, b) => a[1] - b[1]);                                            // all held: top up the one closest to running out
+      left.sort((a, b) => a[1] - b[1]);                                            // all held: top up the one closest to running out (never RAM BOOST)
       return left[0][0];
     }
     const PORT_CHOICE_FRAMES = 180;                  // 3 s to choose, then auto-pick
-    const PORT_CHOICES = ['magnet', 'shield', 'speed', 'ping'];   // D4: 1 WI-FI, 2 FIREWALL, 3 OVERCLOCK, 4 PING
+    const PORT_CHOICES = ['magnet', 'shield', 'speed', 'ping', 'cache', 'ram'];   // v0.4.8: 1..4 + 5 CACHE + 6 RAM BOOST
     let portChoice = null;                           // { t, via, sel, timer }
     function openPortChoice(t) {
       let sel = PORT_CHOICES.indexOf(portPowerupChoice());
@@ -1593,9 +1675,13 @@
       const pc = portChoice, type = PORT_CHOICES[i === undefined ? pc.sel : i];
       if (type === 'shield' && shieldActive > 0) { SFX.denied(); return; }          // already have FIREWALL: nothing to gain
       if (pc.via === 'bits') {
-        if (ringCount < PORT_PRICE) { cancelPortChoice(); return; }
-        ringCount -= PORT_PRICE; ringPopTimer = 10;
-        scorePopups.push({ x: pc.t.x + pc.t.w / 2, y: world.groundY - pc.t.h - 34, text: '-' + PORT_PRICE + ' BITS', timer: 40, dy: -1, color: '#ffc23a' });
+        const price = portChoicePrice(type);
+        if (ringCount < price) {
+          if (ringCount < PORT_PRICE) { cancelPortChoice(); return; }
+          SFX.denied(); return;                                                     // e.g. RAM BOOST under 64 bits: stay open, bits unchanged
+        }
+        ringCount -= price; ringPopTimer = 10;
+        scorePopups.push({ x: pc.t.x + pc.t.w / 2, y: world.groundY - pc.t.h - 34, text: '-' + price + ' BITS', timer: 40, dy: -1, color: '#ffc23a' });
       }
       portChoice = null;
       grantPort(pc.t, type);
@@ -1609,8 +1695,10 @@
       if (--pc.timer <= 0) { pc.sel = Math.max(0, PORT_CHOICES.indexOf(portPowerupChoice())); confirmPortChoice(pc.sel); if (portChoice) { portChoice = null; grantPort(pc.t, portPowerupChoice()); } }
     }
     function portChoiceRects() {
-      const n = PORT_CHOICES.length, t = portChoice.t, cw = 40, ch = 40, gap = 8, W = cw * n + gap * (n - 1) + 12;
-      const x0 = t.x + t.w / 2 - W / 2, y0 = world.groundY - t.h - 16 - ch - 22;
+      const n = PORT_CHOICES.length, t = portChoice.t, cw = 40, ch = 40, gap = 6, W = cw * n + gap * (n - 1) + 12;
+      const rawX0 = t.x + t.w / 2 - W / 2;
+      const x0 = Math.max(camera.x + 8, Math.min(camera.x + VIEW_W - W - 8, rawX0));
+      const y0 = world.groundY - t.h - 16 - ch - 22;
       return PORT_CHOICES.map((k, i) => ({ x: x0 + 6 + i * (cw + gap), y: y0 + 6, w: cw, h: ch, k }));
     }
     function portChoiceTap(clientX, clientY) {
@@ -1627,19 +1715,23 @@
       ctx.fillStyle = 'rgba(6,10,22,0.92)'; ctx.fillRect(x0, y0, W, H);
       ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 0.5, y0 + 0.5, W - 1, H - 1);
       rs.forEach((r, i) => {
-        const grey = r.k === 'shield' && shieldActive > 0, sel = i === portChoice.sel;
+        const haveShield = r.k === 'shield' && shieldActive > 0;
+        const needBits = portChoice.via === 'bits' && ringCount < portChoicePrice(r.k);
+        const grey = haveShield || needBits, sel = i === portChoice.sel;
         ctx.globalAlpha = grey ? 0.35 : 1;
         ctx.fillStyle = sel ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)'; ctx.fillRect(r.x, r.y, r.w, r.h);
         ctx.strokeStyle = sel ? '#ffffff' : PU_INFO[r.k].col; ctx.lineWidth = sel ? 2.5 : 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-        drawSprite(ctx, 'powerups', SPU[r.k], r.x + 8, r.y + 3, 24, 24);
-        ctx.fillStyle = PU_INFO[r.k].col; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        drawPowerupIcon(ctx, r.k, r.x + 8, r.y + 3, 24, 24);
+        ctx.fillStyle = PU_INFO[r.k].col; ctx.font = 'bold 7.5px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(String(i + 1), r.x + 6, r.y + 7);
-        ctx.fillText(grey ? 'HAVE' : PU_INFO[r.k].label, r.x + r.w / 2, r.y + r.h - 7);
+        const shortLbl = haveShield ? 'HAVE' : needBits ? (portChoicePrice(r.k) + 'B') : (r.k === 'ram' ? 'RAM' : PU_INFO[r.k].label);
+        ctx.fillText(shortLbl, r.x + r.w / 2, r.y + r.h - 7);
         ctx.globalAlpha = 1;
       });
       const secs = Math.max(0, portChoice.timer / 60).toFixed(1);
+      const selPrice = portChoicePrice(PORT_CHOICES[portChoice.sel]);
       ctx.fillStyle = '#cfd8ea'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText((portChoice.via === 'bits' ? PORT_PRICE + ' BITS  ' : '') + 'AUTO ' + secs + 's' + (portChoice.via === 'bits' ? '  ESC' : ''), x0 + W / 2, y0 + H - 8);
+      ctx.fillText((portChoice.via === 'bits' ? selPrice + ' BITS  ' : '') + 'AUTO ' + secs + 's' + (portChoice.via === 'bits' ? '  ESC' : ''), x0 + W / 2, y0 + H - 8);
       // countdown bar
       ctx.fillStyle = '#7df9ff'; ctx.fillRect(x0 + 2, y0 + H - 2, (W - 4) * Math.max(0, portChoice.timer / PORT_CHOICE_FRAMES), 1.5);
       ctx.restore();
@@ -1732,7 +1824,7 @@
       ctx.fillStyle = '#1b2440'; ctx.fillRect(x + 12, y + 1, 3, 5);
       ctx.fillStyle = '#f2f4fa'; ctx.fillRect(x + 3, y + 9, s - 6, 11);      // label ...
       ctx.fillStyle = col; ctx.fillRect(x + 3, y + 9, s - 6, 3);             // ... with the power-up's HUD colour
-      drawSprite(ctx, 'powerups', SPU[type], x + 7, y + 12, 8, 8);
+      drawPowerupIcon(ctx, type, x + 7, y + 12, 8, 8);
       ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
     }
     function drawTrackPickups() {
@@ -1954,7 +2046,7 @@
     }
     function ckptSnapshot() {
       return { x: player.x, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), score, corruption, corruptDrain,
-               magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, shieldActive, usbCount, usbFound, usbRampStartX, folderIdx, maid: curMaid().id, mode: gameMode };
+               magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, cacheState, ramTimer, shieldActive, usbCount, usbFound, usbRampStartX, folderIdx, maid: curMaid().id, mode: gameMode };
     }
     function activateCkpt(k) {
       k.active = true; k.spin = CKPT_SPIN_FRAMES; k.snap = ckptSnapshot(); k.order = ++ckptSeq;
@@ -2108,13 +2200,13 @@
       document.getElementById('scoreOverlay').style.display = 'none';
       gamePaused = false;
       releaseAllKeys(); endWipe();
-      attackState.active = false; attackState.timer = 0; castState.timer = 0; castState.fired = false; hitStop = 0;
+      attackState.active = false; attackState.timer = 0; attackState.hitFlash = 0; castState.timer = 0; castState.fired = false; hitStop = 0;
       deathState.active = false; deathState.pieces = []; deathState.digits = [];
       pendingScore = 0; lastRun = null;
       runRetries++;                                      // counts like Retry folder
       ringCount = 0; bitsTotal = s.bitsTotal; bitEra = s.bitEra; milestoneLog = s.milestoneLog.slice(); score = 0;   // v0.4.6 Pass 2: 0 bits death penalty + score 0 on retry
       corruption = s.corruption; corruptDrain = s.corruptDrain;
-      magnetTimer = s.magnetTimer; speedBoostTimer = s.speedBoostTimer; pingTimer = s.pingTimer; pingJumpUsed = s.pingJumpUsed; shieldActive = s.shieldActive;
+      magnetTimer = s.magnetTimer; speedBoostTimer = s.speedBoostTimer; pingTimer = s.pingTimer; pingJumpUsed = s.pingJumpUsed; cacheState = s.cacheState || 'none'; ramTimer = s.ramTimer || 0; ramJumpActive = false; ramBursts = []; shieldActive = s.shieldActive;
       usbCount = s.usbCount; usbFound = s.usbFound; usbRampStartX = s.usbRampStartX || 0;
       scatterRings = []; burstBits = []; pingRings = []; streak = 0; streakPopTimer = 0;
       if (arenaLocked) {                                 // died in the boss arena: she is back outside it, so the fight starts again when she walks in
@@ -2268,7 +2360,7 @@
       streakHighFlash = 0;
       prevOnGround = true;
       powerups = [];
-      magnetTimer = 0; pingTimer = 0; pingJumpUsed = false; pingRings = [];
+      magnetTimer = 0; pingTimer = 0; pingJumpUsed = false; pingRings = []; cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = [];
       shieldActive = 0;
       speedBoostTimer = 0;
       virusScaleCur = 1;
@@ -3378,7 +3470,7 @@
       }
       SFX.death();
       endWipe();                                                                    // v0.4.2 A3: a fatal hit ends Mara-Jade's wipe (the repair itself carries on)
-      magnetTimer = 0; speedBoostTimer = 0; pingTimer = 0; pingJumpUsed = false;   // D4: PING ends on death like WI-FI
+      magnetTimer = 0; speedBoostTimer = 0; pingTimer = 0; pingJumpUsed = false; cacheState = 'none'; ramTimer = 0; ramJumpActive = false;   // v0.4.8: CACHE & RAM BOOST end on death
       // Reset streak
       if (streak > 0) streak = 0;
       streakPopTimer = 0;
@@ -3680,11 +3772,19 @@
       if (player.onGround) pingJumpUsed = false;                    // D4: landing gives the PING jump back
       if (keys.jumpPressed) {
         if (player.onGround) {
-          player.velY = JUMP_VELOCITY;
+          if (ramTimer > 0) {
+            player.velY = RAM_JUMP_V;
+            ramJumpActive = true;
+            spawnRamBurst(player.x + player.width / 2, player.y + player.height);
+          } else {
+            player.velY = JUMP_VELOCITY;
+            ramJumpActive = false;
+          }
           player.onGround = false;
           SFX.jump();
-        } else if (pingTimer > 0 && !pingJumpUsed) {                // D4 PING: one extra mid-air jump per airtime, 90% strength
+        } else if (pingTimer > 0 && !pingJumpUsed) {                // D4 PING: one extra mid-air jump per airtime, 90% strength (always normal JUMP_VELOCITY)
           player.velY = JUMP_VELOCITY * PING_JUMP_MULT;
+          if (ramTimer > 0) ramJumpActive = true;
           pingJumpUsed = true;
           pingRings.push({ x: player.x + player.width / 2, y: player.y + player.height, t: 0 });
           SFX.jump();
@@ -3700,6 +3800,11 @@
         if (player.velY > 15) player.velY = 15;
       }
       player.y += player.velY;
+      // v0.4.8 RAM BOOST: screen limit 350 above floor (feet)
+      if ((ramTimer > 0 || ramJumpActive) && !(typeof fanFlight !== 'undefined' && fanFlight) && player.velY < 0) {
+        const minY = world.groundY - RAM_MAX_RISE - player.height;
+        if (player.y < minY) { player.y = minY; player.velY = 0; }
+      }
 
       // --- Ground collision ---
       let onSegment = false, standSeg = null;
@@ -3727,7 +3832,7 @@
       }
       player.onGround = onSegment;
       if (ducts.length) resolveDucts(prevX047);            // v0.4.7 item 8: duct sides / underside solid, top standable
-      if (onSegment) pingJumpUsed = false;                          // D4: landing gives the PING jump back
+      if (onSegment) { pingJumpUsed = false; ramJumpActive = false; } // D4 + v0.4.8
       updateTrackFeatures(standSeg);
 
       // --- Streak: reset on landing ---
@@ -3968,6 +4073,7 @@
       }
 
       if (attackState.cooldown > 0) attackState.cooldown--;
+      if (attackState.hitFlash > 0) attackState.hitFlash--;
       if (attackState.active) {
         attackState.timer--;
         if (attackState.timer <= 0) attackState.active = false;
@@ -3980,6 +4086,7 @@
         for (let i = patrollers.length - 1; i >= 0; i--) {
           const p = patrollers[i];
           if (punchX < p.x + p.width && punchX + ATTACK_RANGE > p.x && punchY < p.y + p.height && punchY + ATTACK_HEIGHT > p.y) {
+            attackState.hitFlash = 6;
             explosions.push({ x: p.x + p.width / 2, y: p.y + p.height / 2, timer: 18 });
             killEnemy('ground', p);
             patrollers.splice(i, 1);
@@ -3991,6 +4098,7 @@
         for (let i = flyers.length - 1; i >= 0; i--) {
           const f = flyers[i];
           if (punchX < f.x + f.width && punchX + ATTACK_RANGE > f.x && punchY < f.y + f.height && punchY + ATTACK_HEIGHT > f.y) {
+            attackState.hitFlash = 6;
             explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
             killEnemy('flyer', f);
             flyers.splice(i, 1);
@@ -4062,6 +4170,8 @@
       // --- Power-up timers ---
       if (magnetTimer > 0) magnetTimer--;
       if (pingTimer > 0) pingTimer--;                                              // D4
+      if (ramTimer > 0) ramTimer--;                                                // v0.4.8
+      for (let i = ramBursts.length - 1; i >= 0; i--) { const b = ramBursts[i]; b.x += b.vx; b.y += b.vy; b.vy += 0.2; if (--b.life <= 0) ramBursts.splice(i, 1); }
       for (const r of pingRings) r.t++;
       pingRings = pingRings.filter(r => r.t < PING_RING_FRAMES);
       if (speedBoostTimer > 0 && --speedBoostTimer === 0) SFX.overclockEnd();   // world speeds back up
@@ -4122,7 +4232,7 @@
     // ============================================================
     // POWER-UP SYSTEM
     // ============================================================
-    const POWERUP_TYPES = ['magnet', 'shield', 'speed', 'ping'];   // D4: floppies can carry PING
+    const POWERUP_TYPES = ['magnet', 'shield', 'speed', 'ping', 'cache'];   // v0.4.8: 1 in 5 floppies (RAM BOOST is port-only)
     const POWERUP_SIZE = 14;
     const POWERUP_DROP_CHANCE = 0.30; // (round 17: viruses no longer drop power-ups; dropPowerup is unused)
 
@@ -4141,7 +4251,21 @@
       });
     }
 
-    function collectPowerup(pu) {
+    function collectPowerup(pu, fromCache) {
+      if (pu.type === 'cache') {
+        if (cacheState === 'none') { cacheState = 'empty'; }
+        else { scorePopups.push({ x: player.x + player.width / 2, y: player.y - 18, text: 'CACHE READY', timer: 36, dy: -1, color: PU_INFO.cache.col }); }
+        SFX.powerup(); return;
+      }
+      if (pu.type === 'ram') {
+        ramTimer = RAM_FRAMES; // v0.4.8: 8 s of boosted jump (never cached)
+        SFX.powerup(); return;
+      }
+      if (!fromCache && cacheState === 'empty') {
+        cacheState = pu.type;
+        scorePopups.push({ x: player.x + player.width / 2, y: player.y - 18, text: 'CACHED ' + PU_INFO[pu.type].label, timer: 44, dy: -1.1, color: PU_INFO.cache.col });
+        SFX.powerup(); return;
+      }
       switch (pu.type) {
         case 'magnet':
           magnetTimer = WIFI_FRAMES; // WI-FI: 10 seconds (picking up another refreshes it, no stacking)
@@ -4334,6 +4458,7 @@
     }
     function setupFolder(i, carry) {
       folderIdx = i; arenaLocked = false; exitOpen = false; boss = null; arenaX = 0;
+      cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = [];
       ducts = []; ductsDone = false;   // v0.4.7: setupFolder can follow beginRun() without resetWorld (tests); ducts belong to this folder only
       if (carry) {
         score = carry.score; ringCount = carry.ringCount; bitsTotal = carry.bitsTotal; bitEra = carry.bitEra;
@@ -4573,7 +4698,7 @@
         if (attackState.active && !b.lastAtk) b.punchUsed = false;
         if (attackState.active && !b.punchUsed) {
           const reach = { x: player.facing > 0 ? player.x + player.width - 4 : player.x - ATTACK_RANGE + 4, y: player.y, w: ATTACK_RANGE, h: player.height };
-          if (rectHit(reach, bb)) { b.punchUsed = true; damageBoss(BOSS_PUNCH_DMG, 'punch', player.facing > 0 ? b.x : b.x + b.width, player.y + player.height * 0.4); }
+          if (rectHit(reach, bb)) { b.punchUsed = true; attackState.hitFlash = 6; damageBoss(BOSS_PUNCH_DMG, 'punch', player.facing > 0 ? b.x : b.x + b.width, player.y + player.height * 0.4); }
         }
       }
       b.lastAtk = attackState.active;
@@ -5531,7 +5656,7 @@
         ctx.arc(pu.x + pu.width / 2, pu.y + pu.height / 2 + bob, PU_SIZE * 0.85, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
-        drawSprite(ctx, 'powerups', SPU[pu.type] || SPU.magnet, cx, cy, PU_SIZE, PU_SIZE);
+        drawPowerupIcon(ctx, pu.type || 'magnet', cx, cy, PU_SIZE, PU_SIZE);
       }
       ctx.globalAlpha = 1;
 
@@ -5710,6 +5835,46 @@
           ctx.restore();
           if (shieldActive > 0) drawFirewallBubble(true);                           // D8: faint front pass of the bubble
         }
+        // v0.4.8: punch fist lightning (hit & pull-back pictures, + 6-frame flash on hit)
+        if ((frame === 'punchHit' || frame === 'punchBack' || attackState.hitFlash > 0) && !wipe) {
+          const fistMap = { punchWind: [38, 152], punchHit: [110, 146], punchBack: [92, 150] };
+          const [fx, fy] = fistMap[frame] || [106, 150];
+          const lx = player.facing > 0 ? sx + (fx / 128) * MAID_W : sx + MAID_W - (fx / 128) * MAID_W;
+          const ly = sy + (fy / 256) * MAID_H;
+          const flick = Math.floor(attackState.timer / 2);
+          ctx.save();
+          if (frame === 'punchHit' || frame === 'punchBack') {
+            for (let a = 0; a < 3; a++) {
+              const ang0 = (a * 2.094) + flick * 1.15;
+              const rad = 12 + ((a + flick) % 3) * 2;
+              ctx.beginPath();
+              for (let s = 0; s <= 4; s++) {
+                const ang = ang0 + (s / 4) * 1.6;
+                const jit = (s === 0 || s === 4) ? 0 : (((s + a + flick) % 2 ? 3.5 : -3.5));
+                const px = lx + Math.cos(ang) * (rad + jit), py = ly + Math.sin(ang) * (rad + jit);
+                if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = 3.2; ctx.stroke();
+              ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
+            }
+          }
+          if (attackState.hitFlash > 0) {
+            ctx.globalAlpha = attackState.hitFlash / 6;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(lx, ly, 10 + (6 - attackState.hitFlash) * 1.5, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+        // v0.4.8: RAM BOOST square pixel burst at feet
+        if (ramBursts.length) {
+          ctx.save();
+          for (const b of ramBursts) {
+            ctx.globalAlpha = Math.max(0, b.life / b.max);
+            ctx.fillStyle = '#f5f6fa';
+            ctx.fillRect(b.x - b.sz / 2, b.y - b.sz / 2, b.sz, b.sz);
+          }
+          ctx.restore();
+        }
         drawFirewallBurst();                                                         // D8: bubble pop after a break
         drawPingRings();                                                             // D4: ring under her feet on the PING jump
         if (player.glowTimer > 0) ctx.restore();
@@ -5776,7 +5941,8 @@
       drawFolderHud();                                    // round 19
       { const bb = document.querySelector('#touchControls [data-k="buy"]');
         if (bb) { const want = nearTerminal && !nearTerminal.used && usbCount === 0 ? '' : 'none'; if (bb.style.display !== want) bb.style.display = want;
-          const sb = document.getElementById('touchSlide'); if (sb) { const sw = want === 'none' ? '' : 'none'; if (sb.style.display !== sw) sb.style.display = sw; } } }   // v0.4.7: SLIDE in the PORT button's spot
+          const sb = document.getElementById('touchSlide'); if (sb) { const sw = want === 'none' ? '' : 'none'; if (sb.style.display !== sw) sb.style.display = sw; } }
+        const cb = document.getElementById('touchCache'); if (cb) { const cw = (cacheState !== 'none' && cacheState !== 'empty') ? '' : 'none'; if (cb.style.display !== cw) cb.style.display = cw; } }
 
       // ============================================================
       // (D) POWER-UP HUD
@@ -5802,7 +5968,7 @@
         const ph = IMG.pingHud;
         if (sheetKey === 'ping' && ph && ph.complete && ph.naturalWidth) {          // D4: PING HUD icon drains with its timer (8 cells)
           drawSprite(ctx, 'pingHud', [Math.min(7, Math.floor((1 - pct) * 8)) * 128, 0, 128, 128], 12, puHudY, 18, 18);
-        } else drawSprite(ctx, 'powerups', SPU[sheetKey], 12, puHudY, 18, 18);
+        } else drawPowerupIcon(ctx, sheetKey, 12, puHudY, 18, 18);
         ctx.globalAlpha = 1;   // icon pulses, label stays readable
         ctx.fillStyle = info.col;
         ctx.font = 'bold 13px monospace';
@@ -5824,6 +5990,21 @@
       if (shieldActive > 0) puHudRow('shield', PU_INFO.shield, 120, null, 0);
       if (speedBoostTimer > 0) puHudRow('speed', PU_INFO.speed, 80, speedBoostTimer / OVERCLOCK_FRAMES, Math.ceil(speedBoostTimer / 60));
       if (pingTimer > 0) puHudRow('ping', PU_INFO.ping, 90, pingTimer / perk('pingFrames', PING_FRAMES), Math.ceil(pingTimer / 60));   // D4
+      if (ramTimer > 0) puHudRow('ram', PU_INFO.ram, 90, ramTimer / RAM_FRAMES, Math.ceil(ramTimer / 60));                            // v0.4.8
+      if (cacheState !== 'none') {
+        drawPowerupIcon(ctx, 'cache', 12, puHudY, 18, 18);
+        ctx.fillStyle = PU_INFO.cache.col; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('CACHE', 34, puHudY + 2);
+        if (cacheState === 'empty') {
+          ctx.fillStyle = '#9fb4c8'; ctx.fillText('EMPTY', 120, puHudY + 2);
+        } else {
+          drawPowerupIcon(ctx, cacheState, 120, puHudY, 18, 18);
+          ctx.fillStyle = PU_INFO[cacheState].col;
+          const touchShown = touchEl && touchEl.classList.contains('show');
+          ctx.fillText(PU_INFO[cacheState].label + (touchShown ? '' : ' [V]'), 142, puHudY + 2);
+        }
+        puHudY += 22;
+      }
       ctx.globalAlpha = 1;
 
       // Score HUD
@@ -7071,6 +7252,7 @@
           else if (k === 'attack') { if (!keys.attack) keys.attackPressed = true; keys.attack = true; }
           else if (k === 'buy' || k === 'slide') keys.buyPressed = true;   // v0.4.7: SLIDE shares Down's action (buying wins at a port)
           else if (k === 'homing' && gameState === 'playing' && !deathState.active && !gamePaused) fireHomingRing();
+          else if (k === 'cache') releaseCache();
         };
         const up = (e) => {
           e.preventDefault(); b.classList.remove('on');
