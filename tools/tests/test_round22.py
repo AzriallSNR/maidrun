@@ -19,6 +19,7 @@ async def new_page(b, w=1920, h=1080, seen=False, touch=False, url=URL):
     pg.on('pageerror', lambda e: ERRS.append(str(e)))
     pg.on('console', lambda m: ERRS.append(m.text) if m.type == 'error' else None)
     pg.on('request', lambda r: REQS.append(r.url))
+    await ctx.add_init_script("localStorage.setItem('maidrunStartAsked','1');")
     if seen: await ctx.add_init_script("localStorage.setItem('maidrunIntroSeen','1'); localStorage.setItem('maidrunMaid','suki'); localStorage.setItem('maidrunPlayer','Tester');")
     await pg.goto(url); await pg.wait_for_timeout(500)
     return ctx, pg

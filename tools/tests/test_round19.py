@@ -417,7 +417,10 @@ async def main():
             for t in (() if os.environ.get('R19_ONLY') == 'autopilot' else (test_modes_title, test_progression, test_fairness, test_boss_damage, test_patterns, test_exit_stats_victory, test_leaderboard_retry, test_endless, test_bosses_without_shots)):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:400])
-            try:
+            if os.environ.get('R19_SKIP_AUTOPILOT') == '1':
+                print('  autopilot skipped (R19_SKIP_AUTOPILOT=1; covered by Mara autopilot)', flush=True)
+            else:
+              try:
                 first = int(os.environ.get('R19_SEED_FROM', '1'))  # small start-seed option, e.g. R19_SEED_FROM=2 with 1 seed runs only seed 2
                 seeds = list(range(first, first + N_SEEDS))
                 res, good, bad_replay, any_errs = await test_autopilot(b, seeds)
@@ -431,7 +434,7 @@ async def main():
                     for f in r[1:6]:
                         for k, v in (f[3] or {}).items(): hits[k] = hits.get(k, 0) + v
                 print('  autopilot boss hits by type', hits)
-            except Exception as e: check('autopilot ran', False, repr(e)[:400])
+              except Exception as e: check('autopilot ran', False, repr(e)[:400])
             await b.close()
     finally: srv.terminate()
     f = [r for r in RES if not r[1]]
