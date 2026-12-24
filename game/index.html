@@ -2968,8 +2968,8 @@
             if (checkpoints.some(k => ckptGap(pL, pR, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < PICKUP_CLEAR)) continue;
             if (cfiles.some(cf => !cf.plat && ckptGap(pL, pR, cf.x - CFILE_DRAW / 2, cf.x + CFILE_DRAW / 2) < CFILE_CLEAR + 30)) continue;
             if (corrupts.some(cr => ckptGap(pL, pR + w, cr.x, cr.x + cr.w) < 160)) continue;
-            if (terminals.some(t => ckptGap(pL, pR + w, t.x, t.x + t.w) < PORT_VIRUS_CLEAR)) continue;   // v0.4.8: not beside a port
-            if (pickups.some(p => !p.fan && ckptGap(pL, pR + w, p.x, p.x) < PICKUP_CLEAR)) continue;      // v0.4.8: not beside a pickup
+            if (inFolders() && terminals.some(t => ckptGap(pL, pR + w, t.x, t.x + t.w) < PORT_VIRUS_CLEAR)) continue;   // v0.4.8: not beside a port (folders; Endless parked)
+            if (inFolders() && pickups.some(p => !p.fan && ckptGap(pL, pR + w, p.x, p.x) < PICKUP_CLEAR)) continue;      // v0.4.8: not beside a pickup (folders)
             const d = Math.abs(tx - origX);
             if (d < bestD) { bestD = d; best = { x: tx, minX: pL, maxX: pR }; }
           }
