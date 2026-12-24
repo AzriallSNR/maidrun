@@ -40,10 +40,61 @@ Status: **proposal, not yet implemented.** Based on the v0.4.8 code.
 
 **Done when:** the new price shows in the port chooser and the message appears.
 
+## 4. Bug: bits appear in random places
+
+**Seen:** bits sometimes sit scattered instead of in a neat line or arc.
+
+**Likely cause (from the code, not yet reproduced):** WI-FI drags nearby bits towards the maid. Any it has not collected when it ends stay where they were dragged.
+
+**Fix:** let uncollected bits glide back to their original spot. Check whether stray bits also appear in runs without WI-FI.
+
+## 5. Keep USB ports on their own
+
+**Seen:** a port can sit inside other things, such as a folder to clean.
+
+**Likely cause (not yet reproduced):** the spacing checks cover individual corrupted files, but may miss the folder hub and the rest of its cluster.
+
+**Fix:** reserve clear space around each port, with no folders, files or platforms overlapping it.
+
+## 6. New world ideas
+
+Guiding rule: **speed comes first**, as in Sonic. Nothing should force the player to stop and wait.
+
+| Idea | How it works | Feedback |
+|---|---|---|
+| Data cables | Zip wires across Bad Sectors | Strong fit: adds speed |
+| Pop-up windows | Appear as routes to higher platforms | Good fit if they appear early enough to jump to |
+| Overheating chips | The maid lowers the voltage to cool them | Make it one punch on a regulator while running, with no repair animation |
+| Recycle Bin | A secret room full of bits | Keep it optional and short, with a quick exit |
+
+Download bars are left out because waiting would slow the game. A Firewall gate has the same risk.
+
+## 7. Files floating like clouds
+
+Keep the blue sky and add files with icons drifting high up, themed by folder.
+
+| Folder | Files |
+|---|---|
+| Desktop | Shortcuts and pictures |
+| Downloads | ZIP and EXE files |
+| Documents | Text documents and spreadsheets |
+| Program Files | Installers and settings files |
+| System32 | DLL and SYS files |
+
+**Feedback:** this gives each folder its own identity cheaply. Keep them faint, slow-moving and background only, so they are not mistaken for platforms, pop-ups or corrupted files. Use original icons instead of copying Microsoft's.
+
+## 8. Difficulty and rating
+
+- **Fragmented System32:** Bad Sectors are rare on Desktop and more common in each later folder.
+- **Disk health rating:** a grade at the end of each folder, based on corruption and viruses cleared.
+
 ## Suggested order
 
-1. Cache (small)
-2. RAM Boost (small)
-3. Bad Sectors (large, one folder first)
+1. Bug fix and USB port spacing
+2. Cache and RAM Boost
+3. Sky files
+4. Bad Sectors, with the difficulty curve
+5. Disk health rating
+6. Data cables, pop-ups, chips, then the Recycle Bin
 
 Release and playtest each step separately. Update the README with each one.
