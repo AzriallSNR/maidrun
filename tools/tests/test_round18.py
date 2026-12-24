@@ -15,6 +15,7 @@ SAFE = """() => {
   window.requestAnimationFrame = () => 0;
   const gy = world.groundY;
   groundSegments.length=0; groundSegments.push({x:-1000,width:400000}); patrollers.length=0; brutes.length=0; flyers.length=0; powerups.length=0; rings.length=0;
+  if(typeof worms!=='undefined')worms.length=0; if(typeof spywares!=='undefined')spywares.length=0;   // v0.4.8: worms / spywares left behind would add their own skip corruption
   corrupts.length=0; pickups.length=0; terminals.length=0; scorePopups.length=0; corpses.length=0; lastGenX=1e9; keys.left=keys.right=keys.jump=keys.jumpPressed=false;
   shieldActive=0; magnetTimer=0; speedBoostTimer=0; virusScaleCur=1; usbCount=0; player.invulnTimer=0; deathState.active=false; gameState='playing'; gamePaused=false;
   fadeState.active=false; fadeState.alpha=0; hitStop=0; burstBits.length=0; corruption=0; corruptDrain=0; scatterRings.length=0;

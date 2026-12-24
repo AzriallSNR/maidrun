@@ -59,7 +59,7 @@ async def main():
         # ---- art files
         bad = []
         for m in IDS:
-            src = ART + ('nigel-tetsu-recolour/' if m in ('red', 'gray') else 'cleaning-all-characters/') + 'spritesheet_maid_%s_wipe.png' % m
+            src = ART + ('nigel-tetsu-recolour/' if m in ('red', 'gray') else 'v047/' if m == 'suki' else 'cleaning-all-characters/') + 'spritesheet_maid_%s_wipe.png' % m   # Suki: split-skirt wipe strip from v0.4.7 (e03c55c)
             p = os.path.join(sp, 'spritesheet_maid_%s_wipe.png' % m)
             if not os.path.isfile(p) or sha(p) != sha(src) or Image.open(p).size != (3072, 256): bad.append(m)
         check('ART all 14 wipe strips installed, byte-identical to the approved v2 (12 maids from cleaning-all-characters, red/gray from nigel-tetsu-recolour), 3072x256', not bad, bad)

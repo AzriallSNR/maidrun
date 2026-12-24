@@ -96,8 +96,8 @@ async def test_progression(b):
     ramp = await pg.evaluate("""() => { const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
         const real=Math.random, out=[];
         for (let i=0;i<5;i++){ let en=0, sp=0, ns=0, gaps=[], hz=0, len=0;
-          for (let s=1;s<=40;s++){ Math.random=mul(s*7919+i); folderIdx=i; resetWorld(0); bitEra=0; lastGenX=0; generateWorld();
-            const L=arenaX; len+=L; const es=patrollers.concat(brutes, flyers); en+=es.length; for (const e of es){ sp+=e.speed; ns++; }
+          for (let s=1;s<=1000;s++){ Math.random=mul(s*7919+i); folderIdx=i; resetWorld(0); bitEra=0; lastGenX=0; generateWorld();   // v0.4.8: 1000 seeds per folder (40 was too small: folders 3 and 4 tied)
+            const L=arenaX; len+=L; const es=patrollers.concat(brutes, flyers, worms, spywares); en+=es.length; for (const e of es){ sp+=e.speed; ns++; }   // v0.4.8: worms and spywares are viruses too
             const segs=groundSegments.filter(g=>!g.arena).sort((a,b)=>a.x-b.x); for (let k=1;k<segs.length;k++){ const g=segs[k].x-(segs[k-1].x+segs[k-1].width); if (g>1) gaps.push(g); }
             hz += corrupts.length + groundSegments.filter(g=>g.bridge).length + groundSegments.filter(g=>g.rot).length; }
           out.push({ enemiesPer1k: +(en/len*1000).toFixed(2), speed: +(sp/ns).toFixed(2), gapsPer1k: +(gaps.length/len*1000).toFixed(2), maxGap: Math.round(Math.max(...gaps)), meanGap: Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length), trapsPer1k: +(hz/len*1000).toFixed(2) }); }

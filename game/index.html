@@ -1259,6 +1259,8 @@
         type: kind === 'floppy' ? POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)] : null, bob: Math.random() * 6.28 });
     }
     // hazard extents [left, right] near x: corrupted patches, bit rot, bridges (their gaps), pits, virus bodies and patrol ranges
+    // patrol range of a ground virus [left, right]; a relocated spyware also covers where it stands (its old minX/maxX stay until it moves)
+    function virusSpan(e) { return [Math.min(e.x, e.minX != null ? e.minX : e.x), Math.max(e.x + e.width, e.maxX != null ? e.maxX + e.width : e.x + e.width)]; }
     function hazardSpans() {
       const hz = [];
       for (const c of corrupts) hz.push([c.x, c.x + c.w]);
@@ -1286,7 +1288,8 @@
         if (g.rot || g.bridge) traps.push([g.x, g.x + g.width]);
         if (n && !n.bridge && !g.bridge && n.x > g.x + g.width + 0.01) traps.push([g.x + g.width, n.x]);
       }
-      const foes = patrollers.concat(brutes).map(e => [e.minX, e.maxX + e.width]).concat(flyers.map(f => [f.minX, f.maxX + f.width]));
+      const foes = patrollers.concat(brutes).map(e => [e.minX, e.maxX + e.width]).concat(flyers.map(f => [f.minX, f.maxX + f.width]))
+        .concat(inFolders() ? worms.concat(spywares).map(e => virusSpan(e)) : []);   // v0.4.8: worms / spywares too (folders)
       terminals = terminals.filter(t => {
         if (!t.pending || lastGenX < t.x + t.w + 400) return true;
         t.pending = false;
@@ -1306,6 +1309,7 @@
       settlePlatformPorts();
       if (!pickups.some(p => p.pending)) return;
       const hz = hazardSpans();
+      if (inFolders()) for (const e of worms.concat(spywares)) hz.push(virusSpan(e));   // v0.4.8: worms / spywares count as viruses for pickups too (pickup settle only, so files, save points and fans stay as before)
       pickups = pickups.filter(p => {
         if (!p.pending || lastGenX < p.x + 360) return true;          // later hazards not generated yet
         p.pending = false;
@@ -2964,6 +2968,8 @@
             if (checkpoints.some(k => ckptGap(pL, pR, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < PICKUP_CLEAR)) continue;
             if (cfiles.some(cf => !cf.plat && ckptGap(pL, pR, cf.x - CFILE_DRAW / 2, cf.x + CFILE_DRAW / 2) < CFILE_CLEAR + 30)) continue;
             if (corrupts.some(cr => ckptGap(pL, pR + w, cr.x, cr.x + cr.w) < 160)) continue;
+            if (terminals.some(t => ckptGap(pL, pR + w, t.x, t.x + t.w) < PORT_VIRUS_CLEAR)) continue;   // v0.4.8: not beside a port
+            if (pickups.some(p => !p.fan && ckptGap(pL, pR + w, p.x, p.x) < PICKUP_CLEAR)) continue;      // v0.4.8: not beside a pickup
             const d = Math.abs(tx - origX);
             if (d < bestD) { bestD = d; best = { x: tx, minX: pL, maxX: pR }; }
           }
@@ -3046,6 +3052,80 @@
       // Move any existing viruses out of [c - 300, b + 300] to floor outside it
       fanRelocateViruses(spanA, spanB);
       return fn;
+    }
+    // v0.4.8: after the fans (the last step that moves viruses) the port (100) and pickup (160) rules are checked again for all five virus kinds.
+    //   Ports and ordinary pickups too close are removed, as when they settle. A fan platform's own reward (fan floppy / fanExtra file) is kept:
+    //   the virus is moved instead (a flyer always moved, never removed unless no spot exists; a ground virus moved, else removed).
+    const fanFixStats = { flyMoved: 0, flyRemoved: 0, groundMoved: 0, groundRemoved: 0, portsRemoved: 0, pickupsRemoved: 0 };
+    function virusList() {
+      return patrollers.map(e => ['pat', e]).concat(brutes.map(e => ['bru', e]), worms.map(e => ['worm', e]), spywares.map(e => ['spy', e]), flyers.map(e => ['fly', e]));
+    }
+    function virusRange(k, e) { return k === 'fly' ? [Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width)] : virusSpan(e); }
+    function fanRewards() {
+      const out = [];
+      for (const p of pickups) if (p.fan) out.push([p.x - p.w / 2, p.x + p.w / 2]);
+      for (const c of cfiles) if (c.fanExtra) out.push([c.x - CFILE_DRAW / 2, c.x + CFILE_DRAW / 2]);
+      return out;
+    }
+    function flyerSpotOk(f, minX, maxX) {
+      const l = minX, r = maxX + f.width;
+      if (fans.some(fn => l < fn.platB + FAN_FLOOR_PAD && r > fn.cx - FAN_FLOOR_PAD)) return false;
+      if (fanRewards().some(([a, b]) => ckptGap(l, r, a, b) < PICKUP_CLEAR)) return false;
+      if (pickups.some(p => ckptGap(l, r, p.x, p.x) < PICKUP_CLEAR)) return false;
+      if (terminals.some(t => ckptGap(l, r, t.x, t.x + t.w) < PORT_VIRUS_CLEAR)) return false;
+      if (flyers.some(o => o !== f && ckptGap(l, r, Math.min(o.x, o.minX), Math.max(o.x + o.width, o.maxX + o.width)) < 40)) return false;
+      // existing flyer placement rule: not inside a 2nd / 3rd stair step
+      if (platforms.some(p => ((p.step || 1) >= 2 || (p.role && p.role !== 'up')) && r > p.x && l < p.x + p.w && f.baseY < p.top + PLAT_THICK && f.baseY + f.height > p.top)) return false;
+      // the whole range over plain floor (no pit, bridge or bit rot), not in the safe opening or the arena run-up
+      if (l < ckptSafeEnd()) return false;
+      for (let px = l; px <= r; px += 10) if (!groundSegments.some(g => !g.bridge && !g.rot && !g.arena && px >= g.x && px <= g.x + g.width)) return false;
+      if (inFolders() && arenaX && r > arenaX - 260) return false;
+      return true;
+    }
+    function moveFlyerClear(f) {
+      const half = (f.maxX - f.minX) / 2, cx0 = (f.minX + f.maxX) / 2 + f.width / 2;
+      for (let d = 60; d <= 6000; d += 20) for (const cx of [cx0 + d, cx0 - d]) {
+        const minX = cx - f.width / 2 - half, maxX = cx - f.width / 2 + half;
+        if (flyerSpotOk(f, minX, maxX)) { f.x += minX - f.minX; f.minX = minX; f.maxX = maxX; return true; }
+      }
+      return false;
+    }
+    function moveGroundClear(k, e) {
+      if (e.plat) return false;
+      const [l0, r0] = virusSpan(e);
+      for (let d = 40; d <= 6000; d += 20) for (const dx of [d, -d]) {
+        const l = l0 + dx, r = r0 + dx, nx = e.x + dx;
+        if (l < ckptSafeEnd()) continue;
+        if (inFolders() && arenaX && r > arenaX - 260) continue;
+        if (fans.some(fn => l < fn.platB + FAN_FLOOR_PAD && r > fn.cx - FAN_FLOOR_PAD)) continue;
+        let floorOk = true;
+        for (let px = l; px <= r && floorOk; px += 10) if (!groundSegments.some(g => !g.bridge && !g.rot && !g.arena && px >= g.x && px <= g.x + g.width)) floorOk = false;
+        if (!floorOk) continue;
+        if (fanRewards().some(([a, b]) => ckptGap(l, r, a, b) < PICKUP_CLEAR)) continue;
+        if (pickups.some(p => ckptGap(l, r, p.x, p.x) < PICKUP_CLEAR)) continue;
+        if (terminals.some(t => ckptGap(l, r, t.x, t.x + t.w) < PORT_VIRUS_CLEAR)) continue;
+        if (checkpoints.some(c => ckptGap(l, r, c.x - CKPT_W / 2, c.x + CKPT_W / 2) < PICKUP_CLEAR)) continue;
+        if (cfiles.some(c => !c.plat && ckptGap(l, r, c.x - CFILE_DRAW / 2, c.x + CFILE_DRAW / 2) < CFILE_CLEAR)) continue;
+        if (corrupts.some(c => ckptGap(l, r, c.x, c.x + c.w) < 160)) continue;
+        e.x = nx; if (e.minX != null) e.minX += dx; if (e.maxX != null) e.maxX += dx; if (k === 'spy') e.homeX += dx;
+        return true;
+      }
+      return false;
+    }
+    function settleAfterFans() {
+      if (!inFolders()) return;
+      for (const k in fanFixStats) fanFixStats[k] = 0;
+      for (let guard = 0; guard < 20; guard++) {
+        let hit = null;
+        for (const [a, b] of fanRewards()) { for (const [k, e] of virusList()) { const [l, r] = virusRange(k, e); if (ckptGap(l, r, a, b) < PICKUP_CLEAR) { hit = [k, e]; break; } } if (hit) break; }
+        if (!hit) break;
+        const [k, e] = hit, arr = k === 'fly' ? flyers : k === 'pat' ? patrollers : k === 'bru' ? brutes : k === 'worm' ? worms : spywares;
+        if (k === 'fly' ? moveFlyerClear(e) : moveGroundClear(k, e)) { if (k === 'fly') fanFixStats.flyMoved++; else fanFixStats.groundMoved++; }
+        else { arr.splice(arr.indexOf(e), 1); if (k === 'fly') fanFixStats.flyRemoved++; else fanFixStats.groundRemoved++; }
+      }
+      const nearVirus = (a, b, m) => virusList().some(([k, e]) => { const [l, r] = virusRange(k, e); return r > a - m && l < b + m; });
+      terminals = terminals.filter(t => { const ok = !nearVirus(t.x, t.x + t.w, PORT_VIRUS_CLEAR); if (!ok) { fanFixStats.portsRemoved++; if (t.plat) t.plat.port = false; } return ok; });
+      pickups = pickups.filter(p => { if (p.fan) return true; const ok = !nearVirus(p.x, p.x, PICKUP_CLEAR); if (!ok) { fanFixStats.pickupsRemoved++; if (p.plat) p.plat.pickup = false; } return ok; });
     }
     function placeFanIn(lo, hi, slot) {
       const clean = [], one = [], two = [];
@@ -3368,7 +3448,7 @@
       }
       settlePickups();
       if (trackFeaturesOn) {                                   // D5: corrupted files once the hazards around them exist
-        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) placeFolderFans(); if (arenaX && ckptsPlaced) placeFolderDucts(); }   // v0.4.4: save points; v0.4.8: CPU cooler fans after save points, before ducts
+        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) { placeFolderFans(); settleAfterFans(); } if (arenaX && ckptsPlaced) placeFolderDucts(); }   // v0.4.4: save points; v0.4.8: CPU cooler fans after save points, before ducts
         else { placeEndlessFiles(); placeEndlessCkpts(); placeEndlessFans(); placeEndlessDucts(); }
       }
     }

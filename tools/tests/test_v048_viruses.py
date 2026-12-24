@@ -148,6 +148,27 @@ async def main():
             check('spawn rules: 0 in folder 1, worms & spywares appear in folders 2-5, 0 in safe opening, 0 spyware within 200 of save gate',
                   r4['f1New'] == 0 and r4['f25Worms'] > 0 and r4['f25Spy'] > 0 and r4['safeViol'] == 0 and r4['gateViol'] == 0, r4)
 
+            # 6. v0.4.8: ports keep 100 and pickups 160 from all five virus kinds (patroller, brute, flyer, worm, spyware) after the fans
+            #    have moved viruses; a fan platform's own reward (fan floppy / fanExtra file) is kept, and the virus is moved instead.
+            r6 = await pg.evaluate(r"""() => { const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+              const vr = (e, k) => k === 'fly' ? [Math.min(e.x, e.minX), Math.max(e.x + e.width, e.maxX + e.width)] : [Math.min(e.x, e.minX != null ? e.minX : e.x), Math.max(e.x + e.width, e.maxX != null ? e.maxX + e.width : e.x + e.width)];
+              const gap = (a, b, l, r) => r < a ? a - r : l > b ? l - b : 0;
+              const o = { runs: 0, portHits: 0, pickHits: 0, rewardHits: 0, rewardMissing: 0, fansNot2: 0, ex: [] };
+              for (let fi = 0; fi < 5; fi++) for (let seed = 1; seed <= 200; seed++) {
+                Math.random = mul(seed*104729 + fi*31); folderIdx = fi; resetWorld(0); usbFound = true; bitEra = seed % 2 ? 0 : 6; trackFeaturesOn = true; lastGenX = 0; generateWorld(); o.runs++;
+                const kinds = [['pat', patrollers], ['bru', brutes], ['fly', flyers], ['worm', worms], ['spy', spywares]];
+                const note = (m) => { if (o.ex.length < 6) o.ex.push('f' + (fi+1) + 's' + seed + ' ' + m); };
+                for (const t of terminals) for (const [k, arr] of kinds) for (const e of arr) { const [l, r] = vr(e, k); if (r > t.x - 100 && l < t.x + t.w + 100) { o.portHits++; note('port ' + Math.round(t.x) + ' near ' + k); } }
+                for (const p of pickups) for (const [k, arr] of kinds) for (const e of arr) { const [l, r] = vr(e, k); if (gap(p.x, p.x, l, r) < 160) { if (p.fan) { o.rewardHits++; note('fan floppy near ' + k); } else { o.pickHits++; note('pickup ' + Math.round(p.x) + ' near ' + k); } } }
+                for (const c of cfiles) if (c.fanExtra) for (const [k, arr] of kinds) for (const e of arr) { const [l, r] = vr(e, k); if (gap(c.x - 20, c.x + 20, l, r) < 160) { o.rewardHits++; note('fanExtra file near ' + k); } }
+                const rewards = pickups.filter(p => p.fan).length + cfiles.filter(c => c.fanExtra).length;
+                if (rewards !== fans.length) o.rewardMissing++;
+                if (fans.length !== 2) o.fansNot2++;
+              }
+              return o; }""")
+            check('ports keep 100 and pickups 160 from all five virus kinds (5 folders x 200 seeds), fan rewards kept and clear of viruses',
+                  r6['runs'] == 1000 and r6['portHits'] == 0 and r6['pickHits'] == 0 and r6['rewardHits'] == 0 and r6['rewardMissing'] == 0, r6)
+
             # 5. Screenshots: worm whole, worm halves, spyware hidden warning, spyware risen
             await pg.evaluate("""() => {
               selectedMaid = 0; gameState = 'playing'; gamePaused = false; deathState.active = false; deathState.timer = 0; hitStop = 0; resetWorld(0); beginRun(); groundSegments = [{ x: -2000, width: 200000 }]; corrupts = []; pickups = []; fans = []; if (typeof ducts !== 'undefined') ducts = [];   // flat floor, no hazards: a generated pit under the hand-placed maid would kill her
