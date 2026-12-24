@@ -159,6 +159,51 @@ async def main():
                   all(abs((ft['attack'][0] - p[0]) - 8) <= 1 for p in ft['punch']), ft)
             check('a maid without a punch sheet draws the attack picture with no offset', r5['kira'] is not None and not r5['kira']['punchSheet'] and abs(r5['kira']['dxRel']) < 0.01, r5['kira'])
 
+            # 4c. Fallback maids: lightning centre must sit on the fist of her own attack picture (derived here from the cell), within 2 game px, both directions
+            r6 = await pg.evaluate("""() => {
+              const proto = CanvasRenderingContext2D.prototype;
+              const om = proto.moveTo, ol = proto.lineTo, os = proto.stroke;
+              let cur = [], strokes = [];
+              proto.moveTo = function(x, y) { cur.push([x, y]); return om.apply(this, arguments); };
+              proto.lineTo = function(x, y) { cur.push([x, y]); return ol.apply(this, arguments); };
+              proto.stroke = function() { if (cur.length) strokes.push(cur); cur = []; return os.apply(this, arguments); };
+              const fistOf = (id) => {
+                const img = IMG['maid_' + id]; const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
+                g.drawImage(img, 6 * 128, 0, 128, 256, 0, 0, 128, 256);
+                const px = g.getImageData(0, 0, 128, 256).data; let mx = -1; const pts = [];
+                for (let y = 110; y <= 200; y++) for (let x = 0; x < 128; x++) if (px[(y * 128 + x) * 4 + 3] > 16) { pts.push([x, y]); if (x > mx) mx = x; }
+                const near = pts.filter(([x]) => x >= mx - 10);
+                return [near.reduce((s, p) => s + p[0], 0) / near.length, near.reduce((s, p) => s + p[1], 0) / near.length];
+              };
+              const out = [];
+              for (let mi = 0; mi < MAIDS.length; mi++) {
+                const id = MAIDS[mi].id;
+                const usesPunch = maidSprite(id, 'punchHit')[0] === 'punch_' + id;
+                if (usesPunch) continue;
+                const [fx, fy] = fistOf(id);
+                for (const facing of [1, -1]) for (const t of [5, 2]) {
+                  selectedMaid = mi; gameState = 'playing'; resetWorld(0); beginRun(); fadeState.active = false; folderCard = 0;
+                  patrollers.length = 0; brutes.length = 0; flyers.length = 0; worms.length = 0; spywares.length = 0;
+                  player.x = 400; player.y = world.groundY - player.height; player.facing = facing; player.onGround = true; player.velX = 0; camera.x = 200;
+                  attackState.active = true; attackState.timer = t; attackState.hitFlash = 0;
+                  strokes = []; cur = []; draw();
+                  const pcx = player.x + player.width / 2, pcy = player.y + player.height / 2;
+                  const pts = strokes.filter(s => s.length === 5 && s.every(([x, y]) => Math.abs(x - pcx) < 90 && Math.abs(y - pcy) < 90)).flat();
+                  if (!pts.length) { out.push({ id, facing, t, err: 'no lightning' }); continue; }
+                  const lx = pts.reduce((s, p) => s + p[0], 0) / pts.length, ly = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+                  const sx = player.x + player.width / 2 - MAID_W / 2;
+                  const ex = facing > 0 ? sx + fx / 128 * MAID_W : sx + MAID_W - fx / 128 * MAID_W;
+                  const ey = (player.y + player.height - MAID_H) + fy / 128 * MAID_W;
+                  out.push({ id, facing, t, fist: [+fx.toFixed(1), +fy.toFixed(1)], dx: +(lx - ex).toFixed(2), dy: +(ly - ey).toFixed(2), dist: +Math.hypot(lx - ex, ly - ey).toFixed(2) });
+                }
+              }
+              proto.moveTo = om; proto.lineTo = ol; proto.stroke = os;
+              return out;
+            }""")
+            bad6 = [o for o in r6 if 'err' in o or o['dist'] > 2]
+            check('maids without a punch sheet: lightning centre within 2 game px of the fist in her attack picture, punchHit & punchBack, facing right & left',
+                  len(r6) == 52 and len(bad6) == 0, {'checked': len(r6), 'bad': bad6[:8], 'maxDist': max([o.get('dist', 99) for o in r6] or [0])})
+
             # 5. Screenshots of punch wind-up, hit + lightning, pull-back + lightning
             for fname, tval, hf in [('punch_wind.png', 8, 0), ('punch_hit_lightning.png', 5, 5), ('punch_back_lightning.png', 2, 0)]:
                 await pg.evaluate(f"""() => {{

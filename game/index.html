@@ -6626,7 +6626,14 @@
           const fistMapPunch = { mara: { punchWind: [16.5, 189.5], punchHit: [117, 162.5], punchBack: [95, 166] } };
           // fallback (attack picture): the fist is the same in all three punch frames, so both lightning frames use the attack fist
           const fistMapAttack = { punchWind: [110, 146], punchHit: [110, 146], punchBack: [110, 146] };
-          const fistMapAttackByMaid = {};   // per-character attack-fist overrides, if one maid's fist sits elsewhere
+          // attack-picture fist, measured per character (mean of opaque pixels within 10 px of the furthest-right arm pixel, y 110-200)
+          const fistAtk = (x, y) => ({ punchWind: [x, y], punchHit: [x, y], punchBack: [x, y] });
+          const fistMapAttackByMaid = {
+            mara: fistAtk(120.2, 158.5), kira: fistAtk(115.1, 166.7), lyra: fistAtk(118.2, 156.2), sera: fistAtk(119.1, 160.5),
+            iris: fistAtk(113.9, 159.4), hera: fistAtk(113.2, 166.8), aria: fistAtk(116.2, 164.3), vess: fistAtk(114.1, 161.6),
+            suki: fistAtk(120.2, 153.8), lexi: fistAtk(118.1, 166.0), taka: fistAtk(119.2, 156.9), kurumi: fistAtk(120.1, 157.1),
+            red: fistAtk(115.2, 161.5), gray: fistAtk(120.3, 153.3)
+          };
           const punching = maidSprite(curMaid().id, frame)[0] === 'punch_' + curMaid().id;
           const fistMap = punching ? (fistMapPunch[curMaid().id] || fistMapAttack) : (fistMapAttackByMaid[curMaid().id] || fistMapAttack);
           const [fx, fy] = fistMap[frame] || [110, 146];
