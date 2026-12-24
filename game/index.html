@@ -2953,8 +2953,10 @@
       const safeEnd = ckptSafeEnd();
       const maxXLim = inFolders() && arenaX ? arenaX - 260 : 1e9;
       const inAnyFanSpan = (l, r) => (l < spanB && r > spanA) || fans.some(fn => l < fn.platB + FAN_FLOOR_PAD && r > fn.cx - FAN_FLOOR_PAD);
-      const findFloorSpot = (origX, w, pad) => {
-        let best = null, bestD = 1e12;
+      // v0.4.8: in folders, a relocated floor virus should not land on top of another floor virus (about one body width, 40, between start positions)
+      const floorVirusNear = (tx, self) => [patrollers, brutes, worms, spywares].some(arr => arr.some(o => o !== self && !o.plat && Math.abs(o.x - tx) < 40));
+      const findFloorSpot = (origX, w, pad, self) => {
+        let best = null, bestD = 1e12, bestFree = null, bestFreeD = 1e12;
         for (const seg of groundSegments) {
           if (seg.bridge || seg.rot || seg.arena || seg.width < 140) continue;
           const sL = Math.max(seg.x + 24, safeEnd + 20);
@@ -2972,9 +2974,11 @@
             if (inFolders() && pickups.some(p => !p.fan && ckptGap(pL, pR + w, p.x, p.x) < PICKUP_CLEAR)) continue;      // v0.4.8: not beside a pickup (folders)
             const d = Math.abs(tx - origX);
             if (d < bestD) { bestD = d; best = { x: tx, minX: pL, maxX: pR }; }
+            if (inFolders() && d < bestFreeD && !floorVirusNear(tx, self)) { bestFreeD = d; bestFree = { x: tx, minX: pL, maxX: pR }; }
           }
         }
-        return best;
+        // no free spot: keep the old choice rather than leave the virus in the fan span
+        return inFolders() && bestFree ? bestFree : best;
       };
       const moveList = (arr, isSpy) => {
         for (const e of arr) {
@@ -2982,7 +2986,7 @@
           const l = isSpy ? e.homeX - 120 : Math.min(e.x, e.minX != null ? e.minX : e.x);
           const r = isSpy ? e.homeX + e.width + 120 : Math.max(e.x + e.width, e.maxX != null ? e.maxX : e.x + e.width);
           if (l < spanB && r > spanA) {
-            const spot = findFloorSpot(e.x, e.width, isSpy ? 125 : 65);
+            const spot = findFloorSpot(e.x, e.width, isSpy ? 125 : 65, e);
             if (spot) {
               e.x = spot.x;
               e.y = world.groundY - e.height;

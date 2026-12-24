@@ -110,6 +110,27 @@ async def main():
             check('200 folders: fan platform 240x580, 8 bits + 1 extra cfile/floppy (both appear), folder keeps 3-5 ord cfiles', f200['badContents'] == 0 and f200['badCfiles'] == 0 and f200['cfCount'] > 100 and f200['flpCount'] > 100, f200)
             await ctx.close()
 
+            # 1b. v0.4.8: floor viruses moved out of a fan span must not be stacked on the same spot (5 folders x 1000 seeds, sweep seeding)
+            ctx, pg, errsS = await new_page(b)
+            stk = await pg.evaluate("""() => {
+                const mul=(a)=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+                let folders = 0, stacked = 0, stackedFolders = 0; const ex = [];
+                for (let fi = 0; fi < 5; fi++) for (let seed = 1; seed <= 1000; seed++) {
+                    Math.random = mul(seed * 104729 + fi * 31); folderIdx = fi; resetWorld(0); usbFound = true; bitEra = seed % 2 ? 0 : 6; trackFeaturesOn = true; lastGenX = 0; generateWorld();
+                    folders++;
+                    let ex0 = 0;
+                    for (const arr of [patrollers, brutes, worms, spywares]) {
+                        const seen = new Map();
+                        for (const e of arr) { if (e.plat) continue; const key = [Math.round(e.x), Math.round(e.minX ?? 0), Math.round(e.maxX ?? 0)].join(','); seen.set(key, (seen.get(key) || 0) + 1); }
+                        for (const v of seen.values()) if (v > 1) ex0 += v - 1;
+                    }
+                    if (ex0) { stacked += ex0; stackedFolders++; if (ex.length < 8) ex.push([fi + 1, seed, ex0]); }
+                }
+                return { folders, stacked, stackedFolders, ex };
+            }""")
+            check('5000 folders: 0 floor viruses of the same kind stacked on the same x and patrol range (fan relocation)', stk['stacked'] == 0, stk)
+            await ctx.close()
+
             # 2. Endless fan slots at FAN_ENDLESS_EVERY (Producer ruling 2026-12-23: 10000, since none of 8000/9000/10000 kept
             #    ducts, USB ports and corrupted patches within 5% of no-fans; 20 seeds x 10 slots = 200 slots)
             ctx, pg, errs2 = await new_page(b, mode='endless')
