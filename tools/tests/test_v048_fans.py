@@ -78,6 +78,10 @@ async def main():
                             for (const e of spywares) {
                                 if (e.homeX - 120 < spanB && e.homeX + e.width + 120 > spanA) badVirus++;
                             }
+                            for (const f of flyers) {   // v0.4.8: flying viruses count too (SPEC: no virus patrols in the span)
+                                const l = Math.min(f.x, f.minX), r = Math.max(f.x + f.width, f.maxX + f.width);
+                                if (l < spanB && r > spanA) badVirus++;
+                            }
                             // Fan platform contents: 8 bits + (1 extra cfile OR 1 floppy)
                             const fp = platforms.find(pl => pl.fan && pl.x === a);
                             const nBits = fp ? fp.rings.length : 0;

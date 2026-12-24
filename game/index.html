@@ -3056,7 +3056,7 @@
     // v0.4.8: after the fans (the last step that moves viruses) the port (100) and pickup (160) rules are checked again for all five virus kinds.
     //   Ports and ordinary pickups too close are removed, as when they settle. A fan platform's own reward (fan floppy / fanExtra file) is kept:
     //   the virus is moved instead (a flyer always moved, never removed unless no spot exists; a ground virus moved, else removed).
-    const fanFixStats = { flyMoved: 0, flyRemoved: 0, groundMoved: 0, groundRemoved: 0, portsRemoved: 0, pickupsRemoved: 0 };
+    const fanFixStats = { flyMoved: 0, flyRemoved: 0, flyStuck: 0, groundStuck: 0, groundMoved: 0, groundRemoved: 0, portsRemoved: 0, pickupsRemoved: 0 };
     function virusList() {
       return patrollers.map(e => ['pat', e]).concat(brutes.map(e => ['bru', e]), worms.map(e => ['worm', e]), spywares.map(e => ['spy', e]), flyers.map(e => ['fly', e]));
     }
@@ -3123,6 +3123,21 @@
     function settleAfterFans() {
       if (!inFolders()) return;
       for (const k in fanFixStats) fanFixStats[k] = 0;
+      // SPEC-code-048: no virus patrols inside a fan span [cx-300, platB+300]. fanRelocateViruses never moves flyers, and a ground virus can end
+      //   up back beside the span later, so every virus still in a span is moved out here (moved, not removed: one with no valid spot stays and is counted).
+      const inFanSpanNow = (l, r) => fans.some(fn => l < fn.platB + FAN_FLOOR_PAD && r > fn.cx - FAN_FLOOR_PAD);
+      for (const f of flyers.slice()) {
+        const [l, r] = virusRange('fly', f);
+        if (!inFanSpanNow(l, r)) continue;
+        if (moveFlyerClear(f)) fanFixStats.flyMoved++; else fanFixStats.flyStuck = (fanFixStats.flyStuck || 0) + 1;
+      }
+      for (const [k, arr] of [['pat', patrollers], ['bru', brutes], ['worm', worms], ['spy', spywares]]) for (const e of arr.slice()) {
+        if (e.plat) continue;                                   // a platform rider is not on the floor
+        const l = k === 'spy' ? Math.min(e.x, e.homeX - 120) : virusSpan(e)[0];
+        const r = k === 'spy' ? Math.max(e.x + e.width, e.homeX + e.width + 120) : virusSpan(e)[1];
+        if (!inFanSpanNow(l, r)) continue;
+        if (moveGroundClear(k, e)) fanFixStats.groundMoved++; else fanFixStats.groundStuck = (fanFixStats.groundStuck || 0) + 1;
+      }
       for (let guard = 0; guard < 20; guard++) {
         let hit = null;
         for (const [a, b] of fanRewards()) { for (const [k, e] of virusList()) { const [l, r] = virusRange(k, e); if (ckptGap(l, r, a, b) < PICKUP_CLEAR) { hit = [k, e]; break; } } if (hit) break; }
