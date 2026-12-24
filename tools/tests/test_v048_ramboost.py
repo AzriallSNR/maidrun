@@ -118,6 +118,20 @@ async def main():
             }""")
             await pg.screenshot(path=f'{SHOTS}/ramboost_hud_jump.png')
 
+            # Approved art: RAM BOOST icon sheet used in the HUD and the port chooser
+            rI = await pg.evaluate("""() => {
+              const proto = CanvasRenderingContext2D.prototype, orig = proto.drawImage; let n = 0;
+              proto.drawImage = function(...a) { if (a[0] === IMG.puRam) n++; return orig.apply(this, a); };
+              gameState = 'playing'; resetWorld(0); beginRun();
+              ramTimer = 480; n = 0; draw(); const hud = n; ramTimer = 0;
+              ringCount = 80; usbFound = true;
+              const t = { x: 300, w: 40, h: 64, used: true, via: 'bits', plug: 0, flash: 0, deny: 0 };
+              openPortChoice(t); n = 0; draw(); const chooser = n; portChoice = null;
+              proto.drawImage = orig;
+              return { loaded: !!(IMG.puRam && IMG.puRam.naturalWidth === 128 && IMG.puRam.naturalHeight === 128), hud, chooser };
+            }""")
+            check('RAM BOOST icon sheet loaded (128x128) and drawn in the HUD and the port chooser', rI['loaded'] and rI['hud'] >= 1 and rI['chooser'] >= 1, rI)
+
             # 3. Chooser with 6 options fits on phone layout
             ctxP = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
             pgP = await ctxP.new_page()

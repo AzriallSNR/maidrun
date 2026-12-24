@@ -66,6 +66,20 @@ async def main():
             await pg.evaluate("cacheState = 'ping'; draw();")
             await pg.screenshot(path=f'{SHOTS}/cache_hud_full.png')
 
+            # Approved art: CACHE icon sheet used in the HUD and the port chooser
+            rI = await pg.evaluate("""() => {
+              const proto = CanvasRenderingContext2D.prototype, orig = proto.drawImage; let n = 0;
+              proto.drawImage = function(...a) { if (a[0] === IMG.puCache) n++; return orig.apply(this, a); };
+              gameState = 'playing'; resetWorld(0); beginRun();
+              cacheState = 'ping'; n = 0; draw(); const hud = n;
+              ringCount = 50; usbFound = true;
+              const t = { x: 300, w: 40, h: 64, used: true, via: 'bits', plug: 0, flash: 0, deny: 0 };
+              openPortChoice(t); n = 0; draw(); const chooser = n; portChoice = null;
+              proto.drawImage = orig;
+              return { loaded: !!(IMG.puCache && IMG.puCache.naturalWidth === 128 && IMG.puCache.naturalHeight === 128), hud, chooser };
+            }""")
+            check('CACHE icon sheet loaded (128x128) and drawn in the HUD and the port chooser', rI['loaded'] and rI['hud'] >= 1 and rI['chooser'] >= 1, rI)
+
             # 2. Port chooser key 5 picks CACHE
             r2 = await pg.evaluate("""() => {
               gameState = 'playing'; resetWorld(0); beginRun();

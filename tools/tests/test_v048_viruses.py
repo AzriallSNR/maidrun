@@ -173,6 +173,45 @@ async def main():
             check('ports keep 100 and pickups 160 from all five virus kinds (5 folders x 200 seeds), fan rewards kept and clear of viruses, no virus near a corrupted patch (100) or bit rot (40)',
                   r6['runs'] == 1000 and r6['portHits'] == 0 and r6['pickHits'] == 0 and r6['rewardHits'] == 0 and r6['rewardMissing'] == 0 and r6['trapHits'] == 0, r6)
 
+            # 7. Approved art: worm & spyware sheets, cells, draw size 0.635 / 32x34, fixed hitboxes, feet on the floor, mirrored facing left
+            r7 = await pg.evaluate("""() => {
+              const proto = CanvasRenderingContext2D.prototype, orig = proto.drawImage; const draws = [];
+              proto.drawImage = function(...a) { if (a.length === 9) { const m = this.getTransform(); draws.push({ img: a[0], sx: a[1], sy: a[2], dx: m.a < 0 ? m.e / Math.abs(m.a) + camera.x - a[7] : a[5], dy: m.a < 0 ? m.f / Math.abs(m.d) - WORLD_OY : a[6], dw: a[7], dh: a[8], flip: m.a < 0 }); } return orig.apply(this, a); };
+              const setup = () => { selectedMaid = 0; gameState = 'playing'; resetWorld(0); beginRun(); groundSegments = [{ x: -2000, width: 200000 }]; corrupts = []; pickups = []; fans = [];
+                patrollers.length = 0; brutes.length = 0; flyers.length = 0; worms.length = 0; spywares.length = 0; camera.x = 80; };
+              const res = { wormLoaded: !!(IMG.worm && IMG.worm.naturalWidth === 192 && IMG.worm.naturalHeight === 128), spyLoaded: !!(IMG.spyware && IMG.spyware.naturalWidth === 192 && IMG.spyware.naturalHeight === 64), worms: [], halves: [], spy: [] };
+              for (const dir of [1, -1]) {
+                for (const anim of [0, 1]) {
+                  setup();
+                  worms.push({ x: 320, y: world.groundY - 26, width: 40, height: 26, minX: 50, maxX: 900, speed: 0, dir, half: false, splitTimer: 0, splitDir: dir, safeTimer: 0, splitSwing: false });
+                  worldClockMs = anim * 180 + 10;
+                  draws.length = 0; draw();
+                  const d = draws.find(q => q.img === IMG.worm);
+                  res.worms.push({ dir, anim, box: [worms[0].width, worms[0].height], d: d ? { cell: d.sx / 64, row: d.sy / 64, dw: +d.dw.toFixed(2), dh: +d.dh.toFixed(2), bottom: +(d.dy + d.dh).toFixed(2), flip: d.flip } : null, gy: world.groundY });
+                  setup();
+                  worms.push({ x: 320, y: world.groundY - 20, width: 20, height: 20, minX: 50, maxX: 900, speed: 0, dir, half: true, splitTimer: 0, splitDir: dir, safeTimer: 0, splitSwing: false });
+                  worldClockMs = anim * 180 + 10;
+                  draws.length = 0; draw();
+                  const h = draws.find(q => q.img === IMG.worm);
+                  res.halves.push({ dir, anim, box: [worms[0].width, worms[0].height], d: h ? { cell: h.sx / 64, row: h.sy / 64, dw: +h.dw.toFixed(2), dh: +h.dh.toFixed(2), bottom: +(h.dy + h.dh).toFixed(2), flip: h.flip } : null });
+                }
+                setup();
+                spywares.push({ x: 360, homeX: 360, y: world.groundY - 34, width: 32, height: 34, minX: 200, maxX: 500, speed: 1, dir, state: 'risen', warnT: 0, riseT: 0 });
+                draws.length = 0; draw();
+                const s = draws.find(q => q.img === IMG.spyware);
+                res.spy.push({ dir, box: [spywares[0].width, spywares[0].height], d: s ? { cell: s.sx / 64, dw: s.dw, dh: s.dh, bottom: s.dy + s.dh, flip: s.flip } : null });
+              }
+              proto.drawImage = orig;
+              return res;
+            }""")
+            gy = r7['worms'][0]['gy']
+            check('worm sheet loaded; whole worm draws row 0 crawl cells at 64 x 0.635, feet on the floor, mirrored facing left; hitbox stays 40x26',
+                  r7['wormLoaded'] and all(w['d'] and w['d']['row'] == 0 and w['d']['cell'] == w['anim'] and abs(w['d']['dw'] - 40.64) < 0.01 and abs(w['d']['bottom'] - gy) < 0.01 and w['d']['flip'] == (w['dir'] < 0) and w['box'] == [40, 26] for w in r7['worms']), r7['worms'])
+            check('worm halves draw row 1 cells at 64 x 0.635, feet on the floor, mirrored facing left; hitbox stays 20x20',
+                  all(w['d'] and w['d']['row'] == 1 and w['d']['cell'] == w['anim'] and abs(w['d']['dw'] - 40.64) < 0.01 and abs(w['d']['bottom'] - gy) < 0.01 and w['d']['flip'] == (w['dir'] < 0) and w['box'] == [20, 20] for w in r7['halves']), r7['halves'])
+            check('spyware sheet loaded; risen spyware draws the move cell at 32x34, feet on the floor, mirrored facing left; hitbox stays 32x34',
+                  r7['spyLoaded'] and all(s['d'] and s['d']['cell'] == 2 and s['d']['dw'] == 32 and s['d']['dh'] == 34 and abs(s['d']['bottom'] - gy) < 0.01 and s['d']['flip'] == (s['dir'] < 0) and s['box'] == [32, 34] for s in r7['spy']), r7['spy'])
+
             # 5. Screenshots: worm whole, worm halves, spyware hidden warning, spyware risen
             await pg.evaluate("""() => {
               selectedMaid = 0; gameState = 'playing'; gamePaused = false; deathState.active = false; deathState.timer = 0; hitStop = 0; resetWorld(0); beginRun(); groundSegments = [{ x: -2000, width: 200000 }]; corrupts = []; pickups = []; fans = []; if (typeof ducts !== 'undefined') ducts = [];   // flat floor, no hazards: a generated pit under the hand-placed maid would kill her

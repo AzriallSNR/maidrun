@@ -6159,6 +6159,13 @@
       ctx.restore();
     }
 
+    // v0.4.8: punch-sheet feet sit further left than in attack (Mara: 8 cell px); shift the punch picture and its lightning so the switch does not step.
+    const PUNCH_FOOT_DX = { mara: 8 };
+    function punchDrawDx(mKey) {
+      if (!mKey || !mKey.startsWith('punch_')) return 0;
+      const off = (PUNCH_FOOT_DX[mKey.slice(6)] || 0) / 128 * MAID_W;
+      return player.facing < 0 ? -off : off;
+    }
     function draw() {
       { const np = performance.now(); const dp = skyLastPerf === null ? 0 : Math.min(100, np - skyLastPerf); skyLastPerf = np;
         if (!gamePaused) skyMs += dp * (gameState === 'playing' ? worldScale() : 1); }   // sky clock: real time, slowed with the world by OVERCLOCK, frozen while paused
@@ -6471,7 +6478,8 @@
         ctx.save();
         if (w.safeTimer > 0) ctx.globalAlpha = ((w.safeTimer >> 1) & 1) ? 0.35 : 0.65;
         if (wReady) {
-          const dw = w.half ? 36 : 56, dh = w.half ? 36 : 56;
+          // approved art: every cell at scale 0.635, bottom of the cell on the bottom of the (fixed) hitbox; hitbox never follows the frame
+          const dw = 64 * 0.635, dh = 64 * 0.635;
           const cell = pAnim;
           const sx = cell * 64, sy = w.half ? 64 : 0;
           const dx = w.x + w.width / 2 - dw / 2, dy = w.y + w.height - dh;
@@ -6516,8 +6524,9 @@
           const curY = gy - curH;
           ctx.save();
           if (sReady && s.state === 'risen') {
-            const cell = pAnim ? 2 : 0;
-            drawSprite(ctx, 'spyware', [cell * 64, 0, 64, 64], s.x + s.width / 2 - 24, gy - 48, 48, 48, s.dir < 0);
+            // approved art: 64x64 cell drawn at 32x34, feet on the floor; risen spyware chases, so the move cell (2)
+            const cell = 2;
+            drawSprite(ctx, 'spyware', [cell * 64, 0, 64, 64], s.x + s.width / 2 - 16, gy - 34, 32, 34, s.dir < 0);
           } else {
             ctx.fillStyle = '#252d44'; ctx.fillRect(s.x + 2, curY + 4, s.width - 4, curH - 4);
             ctx.fillStyle = '#4a5a78'; ctx.fillRect(s.x, curY, s.width, Math.min(8, curH));
@@ -6607,15 +6616,22 @@
             const px = sx + MAID_W / 2, py = sy + MAID_H;                                           // pivot at the feet
             ctx.translate(px, py + bob); ctx.rotate(player.facing * (0.04 + 0.05 * spd)); ctx.translate(-px, -py);   // lean into the run (2-5 degrees)
           }
-          drawSprite(ctx, mKey, mRect, sx, sy, MAID_W, MAID_H, player.facing < 0);
+          drawSprite(ctx, mKey, mRect, sx + punchDrawDx(mKey), sy, MAID_W, MAID_H, player.facing < 0);
           ctx.restore();
           if (shieldActive > 0) drawFirewallBubble(true);                           // D8: faint front pass of the bubble
         }
         // v0.4.8: punch fist lightning (hit & pull-back pictures, + 6-frame flash on hit)
         if ((frame === 'punchHit' || frame === 'punchBack' || attackState.hitFlash > 0) && !wipe) {
-          const fistMap = { punchWind: [38, 152], punchHit: [110, 146], punchBack: [92, 150] };
-          const [fx, fy] = fistMap[frame] || [106, 150];
-          const lx = player.facing > 0 ? sx + (fx / 128) * MAID_W : sx + MAID_W - (fx / 128) * MAID_W;
+          // fist point in cell pixels, keyed by character. Punch-sheet values; the other characters get their own when their sheets arrive.
+          const fistMapPunch = { mara: { punchWind: [16.5, 189.5], punchHit: [117, 162.5], punchBack: [95, 166] } };
+          // fallback (attack picture): the fist is the same in all three punch frames, so both lightning frames use the attack fist
+          const fistMapAttack = { punchWind: [110, 146], punchHit: [110, 146], punchBack: [110, 146] };
+          const fistMapAttackByMaid = {};   // per-character attack-fist overrides, if one maid's fist sits elsewhere
+          const punching = maidSprite(curMaid().id, frame)[0] === 'punch_' + curMaid().id;
+          const fistMap = punching ? (fistMapPunch[curMaid().id] || fistMapAttack) : (fistMapAttackByMaid[curMaid().id] || fistMapAttack);
+          const [fx, fy] = fistMap[frame] || [110, 146];
+          const psx = sx + punchDrawDx(punching ? 'punch_' + curMaid().id : '');
+          const lx = player.facing > 0 ? psx + (fx / 128) * MAID_W : psx + MAID_W - (fx / 128) * MAID_W;
           const ly = sy + (fy / 256) * MAID_H;
           const flick = Math.floor(attackState.timer / 2);
           ctx.save();
