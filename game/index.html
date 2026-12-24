@@ -3080,6 +3080,14 @@
       if (l < ckptSafeEnd()) return false;
       for (let px = l; px <= r; px += 10) if (!groundSegments.some(g => !g.bridge && !g.rot && !g.arena && px >= g.x && px <= g.x + g.width)) return false;
       if (inFolders() && arenaX && r > arenaX - 260) return false;
+      // rules a normally placed flyer ends up with: its own segment has no feature (no corrupted patch, bit rot or port), hazards are spaced
+      //   >= 300 apart, save points clear flyers within 160, floor corrupted files keep CFILE_CLEAR (160) from flyer ranges
+      if (corrupts.some(c => ckptGap(l, r, c.x, c.x + c.w) < 100)) return false;
+      for (let i = 0; i < groundSegments.length; i++) { const s = groundSegments[i], nx = groundSegments[i + 1];
+        if ((s.bridge || s.rot) && ckptGap(l, r, s.x, s.x + s.width) < 40) return false;
+        if (nx && !nx.bridge && !s.bridge && nx.x > s.x + s.width + 0.01 && ckptGap(l, r, s.x + s.width, nx.x) <= 0) return false; }
+      if (checkpoints.some(k => ckptGap(l, r, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < PICKUP_CLEAR)) return false;
+      if (cfiles.some(c => !c.plat && ckptGap(l, r, c.x, c.x) < CFILE_CLEAR)) return false;
       return true;
     }
     function moveFlyerClear(f) {

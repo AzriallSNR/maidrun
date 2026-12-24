@@ -414,7 +414,7 @@ async def main():
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
             # R19_ONLY=autopilot: run only the seeded autopilot section (e.g. to carry on after a timeout), same checks and pass condition
-            for t in (() if os.environ.get('R19_ONLY') == 'autopilot' else (test_modes_title, test_progression, test_fairness, test_boss_damage, test_patterns, test_exit_stats_victory, test_leaderboard_retry, test_endless, test_bosses_without_shots)):
+            for t in (() if os.environ.get('R19_ONLY') == 'autopilot' else (test_modes_title, test_progression, test_fairness, test_boss_damage, test_patterns, test_exit_stats_victory, test_leaderboard_retry, test_endless) + (() if os.environ.get('R19_SKIP_BOSS_NOSHOT') == '1' else (test_bosses_without_shots,))):
                 try: await t(b)
                 except Exception as e: check(t.__name__ + ' ran', False, repr(e)[:400])
             if os.environ.get('R19_SKIP_AUTOPILOT') == '1':
