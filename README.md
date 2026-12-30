@@ -36,6 +36,19 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.11
+
+- **Slides defeat bugs.** Sliding into a virus defeats it with the normal score, bits and corruption reward, without using up FIREWALL.
+- **Slide tunnel bounce-back.** Walking into the side of a slide tunnel without sliding bounces you back slightly so you can slide straight through.
+- **No stuck bugs.** Ground viruses that get nudged by ramps or slide tunnels now keep enough room to patrol cleanly.
+- **More hills and hilltop platforms.** Every folder has more hills, every hill has a platform above it, and corrupted floors and USB ports stay at their full counts.
+- **RAM BOOST costs 30 bits.** RAM BOOST now costs 30 bits at a USB port and is included in auto-pick.
+- **Clearer corruption popups.** Touching a corrupted floor near 100% corruption now shows the actual amount added up to the cap.
+- **Files stay in the open.** Corrupted files and file clusters no longer sit under higher platforms or inside slide tunnels, and sliding past a file no longer starts cleaning it.
+- **Overheating chips.** Folders now have hot chips embedded in the floor with slide switches ahead of them. Slide over a switch to cool its chip for +100 score and -10% corruption; leaving a chip hot raises the corruption penalty for later skipped viruses.
+- **Space confirms menus.** Pressing Space confirms menus and text dialogs like Enter, and holding Space will not confirm the next screen or jump on the first frame of play.
+- **Three slide tunnels, no cable ducts.** Cable ducts are removed and every folder now has three slide tunnels.
+
 ### v0.4.10
 
 - **CACHE is used once.** Using a stored power-up uses up the Cache, so you need to find or buy another one to store a power-up again.
@@ -244,7 +257,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | C | Lightning shot (costs 15 bits, or 12 bits for Hera) |
 | ↓ or S | Use a USB port terminal: buy a power-up, usually for 30 bits (carried USB sticks plug in automatically). Otherwise, slide while on the ground, or drop off a zip line |
 | V | Use the power-up stored in CACHE |
-| 1 / 2 / 3 / 4 / 5 / 6 | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING / CACHE / RAM BOOST (64 bits) directly |
+| 1 / 2 / 3 / 4 / 5 / 6 | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING / CACHE / RAM BOOST (30 bits) directly |
 | ← → or A / D, Z / C, Enter / Space / X / ↑, Esc | In the USB port chooser: move (Z = next, C = previous), confirm, cancel a purchase |
 | Zip line | Climb the steps and jump into the cable to grab it. You let go automatically at the end |
 | P or Esc | Pause |

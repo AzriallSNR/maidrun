@@ -34,7 +34,7 @@ async def main():
             r1 = await pg.evaluate("""() => {
               const simJump = (maidIdx, hold, startRise, withPing) => {
                 selectedMaid = maidIdx; gameState = 'playing'; resetWorld(0); beginRun();
-                patrollers.length = 0; flyers.length = 0; brutes.length = 0; platforms.length = 0; ducts.length = 0;
+                patrollers.length = 0; flyers.length = 0; brutes.length = 0; platforms.length = 0;
                 if (startRise > 0) platforms.push({ x: 0, w: 600, top: world.groundY - startRise, step: 1 });
                 player.x = 150; player.y = world.groundY - startRise - player.height; player.onGround = true; player.velY = 0;
                 ramTimer = RAM_FRAMES; pingTimer = withPing ? PING_FRAMES : 0; pingJumpUsed = false;
@@ -75,16 +75,17 @@ async def main():
               gameState = 'playing'; resetWorld(0); beginRun();
               const out = {};
               out.notInFloppies = !POWERUP_TYPES.includes('ram');
-              // Refuse at 63 bits
-              ringCount = 63; usbFound = true;
+              // Refuse at 29 bits
+              ringCount = 29; usbFound = true;
               const t1 = { x: 300, w: 40, h: 64, used: true, via: 'bits', plug: 0, flash: 0, deny: 0 };
               openPortChoice(t1);
               confirmPortChoice(5); // index 5 = key 6 = ram
-              out.at63 = [ringCount, !!portChoice, ramTimer];
-              // Buy at 64 bits
-              ringCount = 64;
+              out.at29 = [ringCount, !!portChoice, ramTimer];
+              // Buy at 30 bits
+              ringCount = 30; t1.via = 'bits';
+              openPortChoice(t1);
               confirmPortChoice(5);
-              out.at64 = [ringCount, !!portChoice, ramTimer];
+              out.at30 = [ringCount, !!portChoice, ramTimer];
               // Free with USB
               ramTimer = 0; ringCount = 5;
               const t2 = { x: 400, w: 40, h: 64, used: true, via: 'usb', plug: 0, flash: 0, deny: 0 };
@@ -96,16 +97,16 @@ async def main():
               collectPowerup({ type: 'ram' });
               out.notCached = [cacheState, ramTimer];
               // Auto-pick never chooses ram
-              shieldActive = 1; magnetTimer = 600; speedBoostTimer = 480; pingTimer = 600; cacheState = 'empty';
+              shieldActive = 1; magnetTimer = 600; speedBoostTimer = 480; pingTimer = 600; ramTimer = 0; cacheState = 'empty';
               const picks = [];
               for (let i = 0; i < 40; i++) picks.push(portPowerupChoice());
               out.autoPickHasRam = picks.includes('ram');
               return out;
             }""")
-            check('RAM BOOST not in floppies, never cached, auto-pick never picks it',
-                  r2['notInFloppies'] and r2['notCached'] == ['empty', 480] and not r2['autoPickHasRam'], r2)
-            check('RAM BOOST refused at 63 (bits unchanged, chooser stays open), bought at 64, free with USB',
-                  r2['at63'] == [63, True, 0] and r2['at64'] == [0, False, 480] and r2['viaUsb'] == [5, False, 480], r2)
+            check('RAM BOOST not in floppies, never cached, auto-pick may pick it',
+                  r2['notInFloppies'] and r2['notCached'] == ['empty', 480] and r2['autoPickHasRam'], r2)
+            check('RAM BOOST refused at 29 (bits unchanged), bought at 30, free with USB',
+                  r2['at29'] == [29, False, 0] and r2['at30'] == [0, False, 480] and r2['viaUsb'] == [5, False, 480], r2)
 
             # Screenshot of HUD + jump burst
             await pg.evaluate("""() => {

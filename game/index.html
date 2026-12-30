@@ -51,6 +51,11 @@
     #touchControls .grp { display:flex; gap:10px; pointer-events:auto; }
     #touchControls button { width:56px; height:56px; border-radius:50%; border:2px solid rgba(0,212,255,0.6); background:rgba(13,17,23,0.45); color:#e0f7ff; font:bold 13px monospace; touch-action:none; -webkit-user-select:none; user-select:none; }
     #touchControls button:active, #touchControls button.on { background:rgba(0,212,255,0.35); }
+    #startOverlay button:focus, #nameEditOverlay button:focus, #serverOverlay button:focus, #scoreEntrySection button:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px #ffffff, 0 0 16px #00d4ff !important;
+    }
+    .dlgHint { color:#8899aa; font-size:12px; margin-top:8px; }
   </style>
 </head>
 <body>
@@ -72,6 +77,7 @@
           <div style="margin-top:8px;">
             <button id="startNextBtn" style="background:#00d4ff; color:#0d1117; border:2px solid #00d4ff; padding:10px 28px; min-height:46px; font-size:17px; font-weight:bold; cursor:pointer; font-family:monospace;">NEXT</button>
           </div>
+          <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms</div>
         </div>
         <div id="startStep2" style="display:none;">
           <h2 style="color:#00d4ff; font-size:24px; margin-bottom:10px; letter-spacing:2px;">SHARE YOUR SCORES?</h2>
@@ -95,6 +101,7 @@
           <button id="nameEditSave" style="background:#00d4ff; color:#0d1117; border:none; padding:8px 20px; font-size:16px; cursor:pointer; font-family:monospace;">Save</button>
           <button id="nameEditCancel" style="background:#0d1117; color:#9fb4c8; border:2px solid #556678; padding:6px 18px; margin-left:8px; font-size:16px; cursor:pointer; font-family:monospace;">Cancel</button>
         </div>
+        <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms</div>
       </div>
     </div>
     <div id="serverOverlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(13,17,23,0.92); color:#f5f6fa; text-align:center; z-index:13; font-family:monospace;">
@@ -112,7 +119,7 @@
           <button id="serverHome" style="background:none; border:1px solid #556678; color:#9fb4c8; font-family:monospace; font-size:12px; padding:2px 8px; cursor:pointer;">use the home server</button>
           <button id="serverLocal" style="background:none; border:1px solid #556678; color:#9fb4c8; font-family:monospace; font-size:12px; padding:2px 8px; margin-left:6px; cursor:pointer;">local only (clear)</button>
         </div>
-        <div style="color:#667; font-size:12px; margin-top:8px;">ENTER save &middot; ESC cancel</div>
+        <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms &middot; ESC cancel</div>
       </div>
     </div>
     <!-- v0.4.2: Escape / P pause menu (Resume, Restart, Return to title). Above the folder-complete overlay (z 11). -->
@@ -143,6 +150,7 @@
           <p style="color:#888; margin-bottom:12px;">Score card: enter your name (kept on this device, change it any time):</p>
           <input id="nameInput" type="text" maxlength="12" placeholder="Your name..." style="background:#161b22; border:2px solid #00d4ff; color:#f5f6fa; padding:8px 12px; font-size:18px; width:240px; text-align:center; outline:none;">
           <button id="submitBtn" style="background:#00d4ff; color:#0d1117; border:none; padding:8px 20px; margin-left:8px; font-size:18px; cursor:pointer; font-family:monospace;">Submit</button>
+          <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms</div>
         </div>
         <div id="retriedNote" style="display:none; margin:0 0 10px; padding:6px 10px; border:2px solid #ffb347; color:#ffb347; font-size:16px; font-weight:bold; letter-spacing:1px;">Retried run, no high score</div>
         <div id="leaderboardSection" style="display:none;">
@@ -598,7 +606,8 @@
         bits: 'assets/Spritesheets/spritesheet_bits.png',
         powerups: 'assets/Spritesheets/spritesheet_powerups.png',
         viruses: 'assets/Spritesheets/spritesheet_viruses.png',
-        pcb: 'assets/Spritesheets/spritesheet_pcb.png'
+        pcb: 'assets/Spritesheets/spritesheet_pcb.png',
+        cpuChip: 'assets/Spritesheets/spritesheet_cpu_chip.png'
       };
       for (const m of MAIDS) sheets['maid_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '.png';
       // phase 2 art hookups
@@ -812,7 +821,7 @@
     let pingTimer = 0, pingJumpUsed = false, pingRings = [];
     // v0.4.8 CACHE & RAM BOOST
     let cacheState = 'none';       // 'none' | 'empty' | 'magnet' | 'shield' | 'speed' | 'ping'
-    const RAM_PRICE = 64, RAM_FRAMES = 480, RAM_JUMP_V = -10.55, RAM_MAX_RISE = 420;
+    const PORT_PRICE = 30, RAM_PRICE = PORT_PRICE, RAM_FRAMES = 480, RAM_JUMP_V = -10.55, RAM_MAX_RISE = 420;
     let ramTimer = 0, ramJumpActive = false, ramBursts = [];
     function spawnRamBurst(cx, by) {
       for (let i = 0; i < 10; i++) {
@@ -1132,7 +1141,7 @@
       if (gameState === 'title' && (e.key === 's' || e.key === 'S') && !e.repeat) { e.preventDefault(); openServerSettings(); return; }
       if (gameState === 'title' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'a' || e.key === 'd' || e.key === 'A' || e.key === 'D')) { e.preventDefault(); setTitleMode(titleMode === 'folders' ? 'endless' : 'folders'); SFX.menuBlip(); return; }
       // Title -> maid select with Space / Enter
-      if (gameState === 'title' && (e.key === ' ' || e.key === 'Space' || e.key === 'Enter')) {
+      if (gameState === 'title' && (isSpaceKey(e) || e.key === 'Enter')) {
         e.preventDefault();
         startFromTitle('key');
         return;
@@ -1150,7 +1159,7 @@
         //   punch (Z) -> next power-up, shot (C; the game has no kick) -> previous, jump (Space / X / Up) or Enter -> confirm.
         else if (k === 'z' || k === 'Z') portChoiceMove(1);
         else if (k === 'c' || k === 'C') portChoiceMove(-1);
-        else if (k === 'Enter' || k === ' ' || k === 'Space' || k === 'x' || k === 'X' || k === 'ArrowUp') confirmPortChoice();
+        else if (k === 'Enter' || isSpaceKey(e) || k === 'x' || k === 'X' || k === 'ArrowUp') confirmPortChoice();
         else if (k === 'Escape') cancelPortChoice();
         return;
       }
@@ -1164,7 +1173,7 @@
       if (gameState === 'playing' && (e.key === 'v' || e.key === 'V') && !e.repeat) { releaseCache(); return; }
       if (e.key === 'ArrowLeft')  keys.left = true;
       if (e.key === 'ArrowRight') keys.right = true;
-      if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Space' || e.key === 'x' || e.key === 'X') {
+      if (e.key === 'ArrowUp' || isSpaceKey(e) || e.key === 'x' || e.key === 'X') {
         if (!keys.jump) keys.jumpPressed = true;
         keys.jump = true;
         e.preventDefault();
@@ -1183,13 +1192,155 @@
       chooserHeld.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
       if (e.key === 'ArrowLeft')  keys.left = false;
       if (e.key === 'ArrowRight') keys.right = false;
-      if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Space' || e.key === 'x' || e.key === 'X') {
+      if (e.key === 'ArrowUp' || isSpaceKey(e) || e.key === 'x' || e.key === 'X') {
         keys.jump = false;
       }
       if (e.key === 'z' || e.key === 'Z') {
         keys.attack = false;
       }
     });
+    // ------------------------------------------------------------------
+    // v0.4.11 Section 9: Space confirms menus like Enter & one press, one action
+    // ------------------------------------------------------------------
+    function isSpaceKey(e) {
+      return e.key === ' ' || e.key === 'Space' || e.key === 'Spacebar' || e.code === 'Space';
+    }
+    function menuActionKey(e) {
+      if (isSpaceKey(e)) return 'Space';
+      if (e.key === 'Enter') return 'Enter';
+      return null;
+    }
+    function activeTextDialog() {
+      if (startScreenOpen && startScreenStep === 1) {
+        return { ov: document.getElementById('startOverlay'), inp: document.getElementById('startNameInput'), btn: document.getElementById('startNextBtn'), confirm: submitStartName, cancel: null };
+      }
+      if (nameEditOpen) {
+        return { ov: document.getElementById('nameEditOverlay'), inp: document.getElementById('nameEditInput'), btn: document.getElementById('nameEditSave'), confirm: () => closeNameEdit(true), cancel: () => closeNameEdit(false) };
+      }
+      if (serverOpen) {
+        return { ov: document.getElementById('serverOverlay'), inp: document.getElementById('serverInput'), btn: document.getElementById('serverSave'), confirm: () => closeServerSettings(true), cancel: () => closeServerSettings(false) };
+      }
+      const sov = document.getElementById('scoreOverlay');
+      const sec = document.getElementById('scoreEntrySection');
+      if (sov && sov.style.display === 'block' && sec && sec.style.display !== 'none') {
+        return { ov: sov, inp: document.getElementById('nameInput'), btn: document.getElementById('submitBtn'), confirm: submitScore, cancel: null };
+      }
+      return null;
+    }
+    function inAnyMenuOrDialog(e) {
+      if (startScreenOpen || nameEditOpen || serverOpen || pauseMenuOpen || folderOverlayOpen || !!portChoice) return true;
+      const sov = document.getElementById('scoreOverlay');
+      if (sov && sov.style.display === 'block') return true;
+      if (gameState !== 'playing') return true;
+      if (e && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return true;
+      return false;
+    }
+    const menuHeldKeys = new Set();
+    window.addEventListener('keydown', (e) => {
+      const mk = menuActionKey(e);
+      const dlg = activeTextDialog();
+      const inInput = !!(dlg && document.activeElement === dlg.inp);
+
+      // 1. One press, one action: swallow held Space / Enter repeats across screens and into gameplay
+      if (mk && menuHeldKeys.has(mk)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        keys.jump = false;
+        keys.jumpPressed = false;
+        return;
+      }
+
+      // 2. Active text dialog navigation, typing-from-button, and Space/Enter confirm
+      if (dlg) {
+        if (e.key === 'Escape' && dlg.cancel) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          dlg.cancel();
+          return;
+        }
+        if (e.key === 'ArrowDown' && inInput) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          dlg.inp.dataset.replaceOnType = '0';
+          dlg.btn.focus();
+          return;
+        }
+        if (e.key === 'ArrowUp' && !inInput) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          dlg.inp.dataset.replaceOnType = '0';
+          dlg.inp.focus();
+          dlg.inp.select();
+          return;
+        }
+        if (inInput) {
+          dlg.inp.dataset.replaceOnType = '0';
+          if (mk === 'Enter') {
+            menuHeldKeys.add('Enter');
+            e.preventDefault(); e.stopImmediatePropagation();
+            keys.jump = false; keys.jumpPressed = false;
+            dlg.confirm();
+            return;
+          }
+          // Space or normal typing inside text box: let the input handle it, keep game from seeing it
+          e.stopPropagation();
+          return;
+        }
+        // Not in text box (focus is on confirm button, another button, or elsewhere in dialog)
+        if (mk) {
+          menuHeldKeys.add(mk);
+          e.preventDefault(); e.stopImmediatePropagation();
+          keys.jump = false; keys.jumpPressed = false;
+          const ae = document.activeElement;
+          if (ae && ae.tagName === 'BUTTON' && dlg.ov && dlg.ov.contains(ae) && ae !== dlg.btn) {
+            ae.click();
+          } else {
+            dlg.confirm();
+          }
+          return;
+        }
+        // Typing a letter, number, or Backspace while confirm button has focus -> focus text box & apply
+        if (document.activeElement === dlg.btn && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.key === 'Backspace') {
+            e.preventDefault(); e.stopImmediatePropagation();
+            const rep = dlg.inp.dataset.replaceOnType === '1';
+            dlg.inp.dataset.replaceOnType = '0';
+            dlg.inp.focus();
+            dlg.inp.value = rep ? '' : dlg.inp.value.slice(0, -1);
+            return;
+          }
+          if (e.key.length === 1 && !isSpaceKey(e)) {
+            e.preventDefault(); e.stopImmediatePropagation();
+            const rep = dlg.inp.dataset.replaceOnType === '1';
+            dlg.inp.dataset.replaceOnType = '0';
+            dlg.inp.focus();
+            const maxL = dlg.inp.maxLength > 0 ? dlg.inp.maxLength : 100;
+            const nextVal = rep ? e.key : (dlg.inp.value + e.key);
+            dlg.inp.value = nextVal.slice(0, maxL);
+            return;
+          }
+        }
+        return;
+      }
+
+      // 3. Any other menu / dialog (intro, title, select, share step, pause, folder overlay, game-over, port chooser)
+      if (mk && inAnyMenuOrDialog(e)) {
+        menuHeldKeys.add(mk);
+        keys.jump = false;
+        keys.jumpPressed = false;
+      }
+    }, true);
+
+    window.addEventListener('keyup', (e) => {
+      const mk = menuActionKey(e);
+      if (mk && menuHeldKeys.has(mk)) {
+        menuHeldKeys.delete(mk);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        keys.jump = false;
+        keys.jumpPressed = false;
+      }
+    }, true);
+
+    window.addEventListener('blur', () => { menuHeldKeys.clear(); }, true);
+
 
     // ============================================================
     // ATTACK STATE
@@ -1217,7 +1368,7 @@
     const CORRUPT_MIN_W = 40, CORRUPT_MAX_W = 90, CORRUPT_H = 10;
     const ROT_TILE = 60, ROT_DELAY = 30;                               // 0.5 s from first step to crumble (x worldScale)
     const BRIDGE_PERIOD = 150, BRIDGE_SOLID = 84, BRIDGE_WARN = 30;    // frames: 1.4 s solid, 0.5 s flicker (solid), 0.6 s gone
-    const USB_MAX = 3, PORT_PRICE = 30, PLUG_FRAMES = 24;
+    const USB_MAX = 3, PLUG_FRAMES = 24;
     let corrupts = [], pickups = [], terminals = [];
     let usbCount = 0, featCooldown = 0, lastTerminalX = 0, nearTerminal = null, bridgeBlock = 0;
     // D6 (design 2026-12-15): no USB port terminal is placed or shown until the player has picked up at least one USB stick in the current run.
@@ -1341,10 +1492,54 @@
     function cfileBottom(f) { return (f && f.by !== undefined ? f.by : world.groundY) - CFILE_LIFT; }
     const CFILE_ENDLESS_EVERY = 6000;     // Endless has no folders: about one file every 6000-9000 units after the opening stretch
     let cfiles = [], cfileRewards = [], cfilesPlaced = false, cfileNextX = 0;
+    const CFILE_CLEAN_REACH = 53, CFILE_CLEAN_H = 70;
+    function rectBlockedByHigherPlat(left, right, botY, surfY, ownPlat) {
+      for (let i = 0; i < platforms.length; i++) {
+        const p = platforms[i];
+        if (ownPlat && p === ownPlat) continue;
+        if (p.top >= surfY) continue;                     // only platforms higher than the cluster's surface
+        if (botY <= p.top) continue;                      // floating piece wholly above higher platform's top is allowed
+        if (left < p.x + p.w && right > p.x) return true;
+      }
+      return false;
+    }
+    function rectInTunnelFloor(left, right, surfY, ownPlat) {
+      if (ownPlat || surfY < world.groundY - 4) return false;
+      for (let i = 0; i < tunnels.length; i++) {
+        const t = tunnels[i];
+        if (left < t.x + t.w && right > t.x) return true;
+      }
+      return false;
+    }
+    function cfilePieceClear(fx, surfY, ownPlat) {
+      if (rectBlockedByHigherPlat(fx - CFILE_CLEAN_REACH, fx + CFILE_CLEAN_REACH, surfY, surfY, ownPlat)) return false;
+      if (rectInTunnelFloor(fx - CFILE_DRAW / 2, fx + CFILE_DRAW / 2, surfY, ownPlat)) return false;
+      return true;
+    }
+    function clusterLayoutClear(hx, slots, badList, surfYFn, ownPlat) {
+      const hubBase = surfYFn(hx);
+      const hubBot = hubBase - NODE_FOLDER_BOTTOM;
+      if (rectBlockedByHigherPlat(hx - NODE_FOLDER / 2, hx + NODE_FOLDER / 2, hubBot, hubBase, ownPlat)) return false;
+      if (rectInTunnelFloor(hx - NODE_FOLDER / 2, hx + NODE_FOLDER / 2, hubBase, ownPlat)) return false;
+      for (let i = 0; i < slots.length; i++) {
+        const sl = slots[i], sx = hx + sl.dx, sb = surfYFn(sx);
+        const isBad = badList ? badList.includes(sl) : !!sl.f;
+        if (isBad) {
+          if (!cfilePieceClear(sx, sb, ownPlat)) return false;
+        } else {
+          const nBot = sb - (sl.up || 0);
+          if (rectBlockedByHigherPlat(sx - NODE_FILE / 2, sx + NODE_FILE / 2, nBot, sb, ownPlat)) return false;
+          if (!sl.up && rectInTunnelFloor(sx - NODE_FILE / 2, sx + NODE_FILE / 2, sb, ownPlat)) return false;
+        }
+      }
+      return true;
+    }
     function cfileSpotOk(x, hz, lo, hi) {
       if (x < lo || x > hi) return false;
       if (inFolders() && nearRamp(x - 20, x + 20, HILL_RAMP_PAD)) return false;
       if (!groundSegments.some(sg => !sg.bridge && !sg.rot && !sg.arena && x - 20 >= sg.x && x + 20 <= sg.x + sg.width)) return false;
+      const sy = inFolders() ? groundYAt(x) : world.groundY;
+      if (!cfilePieceClear(x, sy, null)) return false;
       if (pickupClearance({ x }, hz) < CFILE_CLEAR) return false;
       if (terminals.some(t => x > t.x - 80 && x < t.x + t.w + 80)) return false;
       if (pickups.some(p => Math.abs(p.x - x) < 60)) return false;
@@ -1409,10 +1604,17 @@
       const bad = [];
       for (const sl of cand) if (bad.length < k && bad.every(b => Math.abs(b.dx - sl.dx) >= NODE_BAD_GAP)) bad.push(sl);
       if (bad.length < k) return null;
+      const resolvedSlots = slots.map(sl => ({
+        dx: sl.dx,
+        up: bad.includes(sl) ? 0 : (sl.up || (nodeFloorOk(hx + sl.dx, hz) ? 0 : 60 + Math.round(Math.random() * 30))),
+        isBad: bad.includes(sl)
+      }));
+      const floorSurf = (qx) => inFolders() ? groundYAt(qx) : world.groundY;
+      if (!clusterLayoutClear(hx, resolvedSlots, resolvedSlots.filter(sl => sl.isBad), floorSurf, null)) return null;
       const c = { x: hx, icon: inFolders() ? 1 + Math.max(0, Math.min(folderIdx, FOLDERS.length - 1)) : 0, files: [] };
-      for (const sl of slots) {
-        if (bad.includes(sl)) { const f = addCfile(hx + sl.dx); f.cl = c; c.files.push({ dx: sl.dx, up: 0, f }); }
-        else c.files.push({ dx: sl.dx, up: sl.up || (nodeFloorOk(hx + sl.dx, hz) ? 0 : 60 + Math.round(Math.random() * 30)), f: null });
+      for (const sl of resolvedSlots) {
+        if (sl.isBad) { const f = addCfile(hx + sl.dx); f.cl = c; c.files.push({ dx: sl.dx, up: 0, f }); }
+        else c.files.push({ dx: sl.dx, up: sl.up, f: null });
       }
       fclusters.push(c);
       return c;
@@ -1452,7 +1654,7 @@
         dx: Math.max(-maxDx, Math.min(maxDx, Math.round(flip * dx))),
         up: up ? Math.max(56, Math.round(up)) : 0,
       }));
-      const cand = slots.filter(sl => !sl.up && hx + sl.dx - CFILE_DRAW / 2 >= p.x + 12 && hx + sl.dx + CFILE_DROP_DX + 18 <= p.x + p.w - 8 && !cfiles.some(f => Math.abs(f.x - (hx + sl.dx)) < 400));
+      const cand = slots.filter(sl => !sl.up && hx + sl.dx - CFILE_DRAW / 2 >= p.x + 12 && hx + sl.dx + CFILE_DROP_DX + 18 <= p.x + p.w - 8 && !cfiles.some(f => Math.abs(f.x - (hx + sl.dx)) < 400) && clusterLayoutClear(hx, slots, [sl], () => p.top, p));
       if (!cand.length) return null;
       const badSlot = cand[Math.floor(Math.random() * cand.length)];
       const c = { x: hx, by: p.top, plat: p, icon: inFolders() ? 1 + Math.max(0, Math.min(folderIdx, FOLDERS.length - 1)) : 0, files: [] };
@@ -1546,13 +1748,35 @@
     const WIPE_MAID_CX = 63;              // her body centre in the strip cell (cell x): the hitbox is held there
     let wipe = null;                      // { f, side } while Mara-Jade wipes file f; side 1 = she kneels left of it facing right
     function maidWipes() { return !!IMG['wipe_' + curMaid().id]; }   // v0.4.5: all 14 characters kneel and wipe (was Mara-Jade only)
+    function playerInsideTunnel() {
+      const feet = player.y + player.height;
+      for (let i = 0; i < tunnels.length; i++) {
+        const t = tunnels[i];
+        if (player.x + player.width > t.x && player.x < t.x + t.w && feet > t.topY + 0.5 && player.y < world.groundY) return true;
+      }
+      return false;
+    }
     function startWipe(f) {
-      const side = player.facing < 0 ? -1 : 1;
+      if (slide.active || playerInsideTunnel()) return;
+      let side = player.facing < 0 ? -1 : 1;
+      const wby = f.by !== undefined ? f.by : world.groundY;
+      const bodyInTun = (sd) => {
+        const cx = f.x - sd * (WIPE_FILE_CX - WIPE_MAID_CX) * WIPE_SCALE;
+        const px = cx - player.width / 2;
+        return tunnels.some(t => px + player.width > t.x && px < t.x + t.w && wby > t.topY + 0.5);
+      };
+      if (bodyInTun(side) && !bodyInTun(-side)) side = -side;
       wipe = { f, side }; f.wipe = true;
       holdWipe();
     }
     function holdWipe() {                 // pin her beside the file, on its floor/platform top, still
       const wby = wipe.f.by !== undefined ? wipe.f.by : world.groundY;
+      const bodyInTun = (sd) => {
+        const cx = wipe.f.x - sd * (WIPE_FILE_CX - WIPE_MAID_CX) * WIPE_SCALE;
+        const px = cx - player.width / 2;
+        return tunnels.some(t => px + player.width > t.x && px < t.x + t.w && wby > t.topY + 0.5);
+      };
+      if (bodyInTun(wipe.side) && !bodyInTun(-wipe.side)) wipe.side = -wipe.side;
       const cx = wipe.f.x - wipe.side * (WIPE_FILE_CX - WIPE_MAID_CX) * WIPE_SCALE;
       player.x = cx - player.width / 2; player.y = wby - player.height;
       player.velX = 0; player.velY = 0; player.onGround = true; player.facing = wipe.side;
@@ -1574,7 +1798,8 @@
         if (f.st === 'corrupt') {
           const hw = CFILE_DRAW * 0.4;
           // touch: the file's middle 80 % in x; in y the v0.4.0 test (her feet below the file's top + 4), also bounded by the file's bottom
-          if (player.x + player.width > f.x - hw && player.x < f.x + hw && player.y < fb && player.y + player.height > ft + 4) {
+          // v0.4.11: cleaning cannot start while sliding or inside a slide tunnel
+          if (!slide.active && !playerInsideTunnel() && player.x + player.width > f.x - hw && player.x < f.x + hw && player.y < fb && player.y + player.height > ft + 4) {
             f.st = 'repair'; f.t = 0; SFX.menuBlip();
             if (maidWipes() && !wipe && !deathState.active) startWipe(f);   // v0.4.2 A3 / v0.4.5: every character kneels and wipes
           }
@@ -1717,10 +1942,11 @@
       if (magnetTimer <= 0) missing.push('magnet');
       if (speedBoostTimer <= 0) missing.push('speed');
       if (pingTimer <= 0) missing.push('ping');                                    // D4
+      if (ramTimer <= 0) missing.push('ram');                                      // v0.4.11: RAM BOOST included in auto-pick
       if (missing.length) return missing[Math.floor(Math.random() * missing.length)];
       if (cacheState === 'none') return 'cache';                                   // v0.4.8: CACHE never replaces a missing real power-up
-      const left = [['magnet', magnetTimer / WIFI_FRAMES], ['speed', speedBoostTimer / OVERCLOCK_FRAMES], ['ping', pingTimer / perk('pingFrames', PING_FRAMES)]];
-      left.sort((a, b) => a[1] - b[1]);                                            // all held: top up the one closest to running out (never RAM BOOST)
+      const left = [['magnet', magnetTimer / WIFI_FRAMES], ['speed', speedBoostTimer / OVERCLOCK_FRAMES], ['ping', pingTimer / perk('pingFrames', PING_FRAMES)], ['ram', ramTimer / RAM_FRAMES]];
+      left.sort((a, b) => a[1] - b[1]);                                            // all held: top up the one closest to running out
       return left[0][0];
     }
     const PORT_CHOICE_FRAMES = 180;                  // 3 s to choose, then auto-pick
@@ -1743,7 +1969,7 @@
         const price = portChoicePrice(type);
         if (ringCount < price) {
           if (ringCount < PORT_PRICE) { cancelPortChoice(); return; }
-          SFX.denied(); return;                                                     // e.g. RAM BOOST under 64 bits: stay open, bits unchanged
+          SFX.denied(); return;                                                     // insufficient bits: stay open, bits unchanged
         }
         ringCount -= price; ringPopTimer = 10;
         scorePopups.push({ x: pc.t.x + pc.t.w / 2, y: (pc.t.by || world.groundY) - pc.t.h - 34, text: '-' + price + ' BITS', timer: 40, dy: -1, color: '#ffc23a' });
@@ -1840,9 +2066,12 @@
           if (inFolders()) {
             if (!c.spent) {
               c.spent = true;
+              const corrBefore = corruption;
               addCorruption(20);
+              const gained = Math.round(corruption - corrBefore);
+              const popText = corrBefore >= CORRUPT_FULL ? 'CORRUPTION MAX' : (corrBefore + 20 > CORRUPT_FULL ? '+' + gained + '% CORRUPTION (MAX)' : '+20% CORRUPTION');
               SFX.damage();
-              scorePopups.push({ x: c.x + c.w / 2, y: gy - 26, text: '+20% CORRUPTION', timer: 55, dy: -1.1, color: '#ff2bd6' });
+              scorePopups.push({ x: c.x + c.w / 2, y: gy - 26, text: popText, timer: 55, dy: -1.1, color: '#ff2bd6' });
               startCorruptBounce(c);
             }
           } else {
@@ -2129,7 +2358,8 @@
     function ckptSnapshot() {
       return { x: player.x, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), score, corruption, corruptDrain,
                magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, cacheState, ramTimer, shieldActive, usbCount, usbFound, usbRampStartX, folderIdx, maid: curMaid().id, mode: gameMode,
-               corruptSpent: corrupts.map(c => !!c.spent) };
+               corruptSpent: corrupts.map(c => !!c.spent),
+               chipStates: chips.map(c => c.state) };
     }
     function activateCkpt(k) {
       k.active = true; k.spin = CKPT_SPIN_FRAMES; k.snap = ckptSnapshot(); k.order = ++ckptSeq;
@@ -2297,6 +2527,8 @@
         patrollers = patrollers.filter(e => !e.boss);
       }
       if (s.corruptSpent) corrupts.forEach((c, i) => { c.spent = !!s.corruptSpent[i]; });
+      if (s.chipStates) chips.forEach((c, i) => { c.state = s.chipStates[i] || 'hot'; c.flipT = 0; });
+      resetRecoil();
       const rx = ckptRespawnX(k);
       for (const r of rings) {   // v0.4.10: bits whose original place is at or ahead of the respawn point go back there
         const ox = r.origX === undefined ? r.x : r.origX;
@@ -2473,7 +2705,7 @@
       fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
-      ducts = []; ductSlotNext = DUCT_ENDLESS_EVERY; ductsDone = false; if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0;   // v0.4.7 ducts + slide
+      if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0; resetRecoil(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
       hills = []; extraExclusionZones = []; tunnels = []; zipLines = []; folderFinishDone = false; patchThinInfo = null; portFixInfo = null; cancelBounce(); zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false; camLift = 0;
       fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] }; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
@@ -2842,22 +3074,73 @@
     }
 
     // ------------------------------------------------------------------
-    // v0.4.7 item 8: slide under cable ducts (SPEC-code-047, Master approved 2026-12-23).
-    //   Down / S on the ground starts a slide: 30 frames at her current speed, never below 6 units a frame, hitbox 73 -> 44 high (feet stay),
-    //   then 15 frames before the next slide. If a duct is still above her when the slide ends she stays low and keeps moving until clear.
-    //   At a USB port where Down would buy, buying wins. No jumping, shooting or punching mid-slide; a virus still hurts her.
-    //   Duct: 120 wide, underside 56 above the floor, 34 thick; solid sides and underside, she can stand on top; no damage.
-    //   Placement (after the save points): at most 2 per folder, none in folder 1; Endless at most one per 5000 units; none within 250 of a
-    //   save gate, port, platform or trap; plain floor under it and 200 either side (room to jump over and land). Hash-based, so the
-    //   generator's random stream (gaps, traps, platforms) is unchanged. 6 bits in a line under it.
+    // Slide (Down / S on the ground): 30 frames at her current speed, never below 6 units a frame, hitbox 73 -> 44 high (feet stay),
+    //   then 15 frames before the next slide. If a slide tunnel is still above her when the slide ends she stays low and keeps moving until clear.
+    //   v0.4.11: cable ducts removed; slide kills viruses; walking into a tunnel side recoils 60 units back over 12 frames (20 high).
     // ------------------------------------------------------------------
     const SLIDE_FRAMES = 30, SLIDE_COOL = 15, SLIDE_MIN_SPEED = 6, SLIDE_H = 44;
-    const DUCT_W = 120, DUCT_UNDER = 56, DUCT_THICK = 34, DUCT_CLEAR = 250, DUCT_FLOOR_MARGIN = 200, DUCT_BITS = 6;
-    const DUCT_FOLDER_MAX = 2, DUCT_ENDLESS_EVERY = 5000;
-    let ducts = [], ductSlotNext = DUCT_ENDLESS_EVERY, ductsDone = false;
-    const slide = { active: false, t: 0, cool: 0, dir: 1, spd: SLIDE_MIN_SPEED, stuck: 0 };
-    // v0.4.10: bounce out of a corrupted floor on its first touch (folders only)
+    const RECOIL_DIST = 60, RECOIL_FRAMES = 12, RECOIL_ARC_H = 20, RECOIL_COOL = 30;
+    const slide = { active: false, t: 0, cool: 0, dir: 1, spd: 0, stuck: 0 };
     const bounce = { active: false, dir: 1, speed: 6, startX: 0, dist: 0, t: 0, dur: 1 };
+    const recoil = { active: false, dir: 1, startX: 0, dist: RECOIL_DIST, t: 0, dur: RECOIL_FRAMES, cool: 0, coolTunnel: -1, coolSide: 0 };
+    function resetRecoil() {
+      recoil.active = false; recoil.dir = 1; recoil.startX = 0; recoil.dist = RECOIL_DIST;
+      recoil.t = 0; recoil.dur = RECOIL_FRAMES; recoil.cool = 0; recoil.coolTunnel = -1; recoil.coolSide = 0;
+    }
+    function startTunnelRecoil(tunnelIdx, dir) {
+      recoil.active = true; recoil.dir = dir; recoil.startX = player.x;
+      recoil.dist = RECOIL_DIST; recoil.t = 0; recoil.dur = RECOIL_FRAMES;
+      recoil.cool = 0; recoil.coolTunnel = tunnelIdx; recoil.coolSide = dir;
+      player.facing = -dir;
+      player.velX = 0; player.velY = 0; player.onGround = false;
+    }
+    function stepRecoil() {
+      if (keys.buyPressed && !deathState.active) {
+        keys.buyPressed = false;
+        const faceDir = -recoil.dir;
+        recoil.active = false; recoil.cool = 0;
+        const gy = groundYAt(player.x + player.width / 2);
+        player.y = gy - player.height; player.velY = 0; player.velX = 0; player.onGround = true; player.facing = faceDir;
+        startSlide();
+        return;
+      }
+      keys.jumpPressed = false;
+      recoil.t += 1;
+      const u = Math.min(1, recoil.t / recoil.dur);
+      const want = recoil.startX + recoil.dir * recoil.dist * u;
+      const prevX = player.x;
+      let nx = want < 0 ? 0 : want;
+      let hitEdge = nx !== want;
+      const cx = nx + player.width / 2;
+      const onSolid = groundSegments.some(seg => segSolid(seg) && cx >= seg.x && cx <= seg.x + seg.width);
+      if (!onSolid) {
+        nx = prevX;
+        hitEdge = true;
+      }
+      player.x = nx;
+      const gy = groundYAt(player.x + player.width / 2);
+      const feet = gy - 4 * RECOIL_ARC_H * u * (1 - u);
+      player.y = feet - player.height;
+      player.velX = recoil.dir * (recoil.dist / recoil.dur);
+      player.velY = 0;
+      player.onGround = false;
+      player.facing = -recoil.dir;
+      if (tunnels.length) resolveTunnels(prevX);
+      const blocked = hitEdge || Math.abs(player.x - want) > 0.5;
+      if (arenaLocked) {
+        const lo = arenaX + 6, hi = arenaX + ARENA_W - player.width - 6;
+        if (player.x < lo) player.x = lo;
+        if (player.x > hi) player.x = hi;
+      }
+      if (blocked || (arenaLocked && Math.abs(player.x - want) > 0.5) || u >= 1) {
+        recoil.active = false;
+        recoil.cool = RECOIL_COOL;
+        const gyEnd = groundYAt(player.x + player.width / 2);
+        player.y = gyEnd - player.height;
+        player.velY = 0; player.velX = 0; player.onGround = true;
+        player.facing = -recoil.dir;
+      }
+    }
     function cancelBounce() { bounce.active = false; }
     function startCorruptBounce(c) {
       if (bounce.active || zip.active || deathState.active) return;
@@ -2896,7 +3179,6 @@
       player.velY = 0;
       player.onGround = false;
       player.facing = bounce.dir;
-      if (ducts.length) resolveDucts(prevX);
       if (tunnels.length) resolveTunnels(prevX);
       const blocked = Math.abs(player.x - want) > 0.5;
       if (arenaLocked) {
@@ -2917,7 +3199,6 @@
       if (zip.active) bounce.active = false;
     }
     const STAND_H = Math.round(56 * MAID_SCALE);
-    function ductHash(a, b) { let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x165667b1, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
     function slideLow() { return slide.active; }
     function startSlide() {
       if (slide.active || slide.cool > 0 || !player.onGround || deathState.active || wipe) return false;
@@ -2926,10 +3207,6 @@
       player.height = SLIDE_H; player.y = player.y + STAND_H - SLIDE_H;
       player.velX = slide.dir * slide.spd;
       return true;
-    }
-    function ductOverhead() {          // a duct whose body is above her standing height and overlaps her horizontally
-      const feet = player.y + player.height;
-      return ducts.some(d => player.x + player.width > d.x && player.x < d.x + d.w && feet - STAND_H < d.y + d.h && feet > d.y);
     }
     function endSlide() {
       slide.active = false; slide.cool = SLIDE_COOL;
@@ -2942,117 +3219,19 @@
         player.velX = slide.dir * slide.spd;
         if (slide.t > 0) slide.t--;
         if (slide.t <= 0) {
-          if (!ductOverhead() && !inTun) endSlide();
-          else if (Math.abs(player.velX) < 0.5) {
-            if (inTun) slide.spd = TUNNEL_MIN_SPEED;
-            else if (++slide.stuck > 20 && !ductOverhead()) endSlide();
-          } else slide.stuck = 0;
+          if (!inTun) endSlide();
+          else if (Math.abs(player.velX) < 0.5) slide.spd = TUNNEL_MIN_SPEED;
+          else slide.stuck = 0;
         }
         if (!player.onGround && slide.active && player.velY > 1) { /* slid off an edge: stay low until landing, then the timer decides */ }
       } else if (slide.cool > 0) slide.cool--;
     }
-    function resolveDucts(prevX) {
-      const px1 = prevX, px2 = prevX + player.width;
-      for (const d of ducts) {
-        const top = d.y, bot = d.y + d.h;
-        const overlapX = player.x + player.width > d.x && player.x < d.x + d.w;
-        if (!overlapX) continue;
-        const feet = player.y + player.height, head = player.y;
-        if (feet <= top + 0.01) {                                      // on or above the top
-          if (feet >= top - 0.5 && player.velY >= 0) { player.onGround = true; player.velY = 0; }   // standing on the duct
-          continue;
-        }
-        if (head >= bot - 0.01) continue;                              // fully below the underside
-        // vertically inside the duct band: came from the side -> solid side; came from above -> land on top; from below -> underside
-        const fromLeft = px2 <= d.x + 0.01, fromRight = px1 >= d.x + d.w - 0.01;
-        if (fromLeft) { player.x = d.x - player.width; if (player.velX > 0) player.velX = 0; if (slide.active) slide.spd = 0; continue; }
-        if (fromRight) { player.x = d.x + d.w; if (player.velX < 0) player.velX = 0; if (slide.active) slide.spd = 0; continue; }
-        if (player.velY >= 0 && feet - player.velY <= top + 6) { player.y = top - player.height; player.velY = 0; player.onGround = true; continue; }
-        if (player.velY < 0 && head - player.velY >= bot - 6) { player.y = bot; player.velY = 0; continue; }
-        // overlapping without a clear side (e.g. spawned inside): push to the nearest side
-        if (player.x + player.width / 2 < d.x + d.w / 2) player.x = d.x - player.width; else player.x = d.x + d.w;
-      }
-      if (slide.active && slide.spd === 0) slide.spd = SLIDE_MIN_SPEED;
-    }
-    function ductFloorOk(a, b) {
+    function plainFloorOk(a, b) {
       // plain solid floor (no gap, bridge, rot, arena) covering [a, b]
       const segs = groundSegments.filter(g => !g.bridge && !g.rot && !g.arena && g.x < b && g.x + g.width > a).sort((p, q) => p.x - q.x);
       let cover = a;
       for (const g of segs) { if (g.x > cover + 0.01) return false; cover = Math.max(cover, g.x + g.width); if (cover >= b) return true; }
       return cover >= b;
-    }
-    function ductSpotOk(x) {
-      const a = x, b = x + DUCT_W;
-      if (inFolders() && (inHillSpan(a - DUCT_FLOOR_MARGIN, b + DUCT_FLOOR_MARGIN, HILL_RAMP_PAD) || inTunnelSpan(a, b, 20) || inZipSpan(a, b, 20))) return false;
-      if (!ductFloorOk(a - DUCT_FLOOR_MARGIN, b + DUCT_FLOOR_MARGIN)) return false;
-      if (inFolders() && (folderFinale(a, DUCT_W) || b + 700 > curFolder().len)) return false;
-      const gapTo = (l, r) => ckptGap(a, b, l, r);
-      if (checkpoints.some(k => gapTo(k.x - CKPT_OPEN / 2 - CKPT_POST_W, k.x + CKPT_OPEN / 2 + CKPT_POST_W) < DUCT_CLEAR)) return false;
-      if (terminals.some(t => gapTo(t.x, t.x + t.w) < DUCT_CLEAR)) return false;
-      if (platforms.some(p => gapTo(p.x, p.x + p.w) < DUCT_CLEAR)) return false;
-      if (corrupts.some(c => gapTo(c.x, c.x + c.w) < DUCT_CLEAR)) return false;
-      if (ducts.some(d => gapTo(d.x, d.x + d.w) < (inFolders() ? 1500 : DUCT_ENDLESS_EVERY - DUCT_W))) return false;   // Endless: at most one duct per 5000 units
-      return true;
-    }
-    function addDuct(x) {
-      const gy = world.groundY;
-      const d = { x, w: DUCT_W, y: gy - DUCT_UNDER - DUCT_THICK, h: DUCT_THICK, bits: [] };
-      ducts.push(d);
-      for (let i = 0; i < DUCT_BITS; i++) {
-        const r = { x: x + 15 + i * (DUCT_W - 30) / (DUCT_BITS - 1), y: gy - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false,
-                    bobOff: ductHash(x, i) * Math.PI * 2, glintOff: ductHash(x, i + 9) * Math.PI * 2, duct: true };
-        rings.push(r);
-      }
-    }
-    function ductCands(lo, hi) { const c = []; for (let x = Math.round(lo); x <= hi - DUCT_W; x += 10) if (ductSpotOk(x)) c.push(x); return c; }
-    function placeDuctIn(lo, hi, slot) {           // every valid 10-unit spot in [lo, hi] is a candidate; pick one by hash
-      const c = ductCands(lo, hi);
-      if (!c.length) return false;
-      addDuct(c[Math.floor(ductHash(slot, 3) * c.length)]); return true;
-    }
-    function placeFolderDucts() {
-      if (ductsDone || folderIdx === 0) { ductsDone = true; return; }
-      ductsDone = true;
-      // one duct in the first half of the folder and one in the second half, so a folder gets its "few places" whenever a valid spot exists
-      const len = curFolder().len, mid = len / 2;
-      placeDuctIn(1200, mid, folderIdx * 10);
-      placeDuctIn(mid, len - 1500, folderIdx * 10 + 1);
-    }
-    function placeEndlessDucts() {
-      if (lastGenX > camera.x + 50000) return;           // synthetic flat-runway tests set lastGenX = 99999 or 1e9
-      while (lastGenX >= ductSlotNext + DUCT_ENDLESS_EVERY / 2 + 1500) {
-        // wait until the save points around this slot exist (they are placed once the world is CKPT_SEARCH + CKPT_ENDLESS_AHEAD past them)
-        const slot = ductSlotNext; ductSlotNext += DUCT_ENDLESS_EVERY;
-        placeDuctIn(slot - DUCT_ENDLESS_EVERY / 2 + 300, slot + DUCT_ENDLESS_EVERY / 2 - 300, slot);
-      }
-    }
-    function drawDucts() {
-      const gy = world.groundY;
-      for (const d of ducts) {
-        if (d.x + d.w < camera.x - 60 || d.x > camera.x + VIEW_W + 60) continue;
-        const x = Math.round(d.x), y = Math.round(d.y), w = d.w, h = d.h;
-        // thin hanging cables behind her, up to the top of the level
-        ctx.strokeStyle = '#3a4250'; ctx.lineWidth = 2;
-        for (const hx of [x + 14, x + w - 14]) { ctx.beginPath(); ctx.moveTo(hx + 0.5, -worldOY()); ctx.lineTo(hx + 0.5, y + 2); ctx.stroke(); }
-        ctx.fillStyle = '#596474'; ctx.fillRect(x + 10, y - 3, 9, 4); ctx.fillRect(x + w - 19, y - 3, 9, 4);
-        // metal tray
-        ctx.fillStyle = '#2b323c'; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#4a5563'; ctx.fillRect(x, y, w, 3); ctx.fillRect(x, y, 3, h);
-        ctx.fillStyle = '#1a1f26'; ctx.fillRect(x, y + h - 4, w, 4); ctx.fillRect(x + w - 3, y, 3, h);
-        // bundle of cables
-        const cols = ['#d6453d', '#e0b93a', '#3f8fe0', '#3fb36a', '#c9ced6', '#9b59d0'];
-        for (let i = 0; i < 5; i++) {
-          const cy = y + 6 + i * 5;
-          ctx.fillStyle = cols[(i + Math.floor(d.x / 120)) % cols.length];
-          ctx.fillRect(x + 4, cy, w - 8, 3);
-          ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x + 4, cy, w - 8, 1);
-        }
-        // cable ties + end caps
-        ctx.fillStyle = '#0e1116'; for (let tx = x + 22; tx < x + w - 12; tx += 26) ctx.fillRect(tx, y + 4, 3, h - 8);
-        ctx.fillStyle = '#6b7684'; ctx.fillRect(x - 2, y - 1, 5, h + 2); ctx.fillRect(x + w - 3, y - 1, 5, h + 2);
-        // underside lip (solid underside)
-        ctx.fillStyle = '#8b97a6'; ctx.fillRect(x, y + h - 1, w, 1);
-      }
     }
 
     // ------------------------------------------------------------------
@@ -3071,9 +3250,9 @@
     //   Counts per folder: Desktop 4, Downloads 4, Documents 5 (2 at +160), Program Files 5 (3 at +160), System32 6 (3 at +160).
     //   At least 1500 apart (edge-to-edge), outside safe opening, >= 600 from boss arena, outside fan spans.
     // ------------------------------------------------------------------
-    const HILL_COUNTS = [4, 4, 5, 5, 6];
+    const HILL_COUNTS = [8, 8, 10, 10, 12];
     const HILL_HIGH_COUNTS = [0, 0, 2, 3, 3];
-    const HILL_MIN_GAP = 1500, HILL_RAMP_PAD = 60, HILL_ARENA_CLEAR = 600;
+    const HILL_MIN_GAP = 600, HILL_RAMP_PAD = 60, HILL_ARENA_CLEAR = 600;
     let hills = [];
     function hillRampParams(W, H) {
       return { W, H, maxSlope: (1.5 * H) / W };
@@ -3157,7 +3336,7 @@
       const fi = Math.max(0, Math.min(folderIdx, HILL_COUNTS.length - 1));
       const count = HILL_COUNTS[fi], nHigh = HILL_HIGH_COUNTS[fi];
       const len = curFolder().len;
-      const lo = 1800, hi = len - HILL_ARENA_CLEAR;
+      const lo = 1400, hi = len - HILL_ARENA_CLEAR;
       const ckptAvoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
       const rises = [];
       for (let i = 0; i < count; i++) rises.push(i < nHigh ? 160 : 80);
@@ -3169,24 +3348,37 @@
       for (let i = 0; i < count; i++) {
         const rise = rises[i], rp = rise === 160 ? RAMP_160 : RAMP_80;
         const rampW = rp.W;
-        const topW = 300 + Math.floor(fanHash(fanSeed ^ (i * 97 + 7), 173) * 301);
-        const w = rampW * 2 + topW;
-        const cands = [];
-        for (let x = lo; x + w <= hi; x += 40) {
-          const a = x, b = x + w;
-          if (fanReserved.some(fn => a < fn.spanB + HILL_RAMP_PAD && b > fn.spanA - HILL_RAMP_PAD)) continue;
-          if (ckptAvoid.some(t => a < t + 320 && b > t - 320)) continue;
-          if (hills.some(h => ckptGap(a, b, h.x, h.x3) < HILL_MIN_GAP)) continue;
-          cands.push(x);
+        const baseTopW = 240 + Math.floor(fanHash(fanSeed ^ (i * 97 + 7), 173) * 121);
+        const attempts = [
+          [baseTopW, HILL_MIN_GAP, 0],
+          [240, 400, 1],
+          [240, 240, 2]
+        ];
+        let picked = null;
+        for (const [topW, minGap, retryTier] of attempts) {
+          const w = rampW * 2 + topW;
+          const cands = [];
+          for (let x = lo; x + w <= hi; x += 40) {
+            const a = x, b = x + w;
+            if (fanReserved.some(fn => a < fn.spanB + HILL_RAMP_PAD && b > fn.spanA - HILL_RAMP_PAD)) continue;
+            if (inTunnelSpan(a, b, HILL_RAMP_PAD)) continue;
+            if (inZipSpan(a, b, HILL_RAMP_PAD)) continue;
+            if (ckptAvoid.some(t => a < t + 320 && b > t - 320)) continue;
+            if (hills.some(h => ckptGap(a, b, h.x, h.x3) < minGap)) continue;
+            cands.push(x);
+          }
+          if (!cands.length) continue;
+          const target = lo + (i + 0.5) * slotW - w / 2;
+          cands.sort((x1, x2) => Math.abs(x1 - target) - Math.abs(x2 - target));
+          const pick = cands[Math.floor(fanHash(fanSeed ^ (i * 53 + 11), 211) * Math.min(10, cands.length))];
+          picked = { pick, topW, w, retryTier };
+          break;
         }
-        if (!cands.length) continue;
-        const target = lo + (i + 0.5) * slotW - w / 2;
-        cands.sort((x1, x2) => Math.abs(x1 - target) - Math.abs(x2 - target));
-        const pick = cands[Math.floor(fanHash(fanSeed ^ (i * 53 + 11), 211) * Math.min(10, cands.length))];
+        if (!picked) continue;
         hills.push({
-          x: pick, w, rise, upW: rampW, topW, downW: rampW,
-          x1: pick + rampW, x2: pick + rampW + topW, x3: pick + w,
-          topY: world.groundY - rise, rp, hasPlat: false
+          x: picked.pick, w: picked.w, rise, upW: rampW, topW: picked.topW, downW: rampW,
+          x1: picked.pick + rampW, x2: picked.pick + rampW + picked.topW, x3: picked.pick + picked.w,
+          topY: world.groundY - rise, rp, hasPlat: false, gapRetry: picked.retryTier
         });
       }
       hills.sort((a, b) => a.x - b.x);
@@ -3200,7 +3392,7 @@
     //     8 bits 50 below cable, 400 plain landing zone, 2 per folder (Desktop included).
     // ------------------------------------------------------------------
     const TUNNEL_W = 240, TUNNEL_TOP_H = 160, TUNNEL_UNDER = 56, TUNNEL_SPAN_PAD = 250;
-    const TUNNEL_STEP_W = 100, TUNNEL_STEP_GAP = 80, TUNNEL_PER_FOLDER = 2, TUNNEL_MIN_SPEED = 8;
+    const TUNNEL_STEP_W = 100, TUNNEL_STEP_GAP = 80, TUNNEL_PER_FOLDER = 3, TUNNEL_MIN_SPEED = 8;
     let tunnels = [];
     const ZIP_Y0 = 280, ZIP_Y1 = 170, ZIP_MIN_LEN = 600, ZIP_MAX_LEN = 800;
     const ZIP_GRAB_LEN = 200, ZIP_GRAB_DIST = 24, ZIP_COOL = 30, ZIP_SPEED = 13;
@@ -3278,8 +3470,20 @@
           player.y = bot; player.velY = 0; continue;
         }
         const fromLeft = px2 <= t.x + 2, fromRight = px1 >= t.x + t.w - 2;
-        if (fromLeft) { player.x = t.x - player.width; if (player.velX > 0) player.velX = 0; if (slide.active) slide.spd = 0; continue; }
-        if (fromRight) { player.x = t.x + t.w; if (player.velX < 0) player.velX = 0; if (slide.active) slide.spd = 0; continue; }
+        if (fromLeft) {
+          player.x = t.x - player.width; if (player.velX > 0) player.velX = 0; if (slide.active) slide.spd = 0;
+          if (player.onGround && !slide.active && !bounce.active && !recoil.active && !zip.active && !deathState.active) {
+            if (!(recoil.cool > 0 && recoil.coolTunnel === i && recoil.coolSide === -1)) startTunnelRecoil(i, -1);
+          }
+          continue;
+        }
+        if (fromRight) {
+          player.x = t.x + t.w; if (player.velX < 0) player.velX = 0; if (slide.active) slide.spd = 0;
+          if (player.onGround && !slide.active && !bounce.active && !recoil.active && !zip.active && !deathState.active) {
+            if (!(recoil.cool > 0 && recoil.coolTunnel === i && recoil.coolSide === 1)) startTunnelRecoil(i, 1);
+          }
+          continue;
+        }
         if (head < bot && feet > top) {
           if (feet >= world.groundY - 4) {
             if (!slide.active) { slide.active = true; slide.t = SLIDE_FRAMES; slide.dir = player.facing < 0 ? -1 : 1; slide.spd = TUNNEL_MIN_SPEED; player.height = SLIDE_H; player.y = world.groundY - SLIDE_H; }
@@ -3295,7 +3499,7 @@
       const len = curFolder().len, gy = world.groundY;
       const lo = 1800 + TUNNEL_SPAN_PAD, hi = len - HILL_ARENA_CLEAR - TUNNEL_W - TUNNEL_SPAN_PAD;
       const ckptAvoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
-      const slots = [[lo, len * 0.48], [len * 0.52, hi]];
+      const slots = [[lo, len * 0.32], [len * 0.34, len * 0.65], [len * 0.67, hi]];
       for (let i = 0; i < TUNNEL_PER_FOLDER; i++) {
         const sLo = Math.max(lo, slots[i][0]), sHi = Math.min(hi, slots[i][1]);
         const collect = (a0, b0, padCkpt) => {
@@ -3475,7 +3679,7 @@
         if (fans.some(fn => x >= fn.cx - FAN_FLOOR_PAD - 40 && x <= fn.platB + FAN_FLOOR_PAD + 40)) return false;
         if (!groundSegments.some(g => !g.bridge && !g.rot && !g.arena && x >= g.x + 50 && x <= g.x + g.width - 50)) return false;
         if (platforms.some(p => x >= p.x - 40 && x <= p.x + p.w + 40)) return false;
-        if (ducts.some(d => x >= d.x - 60 && x <= d.x + d.w + 60)) return false;
+        if (!cfilePieceClear(x, inFolders() ? groundYAt(x) : world.groundY, null)) return false;
         if (pickupClearance({ x }, hz) < CFILE_CLEAR) return false;
         if (terminals.some(t => x > t.x - 80 && x < t.x + t.w + 80)) return false;
         if (checkpoints.some(k => ckptGap(k.x - CKPT_W / 2, k.x + CKPT_W / 2, x - CFILE_DRAW / 2, x + CFILE_DRAW / 2) < PICKUP_CLEAR)) return false;
@@ -3490,7 +3694,7 @@
       for (const g of groundSegments) {
         if (g.bridge || g.rot || g.arena || g.width < 160) continue;
         const x = g.x + g.width / 2;
-        if (x >= lo && x <= hi && !(x >= fanSpanA && x <= fanSpanB) && !fans.some(fn => x >= fn.cx - FAN_FLOOR_PAD && x <= fn.platB + FAN_FLOOR_PAD) && !(inFolders() && inExclusionZone(x - 20, x + 20))) {
+        if (x >= lo && x <= hi && !(x >= fanSpanA && x <= fanSpanB) && !fans.some(fn => x >= fn.cx - FAN_FLOOR_PAD && x <= fn.platB + FAN_FLOOR_PAD) && !(inFolders() && inExclusionZone(x - 20, x + 20)) && cfilePieceClear(x, inFolders() ? groundYAt(x) : world.groundY, null)) {
           f.x = x; return true;
         }
       }
@@ -3501,7 +3705,7 @@
       fclusters = fclusters.filter(c => !c.plat || !g.steps.includes(c.plat));
       removePlatGroup(g, true);
       for (const f of displaced) {
-        f.plat = null; delete f.by;
+        f.plat = null; delete f.by; delete f.cl;
         fanRelocateCfile(f, fanSpanA, fanSpanB);
       }
     }
@@ -3562,7 +3766,7 @@
       const a = c - FAN_PLAT_PRE, b = c + FAN_PLAT_POST;
       const spanA = c - FAN_FLOOR_PAD, spanB = b + FAN_FLOOR_PAD;
       if (spanA < ckptSafeEnd()) return null;
-      if (!ductFloorOk(spanA, spanB)) return null;
+      if (!plainFloorOk(spanA, spanB)) return null;
       if (inFolders() && (folderFinale(a, FAN_PLAT_W) || (arenaX && spanB > arenaX))) return null;
       const gapTo = (l, r) => ckptGap(a, b, l, r);
       if (checkpoints.some(k => gapTo(k.x - CKPT_OPEN / 2 - CKPT_POST_W, k.x + CKPT_OPEN / 2 + CKPT_POST_W) < FAN_CKPT_CLEAR)) return null;
@@ -3570,7 +3774,6 @@
       if (inFolders() && (inHillSpan(spanA, spanB, HILL_RAMP_PAD) || inTunnelSpan(spanA, spanB, 60) || inZipSpan(spanA, spanB, 300))) return null;
       if (corrupts.some(cr => gapTo(cr.x, cr.x + cr.w) < FAN_CLEAR || (cr.x < spanB && cr.x + cr.w > spanA))) return null;
       if (fclusters.some(fc => !fc.plat && ckptGap(a, b, ckptClusterSpan(fc)[0], ckptClusterSpan(fc)[1]) < 40)) return null;
-      if (ducts.some(d => gapTo(d.x, d.x + d.w) < FAN_CLEAR)) return null;
       if (fans.some(fn => gapTo(fn.platA, fn.platB) < FAN_CLEAR)) return null;
       const hitGroups = new Set();
       for (const p of platforms) {
@@ -3892,11 +4095,13 @@
       if (k === 'spy') { e.baseY = g; if (e.state !== 'risen') e.y = g - e.height; else e.y = g - e.height; }
       else e.y = g - e.height;
     }
-    function sweepGroundVirus(k, e) {
+    function sweepGroundVirus(k, e, changedSet) {
       if (e.plat) return true;
       const [a, b] = groundVirusRange(k, e);
       if (!inExclusionZone(a, b) && !inExclusionZone(e.x, e.x + e.width)) { setGroundVirusFeet(k, e); return true; }
       const w = e.width;
+      const rightEdgeConv = (k === 'pat' || k === 'bru');
+      const fromTunnel = tunnels.some(t => a < t.x + t.w && b > t.x) || tunnels.some(t => e.x < t.x + t.w && e.x + w > t.x);
       const fits = (r) => r[1] - r[0] >= w + 2;
       const ranges = flatPatrolRanges(-2000, (arenaX || curFolder().len) + 2000).filter(fits);
       const cx = e.x + w / 2;
@@ -3907,24 +4112,28 @@
       }
       if (!best) return false;
       let lo = best[0] + 1, hi = best[1] - w - 1;
+      let mouthCleared = false;
       // if relocating a virus that spawned inside a tunnel, keep at least 90 px outside the exit mouth so sliding out isn't an unavoidable hit
-      if (tunnels.some(t => Math.abs(best[0] - (t.x + t.w)) < 2) && hi - (lo + 90) >= 60) lo += 90;
-      if (tunnels.some(t => Math.abs(best[1] - t.x) < 2) && (hi - 90) - lo >= 60) hi -= 90;
+      if (fromTunnel && tunnels.some(t => Math.abs(best[0] - (t.x + t.w)) < 2) && hi - (lo + 90) >= 60) { lo += 90; mouthCleared = true; }
+      if (fromTunnel && tunnels.some(t => Math.abs(best[1] - t.x) < 2) && (hi - 90) - lo >= 60) { hi -= 90; mouthCleared = true; }
       const nx = Math.max(lo, Math.min(hi, e.x));
       const dx = nx - e.x;
       if (dx !== 0) sweepStats.virusMoved++; else sweepStats.virusTrimmed++;
       e.x = nx;
-      let nMin = Math.max(lo, Math.min(hi, (e.minX != null ? e.minX : nx) + (k === 'spy' ? dx : 0)));
-      let nMax = Math.max(lo, Math.min(hi, (e.maxX != null ? e.maxX : nx) + (k === 'spy' ? dx : 0)));
+      const oldMin = e.minX != null ? e.minX : nx;
+      const oldMaxLeft = e.maxX != null ? (rightEdgeConv ? e.maxX - w : e.maxX) : nx;
+      let nMin = Math.max(lo, Math.min(hi, oldMin + (k === 'spy' ? dx : 0)));
+      let nMaxLeft = Math.max(lo, Math.min(hi, oldMaxLeft + (k === 'spy' ? dx : 0)));
       if (k === 'spy') {
         e.homeX = nx;
-        // keep a patrol window around the new home, inside the flat stretch
-        nMin = Math.max(lo, nx - 120); nMax = Math.min(hi, nx + 120);
+        nMin = Math.max(lo, nx - 120); nMaxLeft = Math.min(hi, nx + 120);
       }
-      if (nMax < nMin) { nMin = lo; nMax = hi; }
-      e.minX = nMin; e.maxX = nMax;
-      e.x = Math.max(e.minX, Math.min(e.maxX, e.x));
+      if (nMaxLeft < nMin) { nMin = lo; nMaxLeft = hi; }
+      e.minX = nMin;
+      e.maxX = rightEdgeConv ? nMaxLeft + w : nMaxLeft;
+      e.x = Math.max(nMin, Math.min(nMaxLeft, e.x));
       setGroundVirusFeet(k, e);
+      if (changedSet) changedSet.set(e, { k, mouthCleared });
       return true;
     }
     function sweepFlyer(f) {
@@ -4011,8 +4220,84 @@
       for (const k in sweepStats) sweepStats[k] = 0;
       sweepClusters();
       sweepFloorItems();
+      const sweptChanged = new Map();
       for (const [k, arr] of [['pat', patrollers], ['bru', brutes], ['worm', worms], ['spy', spywares]]) {
-        for (const e of arr.slice()) if (!sweepGroundVirus(k, e)) { arr.splice(arr.indexOf(e), 1); sweepStats.virusRemoved++; }
+        for (const e of arr.slice()) if (!sweepGroundVirus(k, e, sweptChanged)) { arr.splice(arr.indexOf(e), 1); sweepStats.virusRemoved++; }
+      }
+      // v0.4.11 section 3: repair collapsed ground-virus patrols (< 60 units) before zip-line removal
+      {
+        const safeLo = ckptSafeEnd(), safeHi = (arenaX || curFolder().len) - 260;
+        const subtractIntervals = (base, cuts) => {
+          let segs = [base];
+          for (const [ca, cb] of cuts) {
+            const next = [];
+            for (const [sa, sb] of segs) {
+              if (cb <= sa || ca >= sb) next.push([sa, sb]);
+              else {
+                if (ca > sa) next.push([sa, ca]);
+                if (cb < sb) next.push([cb, sb]);
+              }
+            }
+            segs = next;
+          }
+          return segs;
+        };
+        const zipHazardCuts = (botY, topY) => {
+          const cuts = [];
+          for (const z of zipLines) {
+            cuts.push([z.x1, z.x1 + ZIP_LAND_CLEAR]);
+            const cyMin = Math.min(z.y0, z.y1), cyMax = Math.max(z.y0, z.y1);
+            if (botY >= cyMin - 60 && topY <= cyMax + 90 + 60) cuts.push([z.x0 - 60, z.x1 + 60]);
+          }
+          return cuts;
+        };
+        for (const [k, arr] of [['pat', patrollers], ['bru', brutes], ['worm', worms], ['spy', spywares]]) for (const e of arr) {
+          if (e.plat) continue;
+          const meta = sweptChanged.get(e) || { k, mouthCleared: false };
+          const w = e.width, rightEdgeConv = (k === 'pat' || k === 'bru');
+          const walkDist = rightEdgeConv ? (e.maxX - w - e.minX) : (e.maxX - e.minX);
+          if (walkDist >= 60) continue;
+          const allFlat = flatPatrolRanges(safeLo, safeHi);
+          const buildBounds = (r) => {
+            let lo = r[0] + 1, hi = r[1] - w - 1;
+            if (meta.mouthCleared) {
+              if (tunnels.some(t => Math.abs(r[0] - (t.x + t.w)) < 2)) lo += 90;
+              if (tunnels.some(t => Math.abs(r[1] - t.x) < 2)) hi -= 90;
+            }
+            if (hi < lo) return [];
+            const gMid = groundYAt((r[0] + r[1]) / 2);
+            const cuts = zipHazardCuts(gMid, gMid - e.height);
+            return subtractIntervals([lo, hi], cuts.map(([ca, cb]) => [ca - w, cb])).filter(([a, b]) => b >= a);
+          };
+          const curStretch = allFlat.find(r => e.x >= r[0] - 1 && e.x + w <= r[1] + 1);
+          let chosen = null;
+          if (curStretch) {
+            const sub = buildBounds(curStretch).find(([a, b]) => e.x >= a && e.x <= b && (b - a) >= 60)
+              || buildBounds(curStretch).filter(([a, b]) => (b - a) >= 60).sort((u, v) => Math.abs((u[0] + u[1]) / 2 - e.x) - Math.abs((v[0] + v[1]) / 2 - e.x))[0];
+            if (sub) chosen = sub;
+          }
+          if (!chosen) {
+            const allBounds = [];
+            for (const r of allFlat) for (const sb of buildBounds(r)) allBounds.push(sb);
+            const distTo = ([a, b]) => e.x < a ? a - e.x : e.x > b ? e.x - b : 0;
+            const c120 = allBounds.filter(([a, b]) => b - a >= 120).sort((u, v) => distTo(u) - distTo(v));
+            const c60 = allBounds.filter(([a, b]) => b - a >= 60).sort((u, v) => distTo(u) - distTo(v));
+            chosen = c120[0] || c60[0] || null;
+          }
+          if (!chosen) continue;
+          const [lo, hi] = chosen;
+          const nx = Math.max(lo, Math.min(hi, e.x));
+          const dist = Math.min(120, hi - lo);
+          const nMin = Math.max(lo, Math.min(hi - dist, nx - dist / 2));
+          const nMaxLeft = nMin + dist;
+          e.x = nx;
+          e.minX = nMin;
+          e.maxX = rightEdgeConv ? nMaxLeft + w : nMaxLeft;
+          if (k === 'spy') e.homeX = nx;
+          e.dir = (nMaxLeft - nx) >= (nx - nMin) ? 1 : -1;
+          setGroundVirusFeet(k, e);
+          sweepStats.patrolRepaired = (sweepStats.patrolRepaired || 0) + 1;
+        }
       }
       for (const f of flyers.slice()) if (!sweepFlyer(f)) { flyers.splice(flyers.indexOf(f), 1); sweepStats.flyerRemoved++; }
       // a flyer whose range is off the slopes can still sit over a flat hill top (e.g. moved there by a fan) at its base-floor height:
@@ -4067,7 +4352,7 @@
         const segW = Math.floor(MIN_SEGMENT + Math.random() * (MAX_SEGMENT - MIN_SEGMENT));
         groundSegments.push({ x: segX, width: segW });
         genCount++;
-        if (genCount === 1 && fanSeed === 0) { fanSeed = (Math.imul(segW, 2654435761) ^ Math.imul(folderIdx + 1, 0x9e3779b1)) | 0; if (inFolders()) { reserveFolderFans(); reserveFolderHills(); reserveFolderTunnels(); reserveFolderZips(); } }
+        if (genCount === 1 && fanSeed === 0) { fanSeed = (Math.imul(segW, 2654435761) ^ Math.imul(folderIdx + 1, 0x9e3779b1)) | 0; if (inFolders()) { reserveFolderFans(); reserveFolderTunnels(); reserveFolderZips(); reserveFolderHills(); } }
         if (!inFolders()) reserveEndlessFansTo(segX + segW + 4000);
         const safeZone = genCount <= 3;
         const inFanSpan = fanReserved.length > 0 && inReservedFanSpan(segX, segX + segW);
@@ -4246,14 +4531,21 @@
       }
       settlePickups();
       if (trackFeaturesOn) {                                   // D5: corrupted files once the hazards around them exist
-        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) { placeFolderFans(); settleAfterFans(); } if (arenaX && ckptsPlaced) placeFolderDucts(); }   // v0.4.4: save points; v0.4.8: CPU cooler fans after save points, before ducts
-        else { placeEndlessFiles(); placeEndlessCkpts(); placeEndlessFans(); placeEndlessDucts(); }
+        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) { placeFolderFans(); settleAfterFans(); } }
+        else { placeEndlessFiles(); placeEndlessCkpts(); placeEndlessFans(); }
       }
       sweepExclusionZones();                                   // v0.4.9: safety net, nothing left on a slope after all placement and relocation
-      if (inFolders() && arenaX && !folderFinishDone) {        // v0.4.10: once the whole folder exists, before any save
+      if (inFolders() && arenaX && !folderFinishDone) {        // v0.4.10 / v0.4.11: once the whole folder exists, before any save
         folderFinishDone = true;
+        addHilltopPlatforms();
         thinCorruptedFloors();
+        refillCorruptedFloors();
         fixFolderPorts();
+        ensureFolderPort();
+        fixFileClusters(false);
+        placeFolderChips();
+      } else if (!inFolders()) {
+        fixFileClusters(true);
       }
     }
 
@@ -4313,7 +4605,6 @@
         if (inReservedFanSpan(a, b)) return false;             // as in 0.4.9, folder floor ports stay out of fan spans
         if (fans.some(f => a < f.cx + FAN_PLAT_POST + FAN_FLOOR_PAD && b > f.cx - FAN_FLOOR_PAD)) return false;
       }
-      if (ducts.some(d => a < d.x + d.w && b > d.x)) return false;
       const probe = { x: a, w: t.w, plat: plat || null, by: plat ? plat.top : undefined };
       return portClearanceOk(probe);
     }
@@ -4353,6 +4644,441 @@
         else portFixInfo.stuck.push(Math.round(ox));
       }
     }
+    // ------------------------------------------------------------------
+    // v0.4.11 Section 4: hilltop platforms, corrupted-floor refill, guaranteed port
+    // ------------------------------------------------------------------
+    function addHilltopPlatforms() {
+      for (const h of hills) {
+        const already = platforms.some(p => p.x < h.x3 && p.x + p.w > h.x && p.top < h.topY);
+        if (already) { h.hasPlat = true; continue; }
+        const pw = 180;
+        const px = Math.round(h.x1 + (h.topW - pw) / 2);
+        const top = h.topY - 80;
+        const step = Math.min(3, Math.round(h.rise / PLAT_RISE) + 1);
+        platforms.push({ x: px, w: pw, top, step, role: 'single', group: null, rings: [], hilltop: true });
+        h.hasPlat = true;
+        for (let b = 0; b < 3; b++) {
+          const bx = px + 36 + (pw - 72) * b / 2;
+          rings.push({ x: bx - RING_SIZE / 2, y: top - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: b * 0.6, glintOff: b * 0.8 });
+        }
+      }
+    }
+
+    function refillCorruptedFloors() {
+      const N = PATCH_TARGETS[Math.max(0, Math.min(folderIdx, PATCH_TARGETS.length - 1))];
+      if (corrupts.length >= N) return;
+      const lo = Math.max(1800, Math.ceil(ckptSafeEnd() / 20) * 20);
+      const hi = arenaX - 600;
+      const pw = 60;
+      const spotOk = (x) => {
+        const a = x, b = x + pw;
+        if (b > hi) return false;
+        if (!plainFloorOk(a, b)) return false;
+        if (inHillSpan(a, b, 60)) return false;
+        if (inTunnelSpan(a, b, 0)) return false;
+        if (inZipSpan(a, b, 0)) return false;
+        if (inReservedFanSpan(a, b)) return false;
+        if (fans.some(fn => a < fn.platB + FAN_FLOOR_PAD && b > fn.cx - FAN_FLOOR_PAD)) return false;
+        if (terminals.some(t => ckptGap(a, b, t.x, t.x + t.w) < 100)) return false;
+        if (checkpoints.some(k => ckptGap(a, b, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < 160)) return false;
+        if (corrupts.some(c => ckptGap(a, b, c.x, c.x + c.w) < 160)) return false;
+        return true;
+      };
+      let added = 0;
+      while (corrupts.length < N) {
+        let bestX = -1, bestDist = -1;
+        const mid = (lo + hi - pw) / 2;
+        for (let x = lo; x + pw <= hi; x += 20) {
+          if (!spotOk(x)) continue;
+          const d = corrupts.length
+            ? Math.min(...corrupts.map(c => ckptGap(x, x + pw, c.x, c.x + c.w)))
+            : (1e9 - Math.abs(x - mid));
+          if (d > bestDist) { bestDist = d; bestX = x; }
+        }
+        if (bestX < 0) break;
+        corrupts.push({ x: bestX, w: pw, seed: Math.floor(fanHash(bestX, 709) * 1e6), spent: false });
+        // remove floor bits lying on the new patch
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const r = rings[i];
+          if (!r.collected && r.x + r.size > bestX && r.x < bestX + pw && r.y + r.size >= world.groundY - 50) rings.splice(i, 1);
+        }
+        added++;
+      }
+      corrupts.sort((a, b) => a.x - b.x);
+      if (patchThinInfo) { patchThinInfo.after = corrupts.length; patchThinInfo.refilled = added; }
+    }
+
+    function ensureFolderPort() {
+      if (!usbFound || terminals.length > 0) return;
+      const lo = Math.max(1800, Math.ceil(ckptSafeEnd() / 10) * 10);
+      const hi = arenaX - 600;
+      const mid = Math.round(((lo + hi) / 2) / 10) * 10;
+      const probe = { x: mid, w: 40, h: 64, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null };
+      let foundX = null;
+      for (let d = 0; d <= hi - lo; d += 10) {
+        for (const x of (d === 0 ? [mid] : [mid + d, mid - d])) {
+          if (x < lo || x + 40 > hi) continue;
+          if (!plainFloorOk(x, x + 40)) continue;
+          if (portSpotOk(probe, x, null)) { foundX = x; break; }
+        }
+        if (foundX !== null) break;
+      }
+      if (foundX !== null) {
+        placePortAt(probe, foundX, null);
+        terminals.push(probe);
+        if (portFixInfo) portFixInfo.added = 1;
+      } else if (portFixInfo) {
+        portFixInfo.missingPort = true;
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // v0.4.11 Section 7: final file-cluster & standalone-file relocation pass
+    // ------------------------------------------------------------------
+    let fileFixInfo = null;
+    function clusterOkNow(c) {
+      const floorSurf = (qx) => inFolders() ? groundYAt(qx) : world.groundY;
+      const surfFn = c.plat ? () => c.plat.top : floorSurf;
+      return clusterLayoutClear(c.x, c.files, null, surfFn, c.plat || null);
+    }
+    function relocateClusterToPlat(c, newPlat, newHx) {
+      if (c.plat && c.plat !== newPlat) c.plat.cluster = false;
+      c.x = newHx;
+      c.plat = newPlat;
+      c.by = newPlat.top;
+      newPlat.cluster = true;
+      for (const n of c.files) {
+        if (n.f) { n.f.x = newHx + n.dx; n.f.plat = newPlat; n.f.by = newPlat.top; }
+      }
+    }
+    function relocateClusterToFloor(c, newHx) {
+      if (c.plat) { c.plat.cluster = false; delete c.plat; }
+      c.x = newHx;
+      delete c.by;
+      for (const n of c.files) {
+        if (n.f) {
+          n.f.x = newHx + n.dx;
+          delete n.f.plat;
+          const sy = inFolders() ? groundYAt(n.f.x) : world.groundY;
+          if (sy !== world.groundY) n.f.by = sy; else delete n.f.by;
+        }
+      }
+    }
+    function fixFileClusters(endlessOnlyUnseen) {
+      if (!fileFixInfo) fileFixInfo = { moved: 0, stuck: [] };
+      const viewRight = camera.x + VIEW_W;
+      const hz = hazardSpans();
+      const hiBound = inFolders() ? (arenaX || curFolder().len) - 400 - CFILE_CLEAR : lastGenX - 200;
+      const rawSafe = ckptSafeEnd();
+      const loBound = inFolders() ? Math.max((rawSafe < hiBound ? rawSafe : 0) + 40, LV().pickupStart) : Math.max(viewRight + 100, LV().pickupStart);
+      const floorSurf = (qx) => inFolders() ? groundYAt(qx) : world.groundY;
+
+      const clusterSpanAt = (c, hx) => {
+        let l = hx - NODE_FOLDER / 2, r = hx + NODE_FOLDER / 2;
+        for (const n of c.files) {
+          const half = n.f ? CFILE_DRAW / 2 : NODE_FILE / 2;
+          l = Math.min(l, hx + n.dx - half); r = Math.max(r, hx + n.dx + half);
+        }
+        return [l, r];
+      };
+      const clusterUntouched = (c) => c.files.every(n => !n.f || n.f.st === 'corrupt');
+      const platDestOk = (c, p, hx) => {
+        if (!p || world.groundY - p.top < NODE_PLAT_MIN_RISE || p.w < NODE_PLAT_MIN_W) return false;
+        if (p.virus || p.port || p.pickup || (p.cluster && p !== c.plat)) return false;
+        if (p.x < loBound || p.x + p.w > hiBound) return false;
+        if (endlessOnlyUnseen && p.x <= viewRight) return false;
+        if (fclusters.some(o => o !== c && Math.abs(o.x - hx) < NODE_CLUSTER_GAP)) return false;
+        if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, p.x, p.x + p.w) < CKPT_PLAT_CLEAR)) return false;
+        if (p !== c.plat && platGroupInSaveWindow(p)) return false;
+        if (flyers.some(fl => fl.maxX + fl.width > p.x - 20 && fl.minX < p.x + p.w + 20 && fl.baseY < p.top + PLAT_THICK && fl.baseY + fl.height > p.top - 100)) return false;
+        for (const n of c.files) {
+          const fx = hx + n.dx;
+          if (!n.up) {
+            const half = n.f ? CFILE_DRAW / 2 : NODE_FILE / 2;
+            if (fx - half < p.x + 6 || fx + half > p.x + p.w - 6) return false;
+          }
+          if (n.f) {
+            if (fx - CFILE_DRAW / 2 < p.x + 12 || fx + CFILE_DROP_DX + 18 > p.x + p.w - 8) return false;
+            if (cfiles.some(o => o.cl !== c && Math.abs(o.x - fx) < 400)) return false;
+          }
+        }
+        return clusterLayoutClear(hx, c.files, null, () => p.top, p);
+      };
+      const floorDestOk = (c, hx) => {
+        const [sl, sr] = clusterSpanAt(c, hx);
+        if (sl < loBound || sr > hiBound) return false;
+        if (endlessOnlyUnseen && sl <= viewRight) return false;
+        if (inFolders() && (inExclusionZone(hx - NODE_FOLDER / 2, hx + NODE_FOLDER / 2) || c.files.some(n => inExclusionZone(hx + n.dx - 20, hx + n.dx + 20)) || zipLines.some(z => hx + 130 > z.x0 && hx - 130 < z.x1 + 40))) return false;
+        if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, sl, sr) < PLAT_CLUSTER_GAP)) return false;
+        if (fclusters.some(o => o !== c && Math.abs(o.x - hx) < NODE_CLUSTER_GAP)) return false;
+        for (const n of c.files) {
+          const fx = hx + n.dx;
+          if (n.f) {
+            if (!groundSegments.some(sg => !sg.bridge && !sg.rot && !sg.arena && fx - 20 >= sg.x && fx + 20 <= sg.x + sg.width)) return false;
+            if (pickupClearance({ x: fx }, hz) < CFILE_CLEAR) return false;
+            if (terminals.some(t => fx > t.x - 80 && fx < t.x + t.w + 80)) return false;
+            if (pickups.some(q => Math.abs(q.x - fx) < 60)) return false;
+            if (fanReserved.some(r => fx >= r.a - 230 && fx <= r.b + 230)) return false;
+            if (cfiles.some(o => o.cl !== c && Math.abs(o.x - fx) < 400)) return false;
+          }
+        }
+        return clusterLayoutClear(hx, c.files, null, floorSurf, null);
+      };
+
+      for (const c of fclusters) {
+        if (endlessOnlyUnseen) {
+          const [sl] = clusterSpanAt(c, c.x);
+          if (sl <= viewRight || !clusterUntouched(c)) continue;
+        }
+        if (clusterOkNow(c)) continue;
+        const ox = c.x;
+        let done = false;
+        // 1. If on a platform, try shifting within its own platform (10-unit steps right, then left)
+        if (c.plat) {
+          const p = c.plat;
+          for (let d = 10; d <= p.w && !done; d += 10) {
+            for (const nx of [ox + d, ox - d]) {
+              if (platDestOk(c, p, nx)) { relocateClusterToPlat(c, p, nx); done = true; break; }
+            }
+          }
+        }
+        // 2. Try other platforms in order of horizontal distance, centered
+        if (!done && c.plat) {
+          const others = platforms.filter(p => p !== c.plat).sort((a, b) => Math.abs((a.x + a.w / 2) - ox) - Math.abs((b.x + b.w / 2) - ox));
+          for (const p of others) {
+            const nhx = Math.round(p.x + p.w / 2);
+            if (platDestOk(c, p, nhx)) { relocateClusterToPlat(c, p, nhx); done = true; break; }
+          }
+        }
+        // 3. Nearest valid solid flat ground (10-unit steps right, then left up to 3000, then rest of range)
+        if (!done) {
+          for (let d = 10; d <= 3000 && !done; d += 10) {
+            for (const nx of [ox + d, ox - d]) {
+              if (floorDestOk(c, nx)) {
+                if (c.plat) relocateClusterToFloor(c, nx);
+                else moveClusterBy(c, nx - c.x);
+                done = true; break;
+              }
+            }
+          }
+          if (!done) {
+            const maxD = Math.max(Math.abs(hiBound - ox), Math.abs(ox - loBound));
+            for (let d = 3010; d <= maxD && !done; d += 10) {
+              for (const nx of [ox + d, ox - d]) {
+                if (floorDestOk(c, nx)) {
+                  if (c.plat) relocateClusterToFloor(c, nx);
+                  else moveClusterBy(c, nx - c.x);
+                  done = true; break;
+                }
+              }
+            }
+          }
+        }
+        if (done) fileFixInfo.moved++;
+        else fileFixInfo.stuck.push(Math.round(ox));
+      }
+
+      // 4. Standalone corrupted files (not belonging to any cluster)
+      for (const f of cfiles) {
+        if (f.cl && fclusters.includes(f.cl)) continue;
+        if (endlessOnlyUnseen && (f.x - CFILE_DRAW / 2 <= viewRight || f.st !== 'corrupt')) continue;
+        const sy = f.plat ? f.plat.top : floorSurf(f.x);
+        if (cfilePieceClear(f.x, sy, f.plat || null)) continue;
+        const ox = f.x;
+        let done = false;
+        const standFloorOk = (nx) => {
+          if (nx < loBound || nx > hiBound) return false;
+          if (endlessOnlyUnseen && nx - CFILE_DRAW / 2 <= viewRight) return false;
+          if (inFolders() && nearRamp(nx - 20, nx + 20, HILL_RAMP_PAD)) return false;
+          if (!groundSegments.some(sg => !sg.bridge && !sg.rot && !sg.arena && nx - 20 >= sg.x && nx + 20 <= sg.x + sg.width)) return false;
+          if (!cfilePieceClear(nx, floorSurf(nx), null)) return false;
+          if (pickupClearance({ x: nx }, hz) < CFILE_CLEAR) return false;
+          if (terminals.some(t => nx > t.x - 80 && nx < t.x + t.w + 80)) return false;
+          if (pickups.some(q => Math.abs(q.x - nx) < 60)) return false;
+          if (checkpoints.some(k => ckptGap(k.x - CKPT_W / 2, k.x + CKPT_W / 2, nx - CFILE_DRAW / 2, nx + CFILE_DRAW / 2) < PICKUP_CLEAR)) return false;
+          if (fanReserved.some(r => nx >= r.a - 230 && nx <= r.b + 230)) return false;
+          if (cfiles.some(o => o !== f && Math.abs(o.x - nx) < 400)) return false;
+          return true;
+        };
+        if (f.plat) {
+          const p = f.plat;
+          for (let d = 10; d <= p.w && !done; d += 10) {
+            for (const nx of [ox + d, ox - d]) {
+              if (nx - CFILE_DRAW / 2 >= p.x + 12 && nx + CFILE_DROP_DX + 18 <= p.x + p.w - 8 && cfilePieceClear(nx, p.top, p) && !cfiles.some(o => o !== f && Math.abs(o.x - nx) < 400)) {
+                f.x = nx; done = true; break;
+              }
+            }
+          }
+          if (!done) {
+            const others = platforms.filter(p2 => p2 !== p && platFileOk(p2, loBound, hiBound)).sort((a, b) => Math.abs((a.x + a.w / 2) - ox) - Math.abs((b.x + b.w / 2) - ox));
+            for (const p2 of others) {
+              const nx = Math.round(p2.x + p2.w / 2);
+              if (nx - CFILE_DRAW / 2 >= p2.x + 12 && nx + CFILE_DROP_DX + 18 <= p2.x + p2.w - 8 && cfilePieceClear(nx, p2.top, p2) && !cfiles.some(o => o !== f && Math.abs(o.x - nx) < 400)) {
+                f.plat = p2; f.by = p2.top; f.x = nx; done = true; break;
+              }
+            }
+          }
+        }
+        if (!done) {
+          const maxD = Math.max(3000, Math.abs(hiBound - ox), Math.abs(ox - loBound));
+          for (let d = 10; d <= maxD && !done; d += 10) {
+            for (const nx of [ox + d, ox - d]) {
+              if (standFloorOk(nx)) {
+                delete f.plat; f.x = nx;
+                const gsy = floorSurf(nx);
+                if (gsy !== world.groundY) f.by = gsy; else delete f.by;
+                done = true; break;
+              }
+            }
+          }
+        }
+        if (done) fileFixInfo.moved++;
+        else fileFixInfo.stuck.push(Math.round(ox));
+      }
+      cfiles.sort((a, b) => a.x - b.x);
+      fclusters.sort((a, b) => a.x - b.x);
+    }
+
+    // ------------------------------------------------------------------
+    // v0.4.11 Section 8: Overheating chips and slide switches (folders only)
+    // ------------------------------------------------------------------
+    const CHIP_COUNTS = [2, 2, 3, 3, 3];
+    const CHIP_SWITCH_W = 100, CHIP_GAP = 120, CHIP_W = 120, CHIP_H = 70, CHIP_TOTAL_W = 340, CHIP_MIN_SPACE = 1500;
+    let chips = [], chipsDone = false, chipPlaceInfo = null;
+
+    function missedChipsCount() {
+      if (!inFolders() || !chips.length) return 0;
+      let m = 0;
+      for (let i = 0; i < chips.length; i++) if (chips[i].state === 'missed') m++;
+      return m;
+    }
+    function currentSkipPenalty(isWormHalf) {
+      const base = perk('corruptSkip', CORRUPT_SKIP) + 5 * missedChipsCount();
+      return isWormHalf ? base / 2 : base;
+    }
+    function chipSpotOk(sx) {
+      const a = sx, b = sx + CHIP_TOTAL_W;
+      if (!plainFloorOk(a, b)) return false;
+      if (inHillSpan(a, b, 0)) return false;
+      if (inTunnelSpan(a, b, 0)) return false;
+      if (inZipSpan(a, b, 0)) return false;
+      if (inReservedFanSpan(a, b)) return false;
+      if (fans.some(fn => a < fn.platB + FAN_FLOOR_PAD && b > fn.cx - FAN_FLOOR_PAD)) return false;
+      if (platforms.some(p => sx + 50 < p.x + p.w && b > p.x)) return false;   // chip + trace out from under platform support boards
+      if (corrupts.some(c => ckptGap(a, b, c.x, c.x + c.w) < 60)) return false;
+      if (terminals.some(t => !t.plat && ckptGap(a, b, t.x, t.x + t.w) < 20)) return false;
+      if (checkpoints.some(k => ckptGap(a, b, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < 160)) return false;
+      if (cfiles.some(f => !f.plat && ckptGap(sx, sx + CHIP_SWITCH_W, f.x, f.x) < 53)) return false;
+      if (chips.some(o => ckptGap(a, b, o.sx, o.sx + CHIP_TOTAL_W) < CHIP_MIN_SPACE)) return false;
+      return true;
+    }
+    function placeFolderChips() {
+      if (!inFolders() || chipsDone) return;
+      chipsDone = true;
+      chips = [];
+      const fi = Math.max(0, Math.min(folderIdx, CHIP_COUNTS.length - 1));
+      const target = CHIP_COUNTS[fi];
+      const lo = Math.max(1800, Math.ceil(ckptSafeEnd() / 20) * 20);
+      const hi = arenaX - 600 - CHIP_TOTAL_W;
+      chipPlaceInfo = { folder: folderIdx, target, placed: 0 };
+      if (hi <= lo) return;
+      const bandW = (hi - lo) / target;
+      for (let i = 0; i < target; i++) {
+        const bLo = Math.ceil((lo + i * bandW) / 20) * 20;
+        const bHi = Math.floor((lo + (i + 1) * bandW) / 20) * 20;
+        const center = lo + (i + 0.5) * bandW;
+        let best = -1, bestD = Infinity;
+        for (let x = bLo; x <= bHi; x += 20) {
+          if (!chipSpotOk(x)) continue;
+          const d = Math.abs(x - center);
+          if (d < bestD) { bestD = d; best = x; }
+        }
+        if (best < 0) {
+          for (let x = lo; x <= hi; x += 20) {
+            if (!chipSpotOk(x)) continue;
+            const d = Math.abs(x - center);
+            if (d < bestD) { bestD = d; best = x; }
+          }
+        }
+        if (best >= 0) {
+          chips.push({ sx: best, cx: best + CHIP_SWITCH_W + CHIP_GAP, state: 'hot', flipT: 0 });
+        }
+      }
+      chips.sort((a, b) => a.sx - b.sx);
+      chipPlaceInfo.placed = chips.length;
+    }
+    function updateChips() {
+      if (!inFolders() || !chips.length) return;
+      const gy = world.groundY;
+      const feet = player.y + player.height;
+      const slidingOnBase = slide.active && !deathState.active && !zip.active && !bounce.active && !recoil.active && Math.abs(feet - gy) <= 2;
+      for (let i = 0; i < chips.length; i++) {
+        const ch = chips[i];
+        if (ch.flipT > 0) ch.flipT--;
+        if (ch.state !== 'hot') continue;
+        // Check switch FIRST in the same frame
+        if (slidingOnBase && player.x + player.width > ch.sx && player.x < ch.sx + CHIP_SWITCH_W) {
+          ch.state = 'cooled';
+          ch.flipT = 4;
+          score += 100;
+          addCorruption(-10);
+          SFX.powerup();
+          scorePopups.push({ x: ch.cx + CHIP_W / 2, y: gy - 46, text: 'CHIP COOLED', timer: 55, dy: -1, color: '#2ee59d' });
+          continue;
+        }
+        // Missed if left edge reaches or passes chip right edge, or boss arena entered
+        if (player.x >= ch.cx + CHIP_W || arenaLocked) {
+          ch.state = 'missed';
+          const skipVal = currentSkipPenalty(false);
+          scorePopups.push({ x: ch.cx + CHIP_W / 2, y: gy - 46, text: 'CHIP OVERHEATED \u00b7 SKIP +' + skipVal + '%', timer: 65, dy: -1, color: '#ff9436' });
+          SFX.streakLost();
+        }
+      }
+    }
+    function drawChips() {
+      if (!inFolders() || !chips.length) return;
+      const im = IMG.cpuChip;
+      const ready = im && im.complete && im.naturalWidth > 0;
+      const gy = world.groundY;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      for (let i = 0; i < chips.length; i++) {
+        const ch = chips[i];
+        if (ch.sx + CHIP_TOTAL_W < camera.x - 40 || ch.sx > camera.x + VIEW_W + 40) continue;
+        const cooled = ch.state === 'cooled';
+        const cy = gy + 28;
+        const traceX = ch.sx + 50, traceY = cy + 35;
+        // 1. Connecting trace under the floor
+        ctx.save();
+        ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+        ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(traceX, gy + 10); ctx.lineTo(traceX, traceY); ctx.lineTo(ch.cx, traceY); ctx.stroke();
+        ctx.strokeStyle = cooled ? '#5cf2ff' : '#ff9a3c'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(traceX, gy + 10); ctx.lineTo(traceX, traceY); ctx.lineTo(ch.cx, traceY); ctx.stroke();
+        ctx.restore();
+        if (ready) {
+          // 2. Glow clipped to floor below running surface
+          ctx.save();
+          ctx.beginPath(); ctx.rect(camera.x - 20, gy, VIEW_W + 40, WORLD_H - gy + 200); ctx.clip();
+          const gx = cooled ? 416 : 256;
+          ctx.drawImage(im, gx, 0, 148, 98, ch.cx - 14, cy - 14, 148, 98);
+          ctx.restore();
+          // 3. Chip body
+          ctx.drawImage(im, cooled ? 128 : 0, 0, 120, 70, ch.cx, cy, 120, 70);
+          // 4. Switch panel (row 10 is floor surface -> y = gy - 10)
+          const swSrcX = !cooled ? 0 : (ch.flipT > 0 ? 108 : 216);
+          ctx.drawImage(im, swSrcX, 100, 100, 20, ch.sx, gy - 10, 100, 20);
+          // 5. Shimmer (hot or missed) or steam (cooled)
+          if (!cooled) {
+            ctx.drawImage(im, 324, 100, 110, 46, ch.cx + 5, gy - 46, 110, 46);
+          } else {
+            ctx.drawImage(im, 444, 100, 16, 30, ch.cx + 52, gy - 30, 16, 30);
+          }
+        }
+      }
+      ctx.restore();
+    }
+
 
     function cleanupWorld() {
       // v0.4.2 B3: nothing of the current folder / Endless run is deleted behind the camera any more (was camera.x - 600), so going back
@@ -4916,6 +5642,7 @@
     }
     // die('pit') = fell out of the world: neither FIREWALL nor the grace window helps. Any other caller still respects both.
     function die(cause) {
+      resetRecoil();
       if (deathState.active) return;
       if (cause !== 'pit') {
         if (player.invulnTimer > 0) return;
@@ -5108,6 +5835,16 @@
       }
       ctx.fillStyle = 'rgba(13,17,23,0.9)';
       for (let i = 1; i < 5; i++) ctx.fillRect(bx + bw * i / 5 - 0.5, by, 1, bh);       // 20 % ticks = one skipped virus each
+      const mHot = missedChipsCount();
+      if (mHot >= 1) {
+        const hy = y + h + 3, hh = 15;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(13,17,23,0.84)'; ctx.fillRect(x, hy, w, hh);
+        ctx.strokeStyle = '#ff9436'; ctx.lineWidth = 1.2; ctx.strokeRect(x, hy, w, hh);
+        ctx.font = 'bold 9px monospace'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#ff9436';
+        ctx.fillText('HOT ' + mHot + ' · SKIP +' + currentSkipPenalty(false) + '%', x + w / 2, hy + 3);
+      }
       ctx.restore();
     }
     function respawn() {
@@ -5200,8 +5937,11 @@
 
       // --- Zip line ride vs normal movement ---
       let standSeg = null;
+      if (!recoil.active && recoil.cool > 0) recoil.cool--;
       if (zip.active) {
         updateZipRide();
+      } else if (recoil.active) {
+        stepRecoil();
       } else if (bounce.active) {
         stepBounce();
       } else {
@@ -5318,7 +6058,6 @@
         }
       }
       player.onGround = onSegment;
-      if (ducts.length) resolveDucts(prevX047);            // v0.4.7 item 8: duct sides / underside solid, top standable
       if (tunnels.length) resolveTunnels(prevX047);        // v0.4.9 Pass 2: slide tunnels (roof standable, faces solid, underside passable)
       if (player.onGround) { pingJumpUsed = false; ramJumpActive = false; fanFlight = false; } // D4 + v0.4.8
       checkZipGrab();                                      // v0.4.9 Pass 2: auto-grab zip cable in air
@@ -5335,6 +6074,7 @@
         }
       }
       updateTrackFeatures(standSeg);
+      updateChips();
 
       // --- Streak: reset on landing ---
       // v0.4.2 B2 (Master 2026-12-16): the landing notice (broken heart + "xN lost!") and its streakLost sound are gone; he read the heart as
@@ -5674,7 +6414,13 @@
       for (let i = patrollers.length - 1; i >= 0; i--) {
         const p = patrollers[i];
         if (player.x < p.x + p.width && player.x + player.width > p.x && player.y < p.y + p.height && player.y + player.height > p.y) {
-          if (enemyContact('ground', patrollers, i)) break;
+          if (slide.active && !deathState.active) {
+            explosions.push({ x: p.x + p.width / 2, y: p.y + p.height / 2, timer: 18 });
+            killEnemy('ground', p);
+            patrollers.splice(i, 1);
+            score += 100;
+            SFX.hit();
+          } else if (enemyContact('ground', patrollers, i)) break;
         }
       }
 
@@ -5682,17 +6428,25 @@
       for (let i = brutes.length - 1; i >= 0; i--) {
         const b = brutes[i];
         if (player.x < b.x + b.width && player.x + player.width > b.x && player.y < b.y + b.height && player.y + player.height > b.y) {
-          const playerBottom = player.y + player.height;
-          const comingFromAbove = player.velY > 0 && (playerBottom - b.y) < 20;
-          if (comingFromAbove) {
-            player.velY = -9;
-            player.y = b.y - player.height;
+          if (slide.active && !deathState.active) {
             explosions.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, timer: 22 });
             killEnemy('brute', b);
             brutes.splice(i, 1);
             score += 100;
-            SFX.stomp();
-          } else if (enemyContact('brute', brutes, i)) break;
+            SFX.hit();
+          } else {
+            const playerBottom = player.y + player.height;
+            const comingFromAbove = player.velY > 0 && (playerBottom - b.y) < 20;
+            if (comingFromAbove) {
+              player.velY = -9;
+              player.y = b.y - player.height;
+              explosions.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, timer: 22 });
+              killEnemy('brute', b);
+              brutes.splice(i, 1);
+              score += 100;
+              SFX.stomp();
+            } else if (enemyContact('brute', brutes, i)) break;
+          }
         }
       }
 
@@ -5700,7 +6454,13 @@
       for (let i = flyers.length - 1; i >= 0; i--) {
         const f = flyers[i];
         if (player.x < f.x + f.width && player.x + player.width > f.x && player.y < f.y + f.height && player.y + player.height > f.y) {
-          if (player.velY > 0 && (player.y + player.height - f.y) < 16) {
+          if (slide.active && !deathState.active) {
+            explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
+            killEnemy('flyer', f);
+            flyers.splice(i, 1);
+            score += 100;
+            SFX.hit();
+          } else if (player.velY > 0 && (player.y + player.height - f.y) < 16) {
             player.velY = -8;
             explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
             killEnemy('flyer', f);
@@ -5727,18 +6487,27 @@
           else if (w.x >= w.maxX) { w.x = w.maxX; w.dir = -1; }
         }
         if (player.x < w.x + w.width && player.x + player.width > w.x && player.y < w.y + w.height && player.y + player.height > w.y) {
-          const comingFromAbove = player.velY > 0 && (player.y + player.height - w.y) < 20;
-          if (comingFromAbove) {
-            player.velY = -9;
-            player.y = w.y - player.height;
+          if (slide.active && !deathState.active) {
             const wk = w.half ? 'wormHalf' : 'worm';
             explosions.push({ x: w.x + w.width / 2, y: w.y + w.height / 2, timer: 18 });
             killEnemy(wk, w);
             worms.splice(i, 1);
             score += w.half ? 50 : 100;
-            SFX.stomp();
-          } else if (w.safeTimer <= 0) {
-            if (enemyContact(w.half ? 'wormHalf' : 'worm', worms, i)) break;
+            SFX.hit();
+          } else {
+            const comingFromAbove = player.velY > 0 && (player.y + player.height - w.y) < 20;
+            if (comingFromAbove) {
+              player.velY = -9;
+              player.y = w.y - player.height;
+              const wk = w.half ? 'wormHalf' : 'worm';
+              explosions.push({ x: w.x + w.width / 2, y: w.y + w.height / 2, timer: 18 });
+              killEnemy(wk, w);
+              worms.splice(i, 1);
+              score += w.half ? 50 : 100;
+              SFX.stomp();
+            } else if (w.safeTimer <= 0) {
+              if (enemyContact(w.half ? 'wormHalf' : 'worm', worms, i)) break;
+            }
           }
         }
       }
@@ -5759,16 +6528,24 @@
           s.dir = pcx >= scx ? 1 : -1;
           s.x = Math.max(s.minX, Math.min(s.maxX, s.x + s.speed * s.dir * vws));
           if (player.x < s.x + s.width && player.x + player.width > s.x && player.y < s.y + s.height && player.y + player.height > s.y) {
-            const comingFromAbove = player.velY > 0 && (player.y + player.height - s.y) < 20;
-            if (comingFromAbove) {
-              player.velY = -9;
-              player.y = s.y - player.height;
+            if (slide.active && !deathState.active) {
               explosions.push({ x: s.x + s.width / 2, y: s.y + s.height / 2, timer: 18 });
               killEnemy('spyware', s);
               spywares.splice(i, 1);
               score += 100;
-              SFX.stomp();
-            } else if (enemyContact('spyware', spywares, i)) break;
+              SFX.hit();
+            } else {
+              const comingFromAbove = player.velY > 0 && (player.y + player.height - s.y) < 20;
+              if (comingFromAbove) {
+                player.velY = -9;
+                player.y = s.y - player.height;
+                explosions.push({ x: s.x + s.width / 2, y: s.y + s.height / 2, timer: 18 });
+                killEnemy('spyware', s);
+                spywares.splice(i, 1);
+                score += 100;
+                SFX.stomp();
+              } else if (enemyContact('spyware', spywares, i)) break;
+            }
           }
         }
       }
@@ -6024,8 +6801,7 @@
           if (arr === spywares && v.state !== 'risen') continue;                                      // v0.4.8: never risen spyware has no skip penalty
           if (!v.skipped && v.x + v.width < edge) {
             v.skipped = true; if (folderStats) folderStats.skipped++;                                   // left the screen behind her alive
-            const baseSkip = perk('corruptSkip', CORRUPT_SKIP);                                       // v0.4.3 N8: Aria 16, Tetsu 18
-            const skipAmt = (arr === worms && v.half) ? baseSkip / 2 : baseSkip;                      // v0.4.8: half = +10%
+            const skipAmt = currentSkipPenalty(arr === worms && v.half);                              // v0.4.11: includes +5 * missed chips
             scorePopups.push({ x: player.x + player.width / 2, y: player.y - 30, text: '+' + skipAmt + '% CORRUPTION', timer: 50, dy: -1.1, color: '#ff2bd6' });
             SFX.streakLost();
             addCorruption(skipAmt);
@@ -6082,7 +6858,7 @@
     function setupFolder(i, carry) {
       folderIdx = i; arenaLocked = false; exitOpen = false; boss = null; arenaX = 0;
       cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = []; worms = []; spywares = [];
-      ducts = []; ductsDone = false;   // v0.4.7: setupFolder can follow beginRun() without resetWorld (tests); ducts belong to this folder only
+      resetRecoil(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
       fans = []; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] };   // v0.4.8 CPU cooler fans
       if (carry) {
         score = carry.score; ringCount = carry.ringCount; bitsTotal = carry.bitsTotal; bitEra = carry.bitEra;
@@ -6440,7 +7216,7 @@
     document.addEventListener('keydown', function folderOverlayKeys(e) {
       if (!folderOverlayOpen || isTyping(e)) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if ((e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') && !e.repeat) continueFromFolderOverlay();
+      if ((e.key === 'Enter' || isSpaceKey(e)) && !e.repeat) continueFromFolderOverlay();
     }, true);
     document.addEventListener('keyup', function folderOverlayKeyUp(e) { if (folderOverlayOpen) { e.stopPropagation(); } }, true);
 
@@ -7517,6 +8293,7 @@
       drawZipLines();                                     // v0.4.9 Pass 2: zip-line posts, cable and handle
 
       drawFolderFloor();                                  // round 19: folder floor tint + accent
+      drawChips();
       drawCorrupts();
       drawFans();                                         // v0.4.8 CPU cooler fans
       drawTerminals();
@@ -7888,7 +8665,6 @@
         if (player.glowTimer > 0) ctx.restore();
       }
       drawCheckpoints('front');                           // v0.4.7 item 4: front post + header in front of the maid
-      drawDucts();                                        // v0.4.7 item 8
       drawTunnels('front');                               // v0.4.9 Pass 2: tunnel roof & SLIDE >> fascia over the maid
       drawShotFx();
 
@@ -8086,7 +8862,7 @@
       if (!ov || nameEditOpen) return;
       releaseAllKeys();
       nameEditOpen = true; ov.style.display = 'block';
-      input.value = getPlayerName(); input.focus(); input.select();
+      input.value = getPlayerName(); input.dataset.replaceOnType = '1'; document.getElementById('nameEditSave').focus();
     }
     function closeNameEdit(save) {
       const ov = document.getElementById('nameEditOverlay'), input = document.getElementById('nameEditInput');
@@ -8102,8 +8878,6 @@
       if (gameOverChoicesOpen || document.getElementById('scoreOverlay').style.display === 'block') renderGameOverCard();
     }
     document.addEventListener('DOMContentLoaded', function() {
-      const inp = document.getElementById('nameEditInput');
-      inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') closeNameEdit(true); else if (e.key === 'Escape') closeNameEdit(false); });
       document.getElementById('nameEditSave').addEventListener('click', () => closeNameEdit(true));
       document.getElementById('nameEditCancel').addEventListener('click', () => closeNameEdit(false));
       document.getElementById('lbRenameBtn').addEventListener('click', openNameEdit);
@@ -8119,7 +8893,7 @@
       input.value = Leaderboard.serverUrl() || getLastServerUrl();
       const st = Leaderboard.status();
       serverMsg(st.key === 'local' ? 'Not connected: scores stay on this device.' : 'Status: ' + st.text, st.col);
-      input.focus(); input.select();
+      input.dataset.replaceOnType = '1'; document.getElementById('serverSave').focus();
     }
     function closeServerSettings(save) {
       const ov = document.getElementById('serverOverlay'), input = document.getElementById('serverInput');
@@ -8144,12 +8918,12 @@
     }
     document.addEventListener('DOMContentLoaded', function() {
       const ov = document.getElementById('serverOverlay'), inp = document.getElementById('serverInput');
-      ov.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeServerSettings(false); else if (e.key === 'Enter' && e.target === inp) closeServerSettings(true); });
+      // handled by unified dialog key handler
       document.getElementById('serverSave').addEventListener('click', () => closeServerSettings(true));
       document.getElementById('serverCancel').addEventListener('click', () => closeServerSettings(false));
       document.getElementById('serverTest').addEventListener('click', testServerSettings);
-      document.getElementById('serverHome').addEventListener('click', () => { inp.value = LB_HOME_URL; serverMsg('Home server address filled in: press Test or Save.'); inp.focus(); });
-      document.getElementById('serverLocal').addEventListener('click', () => { inp.value = ''; serverMsg('Cleared: Save to keep scores on this device only.'); inp.focus(); });
+      document.getElementById('serverHome').addEventListener('click', () => { inp.value = LB_HOME_URL; serverMsg('Home server address filled in: press Test or Save.'); document.getElementById('serverSave').focus(); });
+      document.getElementById('serverLocal').addEventListener('click', () => { inp.value = ''; serverMsg('Cleared: Save to keep scores on this device only.'); document.getElementById('serverSave').focus(); });
       document.getElementById('lbServerBtn').addEventListener('click', openServerSettings);
       lbStatusChanged();
       const sbox = document.getElementById('scoreOverlay').firstElementChild;
@@ -8275,7 +9049,8 @@
       document.getElementById('scoreOverlay').style.display = 'block';
       const input = document.getElementById('nameInput');
       input.value = '';
-      input.focus();
+      input.dataset.replaceOnType = '1';
+      document.getElementById('submitBtn').focus();
       gamePaused = true;
       document.getElementById('lbPlayerName').textContent = getPlayerName() || '(not set)';
     }
@@ -8359,7 +9134,7 @@
       const k = e.key;
       if (k === 'ArrowLeft' || k === 'ArrowUp') { setGoChoice(goChoiceIndex - 1); SFX.menuBlip(); }
       else if (k === 'ArrowRight' || k === 'ArrowDown') { setGoChoice(goChoiceIndex + 1); SFX.menuBlip(); }
-      else if (k === 'Enter' || k === ' ' || k === 'Spacebar') gameOverConfirm();
+      else if (k === 'Enter' || isSpaceKey(e)) gameOverConfirm();
       else if (k === 'r' || k === 'R') gameOverRestart();
       else if (k === 'm' || k === 'M') gameOverChangeMaid();
       else if ((k === 'f' || k === 'F') && retryAvailable()) gameOverRetry();
@@ -8453,7 +9228,7 @@
         const up = k === 'ArrowUp' || k === 'w' || k === 'W', down = k === 'ArrowDown' || k === 's' || k === 'S';
         if (up || down) { setPauseSel(pauseSel + (up ? -1 : 1)); SFX.menuBlip(); return; }
         if (e.repeat) return;
-        if (k === 'Enter' || k === ' ' || k === 'Spacebar' || k === 'z' || k === 'Z') { chooserHeld.add(k.length === 1 ? k.toLowerCase() : k); pauseConfirm(); }   // its auto-repeat must not jump / punch afterwards
+        if (k === 'Enter' || isSpaceKey(e) || k === 'z' || k === 'Z') { chooserHeld.add(k.length === 1 ? k.toLowerCase() : k); pauseConfirm(); }   // its auto-repeat must not jump / punch afterwards
         else if (k === 'Escape' || k === 'p' || k === 'P') pauseResume();
         return;
       }
@@ -8487,9 +9262,7 @@
         b.addEventListener('mouseenter', pick);
         b.addEventListener('touchstart', pick, { passive: true });
       }
-      document.getElementById('nameInput').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') submitScore();
-      });
+      // nameInput keydown handled by unified dialog key handler
     });
 
     // ============================================================
@@ -8790,8 +9563,8 @@
     // returns true when the key was used by the title's extra navigation
     function titleKeyNav(e) {
       const k = e.key;
-      if (titleOverlayOpen()) {       // HIGH SCORES is up: Enter / Space / Esc press its Back button when it was opened from the keyboard row
-        if (titleFocus === 1 && (k === 'Enter' || k === ' ' || k === 'Space' || k === 'Escape')) { e.preventDefault(); if (!e.repeat) document.getElementById('restartBtn').click(); return true; }
+      if (titleOverlayOpen()) {       // HIGH SCORES is up: Enter / Space / Esc press its Back button
+        if (k === 'Enter' || isSpaceKey(e) || k === 'Escape') { e.preventDefault(); if (!e.repeat) document.getElementById('restartBtn').click(); return true; }
         return false;
       }
       if ((k === 'i' || k === 'I') && !e.repeat) { e.preventDefault(); SFX.menuBlip(); playIntro(); return true; }
@@ -8809,7 +9582,7 @@
         return false;
       }
       if (k === 'Escape') { e.preventDefault(); titleFocus = 0; return true; }
-      if (k === 'Enter' || k === ' ' || k === 'Space') {
+      if (k === 'Enter' || isSpaceKey(e)) {
         e.preventDefault(); if (e.repeat) return true; SFX.menuBlip();
         if (titleFocus === 1) viewHighScores(); else playIntro();
         return true;
@@ -8835,7 +9608,9 @@
       if (s2) s2.style.display = step === 2 ? 'block' : 'none';
       if (step === 1) {
         if (err) err.textContent = '';
-        if (inp) { inp.focus(); inp.select(); }
+        if (inp) inp.dataset.replaceOnType = '1';
+        const nextBtn = document.getElementById('startNextBtn');
+        if (nextBtn) nextBtn.focus();
       } else {
         startShareSel = 0; renderStartShareSel();
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -8847,7 +9622,7 @@
       releaseAllKeys();
       startScreenOpen = true;
       ov.style.display = 'block';
-      if (inp) inp.value = getPlayerName();
+      if (inp) inp.value = getPlayerName() || 'Maid';
       showStartStep(1);
     }
     function submitStartName() {
@@ -8886,23 +9661,19 @@
       const yesBtn = document.getElementById('startYesBtn');
       const noBtn = document.getElementById('startNoBtn');
       const backBtn = document.getElementById('startBackBtn');
-      if (inp) inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); submitStartName(); } });
+      // startNameInput keydown handled by unified dialog key handler
       if (nextBtn) nextBtn.addEventListener('click', () => submitStartName());
       if (yesBtn) yesBtn.addEventListener('click', () => finishStartScreen(true));
       if (noBtn) noBtn.addEventListener('click', () => finishStartScreen(false));
       if (backBtn) backBtn.addEventListener('click', () => showStartStep(1));
       document.addEventListener('keydown', (e) => {
-        if (!startScreenOpen) return;
-        if (startScreenStep === 1) {
-          if (e.target !== inp && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submitStartName(); }
-          return;
-        }
+        if (!startScreenOpen || startScreenStep === 1) return;
         e.preventDefault(); e.stopPropagation();
         if (e.repeat) return;
         const k = e.key;
         if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'A' || k === 'd' || k === 'D') {
           startShareSel = startShareSel === 0 ? 1 : 0; renderStartShareSel();
-        } else if (k === 'Enter' || k === ' ' || k === 'Space') {
+        } else if (k === 'Enter' || isSpaceKey(e)) {
           finishStartScreen(startShareSel === 0);
         } else if (k === 'Escape' || k === 'Backspace') {
           showStartStep(1);
@@ -9096,7 +9867,7 @@
       else if (k === 'ArrowLeft') { chooseMaid(selectedMaid - 1); e.preventDefault(); }
       else if (k === 'ArrowDown') { chooseMaid(selectedMaid + SEL_COLS); e.preventDefault(); }
       else if (k === 'ArrowUp') { chooseMaid(selectedMaid - SEL_COLS); e.preventDefault(); }
-      else if (k === 'Enter' || k === ' ' || k === 'Space') { e.preventDefault(); confirmMaid(); }
+      else if (k === 'Enter' || isSpaceKey(e)) { e.preventDefault(); confirmMaid(); }
       else if (k === 'Escape') { clearTimeout(selectIdleTimer); gameState = 'title'; }
     }
     function confirmMaid() {
