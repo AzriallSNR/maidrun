@@ -2355,9 +2355,12 @@
         ctx.globalAlpha = 0.75 * aMul; ctx.fillStyle = '#ff2bd6'; ctx.fillRect(c.x - 3 + tear * 6, gy - 9 - tear * 6, c.w * (0.4 + tear * 0.5), 2);
         ctx.fillStyle = '#39ff9c'; ctx.fillRect(c.x + (1 - tear) * 6, gy - 4, c.w * 0.6, 1);
         if (folders && !dim) {
-          ctx.globalAlpha = 0.92; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-          ctx.fillStyle = '#140312'; ctx.fillText('+20', c.x + c.w / 2 + 1, gy - 11);
-          ctx.fillStyle = '#ff88ea'; ctx.fillText('+20', c.x + c.w / 2, gy - 12);
+          const bx = Math.round(c.x + c.w / 2), by = gy - 28, bw = 30, bh = 15;
+          ctx.globalAlpha = 0.92;
+          ctx.fillStyle = '#140318'; ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+          ctx.strokeStyle = '#ff4de3'; ctx.lineWidth = 1.2; ctx.strokeRect(bx - bw / 2 + 0.5, by - bh / 2 + 0.5, bw - 1, bh - 1);
+          ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff'; ctx.fillText('+20', bx, by + 0.5);
         }
         ctx.globalAlpha = 1;
       }
@@ -2784,14 +2787,26 @@
         const mask = pcbMix(PCB_PAL.green.mask, PCB_PAL.red.mask, rk);
         const mask2 = pcbMix(PCB_PAL.green.mask2, PCB_PAL.red.mask2, rk);
         const rail = pcbMix(PCB_PAL.green.rail, PCB_PAL.red.rail, rk);
-        const rad = 5;
+        const capBody = pcbMix('#1f6b53', '#6e2828', rk);
+        const capHi = pcbMix('#6dd4a8', '#e69888', rk);
+        const rad = 6;
+        // Main rounded slab
         ctx.fillStyle = '#05070d'; rrect(p.x - 1, p.top - 1, p.w + 2, PLAT_THICK + 3, rad + 1); ctx.fill();
         ctx.fillStyle = mask; rrect(p.x, p.top, p.w, PLAT_THICK, rad); ctx.fill();
-        ctx.fillStyle = mask2; rrect(p.x + 1, p.top + PLAT_THICK - 3, p.w - 2, 3, 2); ctx.fill();
-        ctx.fillStyle = '#2c4842'; rrect(p.x, p.top, 8, PLAT_THICK, rad); ctx.fill(); rrect(p.x + p.w - 8, p.top, 8, PLAT_THICK, rad); ctx.fill();
-        ctx.fillStyle = '#7ea89c'; ctx.fillRect(p.x + 2, p.top + 3, 2, PLAT_THICK - 6); ctx.fillRect(p.x + p.w - 4, p.top + 3, 2, PLAT_THICK - 6);
-        ctx.fillStyle = rail; rrect(p.x + 2, p.top, p.w - 4, 3, 1.5); ctx.fill();
-        ctx.fillStyle = '#f0cc58'; for (let k = p.x + 12; k < p.x + p.w - 14; k += 12) ctx.fillRect(k, p.top + 4.5, 6, 2.6);
+        ctx.fillStyle = mask2; ctx.fillRect(p.x + 12, p.top + 3, p.w - 24, 7);
+        // Clean 3-unit pale yellow-green top rail + gold dashes between corner caps
+        ctx.fillStyle = rail; rrect(p.x + 3, p.top, p.w - 6, 3, 1.5); ctx.fill();
+        ctx.fillStyle = '#f0cc58'; for (let k = p.x + 18; k < p.x + p.w - 20; k += 12) ctx.fillRect(k, p.top + 4.8, 6, 2.8);
+        // Prominent rounded corner caps wrapping top-left and top-right corners (concept 2)
+        const capW = 14, capH = 15;
+        for (const cx of [p.x - 1, p.x + p.w - capW + 1]) {
+          ctx.fillStyle = '#05070d'; rrect(cx - 1, p.top - 1, capW + 2, capH + 2, rad); ctx.fill();
+          ctx.fillStyle = capBody; rrect(cx, p.top, capW, capH, rad - 1); ctx.fill();
+          ctx.strokeStyle = capHi; ctx.lineWidth = 1.4; rrect(cx + 0.7, p.top + 0.7, capW - 1.4, capH - 1.4, rad - 1.5); ctx.stroke();
+          // corner rivet
+          ctx.fillStyle = '#071a12'; ctx.beginPath(); ctx.arc(cx + capW / 2, p.top + capH / 2 + 0.5, 2.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = capHi; ctx.beginPath(); ctx.arc(cx + capW / 2, p.top + capH / 2 + 0.5, 1.2, 0, Math.PI * 2); ctx.fill();
+        }
       }
     }
 
@@ -5786,15 +5801,15 @@
     // ============================================================
     const PCB_TW = 240, PCB_TH = 64, PCB_TOP = 2;          // tile size in world units; a tile is drawn from groundY - PCB_TOP
     const PCB_VARIANTS = 8;
-    const PCB_LANES = [17, 29, 41, 53];                     // trace lanes (tile y); every tile enters and leaves at these heights
+    const PCB_LANES = [18, 34, 50, 58];                     // v0.4.9: more breathing room between trace lanes
     const PCB_RED_FROM = 0.45, PCB_RED_TO = 0.97;           // folder progress where the board starts / finishes turning red
     const PCB_CLEAN_MS = 1500;                              // after a boss is deleted the board fades back to green
     const PCB_PULSE_CAP = 48;                               // all pulses on screen (ambient + kill bursts)
     const PCB_KICK = { kill: { n: 6, busy: 0.35, sp: 7 }, boss: { n: 10, busy: 0.6, sp: 8 }, bossDead: { n: 24, busy: 1, sp: 9, hold: 1200 } };
     const PCB_BUSY_DECAY = 1 / 900;                         // busy level falls from 1 to 0 in 0.9 s (per ms)
     const PCB_PAL = {
-      green: { mask: '#0e5834', mask2: '#083a22', maskHi: '#157248', pour: '#11633c', rail: '#d8f58a', silk: '#d6eedf', glow: '#c8ff9a' },
-      red:   { mask: '#741414', mask2: '#520c0c', maskHi: '#9a2222', pour: '#841c1c', rail: '#ffd0a0', silk: '#f4dcd6', glow: '#ffd2a0' }
+      green: { mask: '#0b442b', mask2: '#072c1c', maskHi: '#115839', pour: '#0e4e32', rail: '#d8f58a', silk: '#b8dcc8', glow: '#9effc8', trace: '#24825c', traceHi: '#3ba67c', traceDark: '#062617', gold: '#c9a648' },
+      red:   { mask: '#5c1114', mask2: '#3d090b', maskHi: '#78191d', pour: '#691418', rail: '#ffd0a0', silk: '#f0d2cc', glow: '#ffd2a0', trace: '#9e3b3b', traceHi: '#c95c52', traceDark: '#360708', gold: '#d4a652' }
     };
     const PCB_CHIP_LABELS = ['MR-32', '8051', 'NE555', '74HC04', 'MAID-OS', 'BIOS', 'SYS-32', 'ATM328', 'RAM 4K', 'KRNL'];
     const PCB_BANDS = ['#1b1b1b', '#7a3b10', '#d42a1e', '#ff8a1f', '#f2d02b', '#2e9b57', '#2b5bd7', '#8e44ad', '#8a8a8a', '#f5f5f5'];
@@ -5968,12 +5983,19 @@
         g.fillStyle = pal.rail; g.fillRect(0, 0, PCB_TW, 3.0);
         g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(0, 0, PCB_TW, 1.0);
       }
-      // copper traces (butt caps so lanes join cleanly at the tile edges)
+      // v0.4.9: thin muted teal-green trace lanes with occasional subtle gold highlight (concept 2)
       g.lineCap = 'butt';
-      for (const [w, col] of [[3, '#4a2c0c'], [2.4, '#b9762f']]) { g.strokeStyle = col; g.lineWidth = w; for (const ln of lay.lanes) { path(ln); g.stroke(); } }
-      g.strokeStyle = '#eeb06a'; g.lineWidth = 0.7; for (const ln of lay.lanes) { path(ln, -0.7); g.stroke(); }
+      for (let li = 0; li < lay.lanes.length; li++) {
+        const ln = lay.lanes[li], isGold = (li === 1 && (lay.v % 2 === 0));
+        g.strokeStyle = pal.traceDark; g.lineWidth = 2.2; path(ln, 0.5); g.stroke();
+        g.strokeStyle = isGold ? pal.gold : pal.trace; g.lineWidth = 1.4; path(ln); g.stroke();
+        g.strokeStyle = isGold ? '#f0d88a' : pal.traceHi; g.lineWidth = 0.45; path(ln, -0.45); g.stroke();
+      }
       g.lineCap = 'round';
-      for (const st of lay.stubs) { g.strokeStyle = '#b9762f'; g.lineWidth = 1.8; path(st); g.stroke(); g.strokeStyle = '#eeb06a'; g.lineWidth = 0.5; path(st, -0.5); g.stroke(); }
+      for (let si = 0; si < lay.stubs.length; si++) {
+        const st = lay.stubs[si], isGold = (si % 3 === 0);
+        g.strokeStyle = isGold ? pal.gold : pal.trace; g.lineWidth = 1.2; path(st); g.stroke();
+      }
       for (const [x, y] of lay.vias) { g.fillStyle = '#d9b14f'; g.beginPath(); g.arc(x, y, 1.9, 0, 6.283); g.fill(); g.fillStyle = '#07140d'; g.beginPath(); g.arc(x, y, 0.8, 0, 6.283); g.fill(); }
       for (const p of lay.parts) if (!noChips || p.t !== 'chip') pcbDrawPart(g, p);
       g.fillStyle = pal.silk; g.globalAlpha = 0.75; g.font = 'bold 4.2px monospace'; g.textBaseline = 'middle'; g.textAlign = 'left';
@@ -6105,78 +6127,103 @@
     function drawHills() {
       if (!hills.length) return;
       pcbEnsure();
-      const gy = world.groundY, botY = gy + PCB_TH * 2;
+      const gy = world.groundY, yBase = gy - PCB_TOP, botY = yBase + PCB_TH * 2;
       for (const h of hills) {
-        if (h.x3 < camera.x - 80 || h.x > camera.x + VIEW_W + 80) continue;
+        if (h.x3 < camera.x - 100 || h.x > camera.x + VIEW_W + 100) continue;
         const k = pcbRedAt(h.x + h.w / 2);
-        const railCol = pcbMix(PCB_PAL.green.rail, PCB_PAL.red.rail, k);
+        const maskCol = pcbMix(PCB_PAL.green.mask, PCB_PAL.red.mask, k);
         const mask2Col = pcbMix(PCB_PAL.green.mask2, PCB_PAL.red.mask2, k);
-        const pts = [];
-        const step = 6;
+        const railCol = pcbMix(PCB_PAL.green.rail, PCB_PAL.red.rail, k);
+        const traceCol = pcbMix(PCB_PAL.green.trace, PCB_PAL.red.trace, k);
+        const traceHi = pcbMix(PCB_PAL.green.traceHi, PCB_PAL.red.traceHi, k);
+        const traceDark = pcbMix(PCB_PAL.green.traceDark, PCB_PAL.red.traceDark, k);
+        const goldCol = pcbMix(PCB_PAL.green.gold, PCB_PAL.red.gold, k);
+
+        // Extend 24 units onto the flat floor on both sides so rail, dashes and traces connect with zero seam
+        const pad = 24;
+        const pts = [[h.x - pad, gy]];
+        const step = 4;
         for (let px = h.x; px < h.x1; px += step) pts.push([px, hillYAt(h, px)]);
         pts.push([h.x1, h.topY]);
         pts.push([h.x2, h.topY]);
         for (let px = h.x2 + step; px < h.x3; px += step) pts.push([px, hillYAt(h, px)]);
-        pts.push([h.x3, gy]);
+        pts.push([h.x3, gy], [h.x3 + pad, gy]);
 
+        // 1. Clip to hill body (extending softly into flat floor) and stack PCB wall tiles aligned to yBase so rows match the flat floor with zero vertical seam
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(pts[0][0], botY);
+        ctx.moveTo(h.x - pad, botY);
         for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1] - PCB_TOP);
-        ctx.lineTo(h.x3, botY);
+        ctx.lineTo(h.x3 + pad, botY);
         ctx.closePath();
         ctx.clip();
-        const a = Math.max(h.x, camera.x - 80), b = Math.min(h.x3, camera.x + VIEW_W + 80);
-        for (let row = 0, ry = h.topY - PCB_TOP; ry < botY; row++, ry += PCB_TH) {
+
+        const a = Math.max(h.x - pad, camera.x - 80), b = Math.min(h.x3 + pad, camera.x + VIEW_W + 80);
+        const topRow = Math.floor((h.topY - PCB_TOP - yBase) / PCB_TH);
+        for (let row = topRow; yBase + row * PCB_TH < botY; row++) {
+          const ry = yBase + row * PCB_TH;
           for (let ti = Math.floor(a / PCB_TW); ti * PCB_TW < b; ti++) {
-            const v = pcbVariantAt(ti + row * 7), tx = ti * PCB_TW, rk = pcbRedAt(tx + PCB_TW / 2);
+            const v = row === 0 ? pcbVariantAt(ti) : pcbVariantAt(ti + (row === 1 ? 3 : row * 5));
+            const tx = ti * PCB_TW, rk = pcbRedAt(tx + PCB_TW / 2);
             if (rk < 0.995) ctx.drawImage(PCB.wallG[v], tx, ry, PCB_TW + 0.6, PCB_TH);
             if (rk > 0.005) { ctx.globalAlpha = rk; ctx.drawImage(PCB.wallR[v], tx, ry, PCB_TW + 0.6, PCB_TH); ctx.globalAlpha = 1; }
           }
         }
 
-        // Flowing parallel circuit traces following ramps & rounded ends without breaks
-        const traceOffsets = [17, 29, 43];
+        // Mask a clean band right under the sloping surface so the continuous ramp traces read cleanly without competing horizontal stripes underneath
+        ctx.strokeStyle = maskCol; ctx.lineWidth = 44; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) { const y = pts[i][1] - PCB_TOP + 28; if (i === 0) ctx.moveTo(pts[i][0], y); else ctx.lineTo(pts[i][0], y); }
+        ctx.stroke();
+
+        // 2. Continuous thin muted teal-green circuit trace lanes (matching PCB_LANES 18, 34, 50) flowing smoothly from flat floor up the ramp, across top, and back down
+        const traceOffsets = [18, 34, 50];
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (let li = 0; li < traceOffsets.length; li++) {
-          const off = traceOffsets[li];
-          ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 3.2;
+          const off = traceOffsets[li] - PCB_TOP;
+          const isGold = (li === 1);
+          ctx.strokeStyle = traceDark; ctx.lineWidth = 2.2;
           ctx.beginPath();
-          for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + off + 1); else ctx.lineTo(pts[i][0], pts[i][1] + off + 1); }
+          for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + off + 0.6); else ctx.lineTo(pts[i][0], pts[i][1] + off + 0.6); }
           ctx.stroke();
-          ctx.strokeStyle = li === 1 ? '#e2b64c' : '#c69334'; ctx.lineWidth = 1.8;
+          ctx.strokeStyle = isGold ? goldCol : traceCol; ctx.lineWidth = 1.4;
           ctx.beginPath();
           for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + off); else ctx.lineTo(pts[i][0], pts[i][1] + off); }
           ctx.stroke();
+          ctx.strokeStyle = isGold ? '#f0d88a' : traceHi; ctx.lineWidth = 0.45;
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + off - 0.45); else ctx.lineTo(pts[i][0], pts[i][1] + off - 0.45); }
+          ctx.stroke();
         }
-        for (let vx = h.x + 28; vx < h.x3 - 20; vx += 48) {
-          const vy = hillYAt(h, vx) + 29;
-          ctx.fillStyle = '#e5be58'; ctx.beginPath(); ctx.arc(vx, vy, 2.5, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#072214'; ctx.beginPath(); ctx.arc(vx, vy, 1.1, 0, Math.PI * 2); ctx.fill();
+        // Subtle gold vias along the middle lane
+        for (let vx = h.x + 28; vx < h.x3 - 20; vx += 64) {
+          const vy = hillYAt(h, vx) - PCB_TOP + 34;
+          ctx.fillStyle = goldCol; ctx.beginPath(); ctx.arc(vx, vy, 2.0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#061a10'; ctx.beginPath(); ctx.arc(vx, vy, 0.9, 0, Math.PI * 2); ctx.fill();
         }
 
-        // Dark groove + short gold dashes following the slope
-        ctx.strokeStyle = mask2Col; ctx.lineWidth = 8; ctx.lineCap = 'butt';
+        // 3. Dark groove + short gold dashes aligned to the exact flat-floor groove (yBase + 3..10.5, dashes at yBase + 6.5)
+        ctx.strokeStyle = mask2Col; ctx.lineWidth = 7.5; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
         ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + 4.5); else ctx.lineTo(pts[i][0], pts[i][1] + 4.5); }
+        for (let i = 0; i < pts.length; i++) { const y = pts[i][1] - PCB_TOP + 6.75; if (i === 0) ctx.moveTo(pts[i][0], y); else ctx.lineTo(pts[i][0], y); }
         ctx.stroke();
         ctx.strokeStyle = '#f0cc58'; ctx.lineWidth = 3.0; ctx.setLineDash([6, 6]);
         ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + 5.0); else ctx.lineTo(pts[i][0], pts[i][1] + 5.0); }
+        for (let i = 0; i < pts.length; i++) { const y = pts[i][1] - PCB_TOP + 6.5; if (i === 0) ctx.moveTo(pts[i][0], y); else ctx.lineTo(pts[i][0], y); }
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
 
-        // Clean bright 3-unit pale yellow-green top rail
+        // 4. Clean bright 3-unit pale yellow-green top rail aligned exactly with flat floor rail (yBase + 0..3 -> center yBase + 1.5)
         ctx.save();
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.strokeStyle = railCol; ctx.lineWidth = 3.0;
         ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] - 0.5); else ctx.lineTo(pts[i][0], pts[i][1] - 0.5); }
+        for (let i = 0; i < pts.length; i++) { const y = pts[i][1] - PCB_TOP + 1.5; if (i === 0) ctx.moveTo(pts[i][0], y); else ctx.lineTo(pts[i][0], y); }
         ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.0;
         ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] - 1.5); else ctx.lineTo(pts[i][0], pts[i][1] - 1.5); }
+        for (let i = 0; i < pts.length; i++) { const y = pts[i][1] - PCB_TOP + 0.5; if (i === 0) ctx.moveTo(pts[i][0], y); else ctx.lineTo(pts[i][0], y); }
         ctx.stroke();
         ctx.restore();
       }
