@@ -59,8 +59,10 @@ AP_JS = r'''
   // v0.4.7: slide under a cable duct through the real Down / S control (keys.buyPressed). Offered first when a duct is just ahead.
   const SLD = () => ({ t: 'slide' });
   function ductAhead() { return typeof ducts !== 'undefined' && ducts.some(d => d.x + d.w > player.x && d.x - (player.x + player.width) < 320); }
+  function corruptAhead() { return typeof inFolders === 'function' && inFolders() && player.y + player.height >= world.groundY - 12 && corrupts.some(c => !c.spent && c.x + c.w > player.x + 4 && c.x - (player.x + player.width) < 85); }
   function groundCands() {
     if (ductAhead() && !slide.active) return [SLD(), JMP(24, 1), RUN(1), JMP(16, 1), JMP(24, 1, 0, 14), RUN(0), RUN(-1)];
+    if (corruptAhead()) return [JMP(16, 1), JMP(24, 1), JMP(8, 1), JMP(16, 1, 0, 10), JMP(24, 1, 0, 14), RUN(1), JMP(3, 1), JMP(24, 0), RUN(0), RUN(-1), JMP(16, -1)];
     return [RUN(1), JMP(16, 1), JMP(8, 1), JMP(24, 1), JMP(3, 1), JMP(16, 1, 0, 10), JMP(24, 1, 0, 14), JMP(24, 0), JMP(10, 0), RUN(0), RUN(-1), JMP(16, -1), JMP(24, 1, -1, 18)];
   }
   function cands() {

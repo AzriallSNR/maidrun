@@ -183,7 +183,9 @@
     const ctx = canvas.getContext('2d');
     const VIEW_W = 960, VIEW_H = 540;              // logical 16:9 view (was 800x400); same world scale, so more level is visible
     const WORLD_H = 400;                           // the level itself is still 400 units tall (ground 340..400)
-    const WORLD_OY = VIEW_H - WORLD_H;             // level drawn 140 units down: the extra height is sky, the ground stays on the bottom edge
+    const WORLD_OY = VIEW_H - WORLD_H - 60;        // v0.4.9: floor raised 60 on screen (top at y=420 instead of 480) so phone touch buttons stay below her feet
+    let camLift = 0;                               // v0.4.9: vertical camera lift (0..200) for high jumps & raised hills
+    function worldOY() { return WORLD_OY + camLift; }
     const MENU_W = 800, MENU_H = 400;              // title + maid select keep their 800x400 layout ...
     const MENU_S = VIEW_W / MENU_W, MENU_OY = (VIEW_H - MENU_H * MENU_S) / 2;   // ... scaled 1.2x to fill the width, centred
     const gameContainerEl = document.getElementById('gameContainer');
@@ -809,7 +811,7 @@
     let pingTimer = 0, pingJumpUsed = false, pingRings = [];
     // v0.4.8 CACHE & RAM BOOST
     let cacheState = 'none';       // 'none' | 'empty' | 'magnet' | 'shield' | 'speed' | 'ping'
-    const RAM_PRICE = 64, RAM_FRAMES = 480, RAM_JUMP_V = -10.55, RAM_MAX_RISE = 350;
+    const RAM_PRICE = 64, RAM_FRAMES = 480, RAM_JUMP_V = -10.55, RAM_MAX_RISE = 420;
     let ramTimer = 0, ramJumpActive = false, ramBursts = [];
     function spawnRamBurst(cx, by) {
       for (let i = 0; i < 10; i++) {
@@ -1340,6 +1342,7 @@
     let cfiles = [], cfileRewards = [], cfilesPlaced = false, cfileNextX = 0;
     function cfileSpotOk(x, hz, lo, hi) {
       if (x < lo || x > hi) return false;
+      if (inFolders() && nearRamp(x - 20, x + 20, HILL_RAMP_PAD)) return false;
       if (!groundSegments.some(sg => !sg.bridge && !sg.rot && !sg.arena && x - 20 >= sg.x && x + 20 <= sg.x + sg.width)) return false;
       if (pickupClearance({ x }, hz) < CFILE_CLEAR) return false;
       if (terminals.some(t => x > t.x - 80 && x < t.x + t.w + 80)) return false;
@@ -1348,7 +1351,7 @@
       if (fanReserved.some(r => x >= r.a - 230 && x <= r.b + 230)) return false;   // v0.4.8: keep floor clusters (incl. normal files) >= 40 from reserved fan platforms
       return !cfiles.some(f => Math.abs(f.x - x) < 400);
     }
-    function addCfile(x, plat) { const f = { x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }; if (plat) { f.plat = plat; f.by = plat.top; } cfiles.push(f); return f; }
+    function addCfile(x, plat) { const f = { x, st: 'corrupt', t: 0, ph: Math.floor(Math.random() * 3) }; if (plat) { f.plat = plat; f.by = plat.top; } else if (inFolders()) { const ty = groundYAt(x); if (ty !== world.groundY) f.by = ty; } cfiles.push(f); return f; }
 
     // ------------------------------------------------------------------
     // v0.4.2 A2 folder-node clusters (T2 mockup v2, approved by Master 2026-12-16).
@@ -1626,27 +1629,64 @@
       const gy = world.groundY;
       if (bridgeBlock > 0) bridgeBlock--;                              // no two bridges with only one segment between
       if (feat === 'rot') {
-        groundSegments.pop();
         const avail = segW - 220, nmax = Math.min(4, Math.floor(avail / ROT_TILE));
         const n = 2 + Math.floor(Math.random() * Math.max(1, nmax - 1));
         const lead = 100 + Math.floor(Math.random() * Math.max(1, avail - n * ROT_TILE));
-        groundSegments.push({ x: segX, width: lead });
-        for (let i = 0; i < n; i++) groundSegments.push({ x: segX + lead + i * ROT_TILE, width: ROT_TILE, rot: { t: -1, gone: false } });
-        const tx = segX + lead + n * ROT_TILE;
-        groundSegments.push({ x: tx, width: segX + segW - tx });
+        if (inFolders()) {
+          const rotW = n * ROT_TILE, w = Math.min(rotW, curFolder().maxGap);
+          const cx = segX + lead + (rotW - w) / 2;
+          if (!inHillSpan(cx, cx + w, HILL_RAMP_PAD)) {
+            corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6), spent: false });
+            rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);
+            placeRingArc(cx - 30, cx + w + 30, gy - 110);
+          }
+        } else {
+          groundSegments.pop();
+          groundSegments.push({ x: segX, width: lead });
+          for (let i = 0; i < n; i++) groundSegments.push({ x: segX + lead + i * ROT_TILE, width: ROT_TILE, rot: { t: -1, gone: false } });
+          const tx = segX + lead + n * ROT_TILE;
+          groundSegments.push({ x: tx, width: segX + segW - tx });
+        }
       } else if (feat === 'corrupt') {
         const w = CORRUPT_MIN_W + Math.floor(Math.random() * (Math.min(CORRUPT_MAX_W, segW - 260) - CORRUPT_MIN_W + 1));
         const cx = segX + 150 + Math.random() * (segW - 260 - w);
-        corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6) });
-        rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);   // no bits sitting on the trap
-        placeRingArc(cx - 30, cx + w + 30, gy - 110);                                           // round 17: no reward pickup over the trap
+        if (!inFolders() || !inHillSpan(cx, cx + w, HILL_RAMP_PAD)) {
+          corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6), spent: false });
+          rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);   // no bits sitting on the trap
+          placeRingArc(cx - 30, cx + w + 30, gy - 110);                                           // round 17: no reward pickup over the trap
+        }
       } else if (feat === 'terminal' && usbFound) {      // (D6: pickFeature already refuses; this keeps any other caller honest)
-        terminals.push({ x: segX + segW / 2 - 20, w: 40, h: 64, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null });
+        let tx = segX + segW / 2 - 20;
+        if (inFolders() && nearRamp(tx, tx + 40, HILL_RAMP_PAD)) {
+          let shifted = null;
+          for (let cand = segX + 40; cand + 40 <= segX + segW - 40; cand += 20) { if (!nearRamp(cand, cand + 40, HILL_RAMP_PAD)) { shifted = cand; break; } }
+          tx = shifted;
+        }
+        if (tx !== null) {
+          const tby = inFolders() ? groundYAt(tx + 20) : gy;
+          const term = { x: tx, w: 40, h: 64, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null };
+          if (tby !== gy) term.by = tby;
+          terminals.push(term);
+        } else if (inFolders()) {
+          fanDebt.feats.push('terminal');
+        }
       }
-      if (trackFeaturesOn && segX >= LV().pickupStart && (feat === null || feat === 'calm') && Math.random() < 0.10) {
-        const kind = randomPickupKind(), px = segX + 60 + Math.random() * (segW - 120);
-        const py = kind === 'usb' ? gy - 32 : (Math.random() < 0.3 ? gy - 70 : gy - 16);
-        if (px > platShadowEnd + 20) addPickup(kind, px, py);            // v0.4.4: none on the floor under a stair step
+      if (trackFeaturesOn && segX >= LV().pickupStart && (feat === null || feat === 'calm') && (Math.random() < 0.10 || (inFolders() && fanDebt.pickup > 0))) {
+        const kind = randomPickupKind();
+        let px = segX + 60 + Math.random() * (segW - 120);
+        if (inFolders() && nearRamp(px - 15, px + 15, HILL_RAMP_PAD)) {
+          let shifted = null;
+          for (let cand = segX + 50; cand <= segX + segW - 50; cand += 20) { if (!nearRamp(cand - 15, cand + 15, HILL_RAMP_PAD)) { shifted = cand; break; } }
+          px = shifted;
+        }
+        if (px !== null && px > platShadowEnd + 20) {
+          if (fanDebt.pickup > 0) fanDebt.pickup--;
+          const base = inFolders() ? groundYAt(px) : gy;
+          const py = kind === 'usb' ? base - 32 : (Math.random() < 0.3 ? base - 70 : base - 16);
+          addPickup(kind, px, py);            // v0.4.4: none on the floor under a stair step
+        } else if (inFolders() && px === null) {
+          fanDebt.pickup = (fanDebt.pickup || 0) + 1;
+        }
       }
     }
     function crumbleFx(seg) {
@@ -1690,7 +1730,7 @@
           SFX.denied(); return;                                                     // e.g. RAM BOOST under 64 bits: stay open, bits unchanged
         }
         ringCount -= price; ringPopTimer = 10;
-        scorePopups.push({ x: pc.t.x + pc.t.w / 2, y: world.groundY - pc.t.h - 34, text: '-' + price + ' BITS', timer: 40, dy: -1, color: '#ffc23a' });
+        scorePopups.push({ x: pc.t.x + pc.t.w / 2, y: (pc.t.by || world.groundY) - pc.t.h - 34, text: '-' + price + ' BITS', timer: 40, dy: -1, color: '#ffc23a' });
       }
       portChoice = null;
       grantPort(pc.t, type);
@@ -1707,12 +1747,12 @@
       const n = PORT_CHOICES.length, t = portChoice.t, cw = 40, ch = 40, gap = 6, W = cw * n + gap * (n - 1) + 12;
       const rawX0 = t.x + t.w / 2 - W / 2;
       const x0 = Math.max(camera.x + 8, Math.min(camera.x + VIEW_W - W - 8, rawX0));
-      const y0 = world.groundY - t.h - 16 - ch - 22;
+      const y0 = (t.by || world.groundY) - t.h - 16 - ch - 22;
       return PORT_CHOICES.map((k, i) => ({ x: x0 + 6 + i * (cw + gap), y: y0 + 6, w: cw, h: ch, k }));
     }
     function portChoiceTap(clientX, clientY) {
       if (!portChoice) return false;
-      const p = canvasPoint(clientX, clientY), wx = p.mx + camera.x, wy = p.my - WORLD_OY;
+      const p = canvasPoint(clientX, clientY), wx = p.mx + camera.x, wy = p.my - worldOY();
       const rs = portChoiceRects();
       for (let i = 0; i < rs.length; i++) { const r = rs[i]; if (wx >= r.x - 4 && wx <= r.x + r.w + 4 && wy >= r.y - 4 && wy <= r.y + r.h + 4) { portChoice.sel = i; confirmPortChoice(i); return true; } }
       return true;
@@ -1748,8 +1788,9 @@
     function grantPort(t, chosen) {
       const type = chosen || portPowerupChoice(); t.granted = type; t.flash = 30;
       collectPowerup({ type });
-      fxBursts.push({ kind: 'shock', x: t.x + t.w / 2, y: world.groundY - t.h * 0.5, t: 14, max: 14, col: PU_INFO[type].col });
-      scorePopups.push({ x: t.x + t.w / 2, y: world.groundY - t.h - 22, text: PU_INFO[type].label, timer: 50, dy: -1.1, color: PU_INFO[type].col });
+      const tby = t.by || world.groundY;
+      fxBursts.push({ kind: 'shock', x: t.x + t.w / 2, y: tby - t.h * 0.5, t: 14, max: 14, col: PU_INFO[type].col });
+      scorePopups.push({ x: t.x + t.w / 2, y: tby - t.h - 22, text: PU_INFO[type].label, timer: 50, dy: -1.1, color: PU_INFO[type].col });
     }
     function collectTrackPickup(p) {
       if (p.kind === 'usb') noteUsbFound();                // D6: the first USB picked up (even with the pocket full) unlocks port terminals for the rest of the run
@@ -1776,10 +1817,21 @@
         r.t -= ws;
         if (r.t <= 0) { r.t = 0; r.gone = true; crumbleFx(seg); }
       }
-      // corrupted data: feet at floor level over the patch is a hit (FIREWALL / grace / death); stomping can't help
+      // corrupted data: in folders, +20 corruption once per patch (ignores FIREWALL/grace/perks); in Endless, fatal hit
       const feet = player.y + player.height;
       for (const c of corrupts) {
-        if (feet >= gy - CORRUPT_H && feet <= gy + 4 && player.x + player.width > c.x + 4 && player.x < c.x + c.w - 4) { die('trap'); break; }
+        if (feet >= gy - CORRUPT_H && feet <= gy + 4 && player.x + player.width > c.x + 4 && player.x < c.x + c.w - 4) {
+          if (inFolders()) {
+            if (!c.spent) {
+              c.spent = true;
+              addCorruption(20);
+              SFX.damage();
+              scorePopups.push({ x: c.x + c.w / 2, y: gy - 26, text: '+20% CORRUPTION', timer: 55, dy: -1.1, color: '#ff2bd6' });
+            }
+          } else {
+            die('trap'); break;
+          }
+        }
       }
       if (deathState.active) return;
       updateCheckpoints();                                     // v0.4.4 HDD save points
@@ -1846,7 +1898,7 @@
         ctx.globalAlpha = glow * 0.28; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y + bob, 19, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
         if (p.kind === 'floppy') drawFloppy(p.x, p.y + bob, p.type);
         else {
-          ctx.globalAlpha = 0.28; ctx.fillStyle = '#7df9ff'; ctx.beginPath(); ctx.ellipse(p.x, (p.plat ? p.plat.top : world.groundY) - 1, 11 - bob, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;   // hover shadow
+          ctx.globalAlpha = 0.28; ctx.fillStyle = '#7df9ff'; ctx.beginPath(); ctx.ellipse(p.x, (p.plat ? p.plat.top : groundYAt(p.x)) - 1, 11 - bob, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;   // hover shadow
           drawUsb(p.x, p.y + bob, 1.3, Math.floor(tm * 1.5 + p.bob) % 2 ? '#7df9ff' : '#2a6f8a');
         }
       }
@@ -1894,6 +1946,7 @@
         if (arenaX && b + PICKUP_CLEAR > arenaX) return 'arena';
         if (groundSegments.some(g => !g.bridge && !g.arena && ra <= g.x + g.width && b >= g.x && folderFinale(g.x, g.width))) return 'run-up';
       }
+      if (inFolders() && inHillSpan(ra, b, HILL_RAMP_PAD)) return 'floor';
       for (let px = ra; px < b; px += 5) if (!ckptPlainFloor(px)) return 'floor';
       if (!ckptPlainFloor(b)) return 'floor';
       for (const [l, r] of hz) if (ckptGap(a, b, l, r) < PICKUP_CLEAR) return 'hazard';
@@ -1935,6 +1988,7 @@
         if (arenaX && b + PICKUP_CLEAR > arenaX) return false;
         if (groundSegments.some(g => !g.bridge && !g.arena && ra <= g.x + g.width && b >= g.x && folderFinale(g.x, g.width))) return false;
       }
+      if (inFolders() && inHillSpan(ra, b, HILL_RAMP_PAD)) return false;
       for (let px = ra; px < b; px += 5) if (!ckptPlainFloor(px)) return false;
       if (!ckptPlainFloor(b)) return false;
       if (platforms.some(p => p.fan && ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR)) return false;
@@ -2057,7 +2111,8 @@
     }
     function ckptSnapshot() {
       return { x: player.x, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), score, corruption, corruptDrain,
-               magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, cacheState, ramTimer, shieldActive, usbCount, usbFound, usbRampStartX, folderIdx, maid: curMaid().id, mode: gameMode };
+               magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, cacheState, ramTimer, shieldActive, usbCount, usbFound, usbRampStartX, folderIdx, maid: curMaid().id, mode: gameMode,
+               corruptSpent: corrupts.map(c => !!c.spent) };
     }
     function activateCkpt(k) {
       k.active = true; k.spin = CKPT_SPIN_FRAMES; k.snap = ckptSnapshot(); k.order = ++ckptSeq;
@@ -2224,9 +2279,10 @@
         arenaLocked = false; exitOpen = false; boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = [];
         patrollers = patrollers.filter(e => !e.boss);
       }
+      if (s.corruptSpent) corrupts.forEach((c, i) => { c.spent = !!s.corruptSpent[i]; });
       const rx = ckptRespawnX(k);
       for (const r of rings) if (r.x >= rx) r.collected = false;   // v0.4.6 Pass 2: respawn map bits at or ahead of respawn point
-      player.x = rx; player.y = world.groundY - player.height; player.velX = 0; player.velY = 0;
+      player.x = rx; player.y = groundYAt(rx) - player.height; player.velX = 0; player.velY = 0; camLift = 0;
       player.onGround = true; player.facing = 1; player.glowTimer = 0; player.hurtTimer = 0; player.invulnTimer = CKPT_INVULN; prevOnGround = true;
       camera.x = Math.max(0, player.x - VIEW_W * perk('camFrac', 0.30)); camera.stretch = 1;   // camera snaps to her
       fadeState.active = true; fadeState.phase = 'in'; fadeState.alpha = 1; fadeState.rate = RESTART_FADE_RATE;
@@ -2281,21 +2337,28 @@
       ctx.globalAlpha = 1;
     }
     function drawCorrupts() {
-      const fi = Math.floor(worldClockMs / 60), gy = world.groundY;
+      const fi = Math.floor(worldClockMs / 60), gy = world.groundY, folders = inFolders();
       for (const c of corrupts) {
         if (c.x > camera.x + VIEW_W + 40 || c.x + c.w < camera.x - 40) continue;
-        ctx.globalAlpha = 0.16 + 0.1 * Math.sin(worldClockMs / 90 + c.seed); ctx.fillStyle = '#ff2bd6'; ctx.fillRect(c.x - 4, gy - 18, c.w + 8, 18);   // warning haze
-        ctx.globalAlpha = 1; ctx.fillStyle = '#12020f'; ctx.fillRect(c.x, gy - 3, c.w, 10);                  // burnt slot in the board
+        const dim = folders && !!c.spent;
+        const aMul = dim ? 0.30 : 1;
+        ctx.globalAlpha = (0.16 + 0.1 * Math.sin(worldClockMs / 90 + c.seed)) * aMul; ctx.fillStyle = '#ff2bd6'; ctx.fillRect(c.x - 4, gy - 18, c.w + 8, 18);   // warning haze
+        ctx.globalAlpha = dim ? 0.55 : 1; ctx.fillStyle = '#12020f'; ctx.fillRect(c.x, gy - 3, c.w, 10);                  // burnt slot in the board
         const nPix = Math.ceil(c.w / 4) * 3;
         for (let i = 0; i < nPix; i++) {
           const h1 = skyHash(c.seed + i, fi), h2 = skyHash(c.seed + i * 3, fi + 911), h3 = skyHash(c.seed - i, fi * 7 + 3);
           ctx.fillStyle = h3 < 0.35 ? '#ff2bd6' : h3 < 0.6 ? '#39ff9c' : h3 < 0.8 ? '#ffffff' : '#7a00ff';
-          ctx.globalAlpha = 0.45 + h2 * 0.55; const s = h3 < 0.8 ? 3 : 5;
+          ctx.globalAlpha = (0.45 + h2 * 0.55) * aMul; const s = h3 < 0.8 ? 3 : 5;
           ctx.fillRect(c.x + h1 * (c.w - 4), gy - 2 - h2 * h2 * 18, s, s);
         }
         const tear = skyHash(c.seed, fi + 3);
-        ctx.globalAlpha = 0.75; ctx.fillStyle = '#ff2bd6'; ctx.fillRect(c.x - 3 + tear * 6, gy - 9 - tear * 6, c.w * (0.4 + tear * 0.5), 2);
+        ctx.globalAlpha = 0.75 * aMul; ctx.fillStyle = '#ff2bd6'; ctx.fillRect(c.x - 3 + tear * 6, gy - 9 - tear * 6, c.w * (0.4 + tear * 0.5), 2);
         ctx.fillStyle = '#39ff9c'; ctx.fillRect(c.x + (1 - tear) * 6, gy - 4, c.w * 0.6, 1);
+        if (folders && !dim) {
+          ctx.globalAlpha = 0.92; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillStyle = '#140312'; ctx.fillText('+20', c.x + c.w / 2 + 1, gy - 11);
+          ctx.fillStyle = '#ff88ea'; ctx.fillText('+20', c.x + c.w / 2, gy - 12);
+        }
         ctx.globalAlpha = 1;
       }
     }
@@ -2385,6 +2448,7 @@
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       ducts = []; ductSlotNext = DUCT_ENDLESS_EVERY; ductsDone = false; if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0;   // v0.4.7 ducts + slide
+      hills = []; camLift = 0;
       fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] }; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
@@ -2397,7 +2461,7 @@
       const spacing = (segW - 60) / (count + 1);
       for (let i = 0; i < count; i++) {
         const rx = segX + 30 + spacing * (i + 1);
-        const ry = world.groundY - RING_FLOAT - RING_SIZE / 2;
+        const ry = (inFolders() ? groundYAt(rx) : world.groundY) - RING_FLOAT - RING_SIZE / 2;
         rings.push({
           x: rx, y: ry,
           size: RING_SIZE,
@@ -2484,7 +2548,7 @@
     function platFlyer(segX, segW, L, rnd, shaded) {
       const fx = segX + 40 + rnd() * (segW - 110);
       const fl = {
-        x: fx, baseY: world.groundY - FLYER_LIFT - rnd() * 30, y: world.groundY - FLYER_LIFT, width: 30, height: 26,
+        x: fx, baseY: (inFolders() ? groundYAt(fx) : world.groundY) - FLYER_LIFT - rnd() * 30, y: (inFolders() ? groundYAt(fx) : world.groundY) - FLYER_LIFT, width: 30, height: 26,
         minX: fx - 90, maxX: fx + 90, speed: (1.2 + rnd() * 1.2) * L.spd,
         dir: rnd() < 0.5 ? 1 : -1, phase: rnd() * Math.PI * 2,
       };
@@ -2545,8 +2609,20 @@
         if (finOk && fanOk) { fanDebt.stairs.shift(); n = st.n; shape = st.shape; dropGap = st.dropGap; }
       }
       if (n < 2) shape = 'single';
-      const wUse = shape === 'updown' ? Math.min(w, (2 * n - 2) * PLAT_STAIR_DX) : w;   // a pyramid's wide first step never runs under its last (80) down step
-      const pieces = platShapeSteps(x, wUse, n, shape, dropGap);
+      let wUse = shape === 'updown' ? Math.min(w, (2 * n - 2) * PLAT_STAIR_DX) : w;   // a pyramid's wide first step never runs under its last (80) down step
+      let pieces = platShapeSteps(x, wUse, n, shape, dropGap);
+      if (inFolders() && hills.length) {
+        const end0 = platShapeEnd(x, wUse, n, shape, dropGap);
+        const ov = hills.find(h => x < h.x3 + 40 && end0 > h.x - 40);
+        if (ov) {
+          if (ov.hasPlat || ov.topW < 200) return;
+          const pw = Math.min(w, ov.topW - 60);
+          const px = Math.round(ov.x1 + (ov.topW - pw) / 2);
+          const lvl = Math.min(3, Math.round(ov.rise / PLAT_RISE) + 1);   // 80 above flat top, capped at +240 (step 3)
+          ov.hasPlat = true; n = 1; shape = 'single'; dropGap = 0; wUse = pw;
+          pieces = [[px, pw, lvl, 'single']];
+        }
+      }
       const group = { steps: [], n, shape, dropGap };
       platStats.groups++; if (n > 1) { platStats.stairs++; platStats[shape]++; } if (n > 2) platStats.stairs3++;
       let virusUsed = false;
@@ -2572,7 +2648,7 @@
           addPickup(kind, px, kind === 'usb' ? top - 32 : top - 16); pickups[pickups.length - 1].plat = p; p.pickup = true;
         }
       }
-      const end = platShapeEnd(x, wUse, n, shape, dropGap);
+      const end = Math.max(platShapeEnd(x, wUse, n, shape, dropGap), pieces[pieces.length - 1][0] + pieces[pieces.length - 1][1]);
       platLastEnd = end;
       // no floppy / USB on the floor under a step (this segment's own; the segments after it skip theirs, see platShadowEnd)
       pickups = pickups.filter(q => q.plat || !q.pending || q.x < x - 20 || q.x > end + 20);
@@ -2590,7 +2666,7 @@
         rings = rings.filter(r => !p.rings.includes(r));
         pickups = pickups.filter(q => q.plat !== p);
         terminals = terminals.filter(t => t.plat !== p);
-        for (const e of patrollers.concat(brutes)) if (e.plat === p) { e.y = world.groundY - e.height; if (e.floor) { e.x = e.floor.x; e.minX = e.floor.minX; e.maxX = e.floor.maxX; } e.plat = null; }
+        for (const e of patrollers.concat(brutes)) if (e.plat === p) { if (e.floor) { e.x = e.floor.x; e.minX = e.floor.minX; e.maxX = e.floor.maxX; } e.y = groundYAt(e.x + e.width / 2) - e.height; e.plat = null; }
       }
       platforms = platforms.filter(p => !g.steps.includes(p));
     }
@@ -2697,16 +2773,25 @@
         drawSupportBoard(p, gy);
       }
     }
-    function drawPlatforms() {                            // the slab: same green / red solder-mask colours as the floor
+    function drawPlatforms() {                            // v0.4.9: rounded corner caps from concept 2, clean rail + gold dashes, green-to-red progress colour
+      const rrect = (x, y, w, h, r) => {
+        ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+      };
       for (const p of platforms) {
         if (p.x > camera.x + VIEW_W + 40 || p.x + p.w < camera.x - 40) continue;
-        const pal = pcbRedAt(p.x + p.w / 2) > 0.5 ? PCB_PAL.red : PCB_PAL.green;
-        ctx.fillStyle = '#05070d'; ctx.fillRect(p.x - 1, p.top - 1, p.w + 2, PLAT_THICK + 3);
-        ctx.fillStyle = pal.mask; ctx.fillRect(p.x, p.top, p.w, PLAT_THICK);
-        ctx.fillStyle = pal.mask2; ctx.fillRect(p.x, p.top + PLAT_THICK - 2, p.w, 2);
-        ctx.fillStyle = pal.rail; ctx.fillRect(p.x, p.top, p.w, 2);
-        ctx.fillStyle = pal.pour; ctx.fillRect(p.x + 6, p.top + 4, p.w - 12, 1);
-        ctx.fillStyle = '#d9b44a'; for (let k = p.x + 12; k < p.x + p.w - 8; k += 24) ctx.fillRect(k, p.top + 3, 4, 3);
+        const rk = pcbRedAt(p.x + p.w / 2);
+        const mask = pcbMix(PCB_PAL.green.mask, PCB_PAL.red.mask, rk);
+        const mask2 = pcbMix(PCB_PAL.green.mask2, PCB_PAL.red.mask2, rk);
+        const rail = pcbMix(PCB_PAL.green.rail, PCB_PAL.red.rail, rk);
+        const rad = 5;
+        ctx.fillStyle = '#05070d'; rrect(p.x - 1, p.top - 1, p.w + 2, PLAT_THICK + 3, rad + 1); ctx.fill();
+        ctx.fillStyle = mask; rrect(p.x, p.top, p.w, PLAT_THICK, rad); ctx.fill();
+        ctx.fillStyle = mask2; rrect(p.x + 1, p.top + PLAT_THICK - 3, p.w - 2, 3, 2); ctx.fill();
+        ctx.fillStyle = '#2c4842'; rrect(p.x, p.top, 8, PLAT_THICK, rad); ctx.fill(); rrect(p.x + p.w - 8, p.top, 8, PLAT_THICK, rad); ctx.fill();
+        ctx.fillStyle = '#7ea89c'; ctx.fillRect(p.x + 2, p.top + 3, 2, PLAT_THICK - 6); ctx.fillRect(p.x + p.w - 4, p.top + 3, 2, PLAT_THICK - 6);
+        ctx.fillStyle = rail; rrect(p.x + 2, p.top, p.w - 4, 3, 1.5); ctx.fill();
+        ctx.fillStyle = '#f0cc58'; for (let k = p.x + 12; k < p.x + p.w - 14; k += 12) ctx.fillRect(k, p.top + 4.5, 6, 2.6);
       }
     }
 
@@ -2788,6 +2873,7 @@
     }
     function ductSpotOk(x) {
       const a = x, b = x + DUCT_W;
+      if (inFolders() && inHillSpan(a - DUCT_FLOOR_MARGIN, b + DUCT_FLOOR_MARGIN, HILL_RAMP_PAD)) return false;
       if (!ductFloorOk(a - DUCT_FLOOR_MARGIN, b + DUCT_FLOOR_MARGIN)) return false;
       if (inFolders() && (folderFinale(a, DUCT_W) || b + 700 > curFolder().len)) return false;
       const gapTo = (l, r) => ckptGap(a, b, l, r);
@@ -2837,7 +2923,7 @@
         const x = Math.round(d.x), y = Math.round(d.y), w = d.w, h = d.h;
         // thin hanging cables behind her, up to the top of the level
         ctx.strokeStyle = '#3a4250'; ctx.lineWidth = 2;
-        for (const hx of [x + 14, x + w - 14]) { ctx.beginPath(); ctx.moveTo(hx + 0.5, -WORLD_OY); ctx.lineTo(hx + 0.5, y + 2); ctx.stroke(); }
+        for (const hx of [x + 14, x + w - 14]) { ctx.beginPath(); ctx.moveTo(hx + 0.5, -worldOY()); ctx.lineTo(hx + 0.5, y + 2); ctx.stroke(); }
         ctx.fillStyle = '#596474'; ctx.fillRect(x + 10, y - 3, 9, 4); ctx.fillRect(x + w - 19, y - 3, 9, 4);
         // metal tray
         ctx.fillStyle = '#2b323c'; ctx.fillRect(x, y, w, h);
@@ -2862,10 +2948,118 @@
     // ------------------------------------------------------------------
     // v0.4.8 CPU cooler fans + fan platforms (SPEC-code-048.md §1 + Producer ruling 2026-12-23 19:20)
     // ------------------------------------------------------------------
-    const FAN_W = 80, FAN_H = 6, FAN_LIFT_V = -18.5, FAN_MAX_RISE = 300;
+    const FAN_W = 80, FAN_H = 6, FAN_LIFT_V = -18.5, FAN_MAX_RISE = 360;
     const FAN_PLAT_RISE = 240, FAN_PLAT_W = 580, FAN_PLAT_PRE = 60, FAN_PLAT_POST = 520;
     const FAN_FLOOR_PAD = 300, FAN_CLEAR = 250, FAN_CKPT_CLEAR = 200, FAN_STAIR_CLEAR = 700;
     const FAN_ENDLESS_EVERY = 10000, FAN_BITS = 8;
+    // ------------------------------------------------------------------
+    // v0.4.9 Pass 1: Ramps & raised hills (folders only).
+    //   Solid terrain at +80 or +160 above base floor: up ramp -> flat top (300-600) -> down ramp.
+    //   Ramps: straight slope with C1-tangent circular fillets of radius 12 at both ends.
+    //   +80 rises over 160 (~26.6 deg); +160 rises over 240 (~33.7 deg).
+    //   Counts per folder: Desktop 4, Downloads 4, Documents 5 (2 at +160), Program Files 5 (3 at +160), System32 6 (3 at +160).
+    //   At least 1500 apart (edge-to-edge), outside safe opening, >= 600 from boss arena, outside fan spans.
+    // ------------------------------------------------------------------
+    const HILL_COUNTS = [4, 4, 5, 5, 6];
+    const HILL_HIGH_COUNTS = [0, 0, 2, 3, 3];
+    const HILL_MIN_GAP = 1500, HILL_RAMP_PAD = 60, HILL_ARENA_CLEAR = 600, HILL_FILLET_R = 12;
+    let hills = [];
+    function hillRampParams(W, H) {
+      const R = HILL_FILLET_R;
+      const a = W, b = -(H - 2 * R), c = 2 * R, hyp = Math.hypot(a, b);
+      const th = Math.asin(c / hyp) - Math.atan2(b, a);
+      const sinT = Math.sin(th), cosT = Math.cos(th), tanT = Math.tan(th);
+      return { R, W, H, th, t0: R * sinT, dy0: R * (1 - cosT), tanT };
+    }
+    const RAMP_80 = hillRampParams(160, 80);
+    const RAMP_160 = hillRampParams(240, 160);
+    function hillRampY(t, p) {
+      const gy = world.groundY;
+      if (t <= 0) return gy;
+      if (t >= p.W) return gy - p.H;
+      if (t < p.t0) return gy - p.R + Math.sqrt(Math.max(0, p.R * p.R - t * t));
+      if (t > p.W - p.t0) { const u = p.W - t; return (gy - p.H) + p.R - Math.sqrt(Math.max(0, p.R * p.R - u * u)); }
+      return (gy - p.dy0) - (t - p.t0) * p.tanT;
+    }
+    function hillYAt(h, x) {
+      if (x <= h.x || x >= h.x3) return world.groundY;
+      if (x < h.x1) return hillRampY(x - h.x, h.rp);
+      if (x <= h.x2) return h.topY;
+      return hillRampY(h.x3 - x, h.rp);
+    }
+    function groundYAt(x) {
+      for (let i = 0; i < hills.length; i++) {
+        const h = hills[i];
+        if (x > h.x && x < h.x3) return hillYAt(h, x);
+      }
+      return world.groundY;
+    }
+    function hillInfoAt(x) {
+      for (let i = 0; i < hills.length; i++) {
+        const h = hills[i];
+        if (x >= h.x && x <= h.x3) {
+          const zone = x < h.x1 ? 'up' : (x <= h.x2 ? 'top' : 'down');
+          return { h, zone };
+        }
+      }
+      return null;
+    }
+    function inHillSpan(a, b, pad) {
+      const p = pad || 0;
+      for (let i = 0; i < hills.length; i++) {
+        const h = hills[i];
+        if (a < h.x3 + p && b > h.x - p) return true;
+      }
+      return false;
+    }
+    function nearRamp(a, b, pad) {
+      const p = pad === undefined ? HILL_RAMP_PAD : pad;
+      for (let i = 0; i < hills.length; i++) {
+        const h = hills[i];
+        if ((a < h.x1 + p && b > h.x - p) || (a < h.x3 + p && b > h.x2 - p)) return true;
+      }
+      return false;
+    }
+    function reserveFolderHills() {
+      if (!inFolders() || hills.length) return;
+      const fi = Math.max(0, Math.min(folderIdx, HILL_COUNTS.length - 1));
+      const count = HILL_COUNTS[fi], nHigh = HILL_HIGH_COUNTS[fi];
+      const len = curFolder().len;
+      const lo = 1800, hi = len - HILL_ARENA_CLEAR;
+      const ckptAvoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
+      const rises = [];
+      for (let i = 0; i < count; i++) rises.push(i < nHigh ? 160 : 80);
+      for (let i = rises.length - 1; i > 0; i--) {
+        const j = Math.floor(fanHash(fanSeed ^ (i * 37 + 19), 131) * (i + 1));
+        const tmp = rises[i]; rises[i] = rises[j]; rises[j] = tmp;
+      }
+      const slotW = (hi - lo) / count;
+      for (let i = 0; i < count; i++) {
+        const rise = rises[i], rp = rise === 160 ? RAMP_160 : RAMP_80;
+        const rampW = rp.W;
+        const topW = 300 + Math.floor(fanHash(fanSeed ^ (i * 97 + 7), 173) * 301);
+        const w = rampW * 2 + topW;
+        const cands = [];
+        for (let x = lo; x + w <= hi; x += 40) {
+          const a = x, b = x + w;
+          if (fanReserved.some(fn => a < fn.spanB + HILL_RAMP_PAD && b > fn.spanA - HILL_RAMP_PAD)) continue;
+          if (ckptAvoid.some(t => a < t + 320 && b > t - 320)) continue;
+          if (hills.some(h => ckptGap(a, b, h.x, h.x3) < HILL_MIN_GAP)) continue;
+          cands.push(x);
+        }
+        if (!cands.length) continue;
+        const target = lo + (i + 0.5) * slotW - w / 2;
+        cands.sort((x1, x2) => Math.abs(x1 - target) - Math.abs(x2 - target));
+        const pick = cands[Math.floor(fanHash(fanSeed ^ (i * 53 + 11), 211) * Math.min(10, cands.length))];
+        hills.push({
+          x: pick, w, rise, upW: rampW, topW, downW: rampW,
+          x1: pick + rampW, x2: pick + rampW + topW, x3: pick + w,
+          topY: world.groundY - rise, rp, hasPlat: false
+        });
+      }
+      hills.sort((a, b) => a.x - b.x);
+    }
+
     let fans = [], fanSlotNext = FAN_ENDLESS_EVERY, fansDone = false, fanFlight = false;
     let fansEnabled = true, fanReserved = [], fanReserveNext = FAN_ENDLESS_EVERY, fanSeed = 0, fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] };
     let fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };
@@ -2915,6 +3109,7 @@
       const hz = hazardSpans();
       const okX = (x) => {
         if (x < lo || x > hi) return false;
+        if (inFolders() && nearRamp(x - 20, x + 20, HILL_RAMP_PAD)) return false;
         if (x >= fanSpanA - 40 && x <= fanSpanB + 40) return false;
         if (fans.some(fn => x >= fn.cx - FAN_FLOOR_PAD - 40 && x <= fn.platB + FAN_FLOOR_PAD + 40)) return false;
         if (!groundSegments.some(g => !g.bridge && !g.rot && !g.arena && x >= g.x + 50 && x <= g.x + g.width - 50)) return false;
@@ -3010,6 +3205,7 @@
       const gapTo = (l, r) => ckptGap(a, b, l, r);
       if (checkpoints.some(k => gapTo(k.x - CKPT_OPEN / 2 - CKPT_POST_W, k.x + CKPT_OPEN / 2 + CKPT_POST_W) < FAN_CKPT_CLEAR)) return null;
       if (terminals.some(t => gapTo(t.x, t.x + t.w) < FAN_CLEAR)) return null;
+      if (inFolders() && inHillSpan(spanA, spanB, HILL_RAMP_PAD)) return null;
       if (corrupts.some(cr => gapTo(cr.x, cr.x + cr.w) < FAN_CLEAR || (cr.x < spanB && cr.x + cr.w > spanA))) return null;
       if (fclusters.some(fc => !fc.plat && ckptGap(a, b, ckptClusterSpan(fc)[0], ckptClusterSpan(fc)[1]) < 40)) return null;
       if (ducts.some(d => gapTo(d.x, d.x + d.w) < FAN_CLEAR)) return null;
@@ -3329,7 +3525,7 @@
         const segW = Math.floor(MIN_SEGMENT + Math.random() * (MAX_SEGMENT - MIN_SEGMENT));
         groundSegments.push({ x: segX, width: segW });
         genCount++;
-        if (genCount === 1 && fanSeed === 0) { fanSeed = (Math.imul(segW, 2654435761) ^ Math.imul(folderIdx + 1, 0x9e3779b1)) | 0; if (inFolders()) reserveFolderFans(); }
+        if (genCount === 1 && fanSeed === 0) { fanSeed = (Math.imul(segW, 2654435761) ^ Math.imul(folderIdx + 1, 0x9e3779b1)) | 0; if (inFolders()) { reserveFolderFans(); reserveFolderHills(); } }
         if (!inFolders()) reserveEndlessFansTo(segX + segW + 4000);
         const safeZone = genCount <= 3;
         const inFanSpan = fanReserved.length > 0 && inReservedFanSpan(segX, segX + segW);
@@ -3391,6 +3587,30 @@
           if (fanBlocksFeat) { if (wantPat) fanDebt.pat++; }
           else if (wantPat || (!nearPortForVirus && fanDebt.pat > 0)) { if (!wantPat) fanDebt.pat--; spawnPat = true; }
         }
+
+        const clampVirusToTerrain = (e, isSpy) => {
+          if (!inFolders() || !hills.length) return true;
+          const ew = e.width;
+          for (const h of hills) {
+            if (e.x + ew > h.x && e.x < h.x3) {
+              const ftL = Math.max(segX + 10, h.x1 + 10), ftR = Math.min(segX + segW - ew - 10, h.x2 - ew - 10);
+              if (ftR - ftL < 60) return false;
+              e.x = Math.max(ftL, Math.min(ftR, e.x));
+              e.minX = ftL; e.maxX = ftR;
+              if (isSpy) { e.homeX = e.x; e.y = h.topY; e.baseY = h.topY; }
+              else { e.y = h.topY - e.height; }
+              return true;
+            }
+          }
+          for (const h of hills) {
+            if (h.x > e.x && h.x - 10 < e.maxX + ew) e.maxX = Math.min(e.maxX, h.x - ew - 10);
+            if (h.x3 < e.x && h.x3 + 10 > e.minX) e.minX = Math.max(e.minX, h.x3 + 10);
+          }
+          if (e.maxX < e.minX) return false;
+          e.x = Math.max(e.minX, Math.min(e.maxX, e.x));
+          if (isSpy) { e.homeX = e.x; e.baseY = world.groundY; }
+          return true;
+        };
         if (spawnPat) {
           const margin = 30;
           const px = segX + margin + Math.random() * (segW - margin * 2 - 24);
@@ -3399,25 +3619,28 @@
           const allowNew = (!inFolders() || folderIdx >= 1) && segX >= ckptSafeEnd();   // v0.4.8: from folder 2 & Endless, never in 3-segment safe opening
           const roll = allowNew ? platHash(segX, 31) : 1;
           if (roll < 0.15) {
-            worms.push({
+            const wObj = {
               x: Math.min(px, segX + segW - 44), y: world.groundY - 26, width: 40, height: 26,
               minX: segX + 10, maxX: segX + segW - 40,
               speed: (1.2 + platHash(segX, 32) * 1.2) * L.spd, dir: pdir,
               half: false, splitTimer: 0, splitDir: pdir, safeTimer: 0, splitSwing: false
-            });
+            };
+            if (clampVirusToTerrain(wObj, false)) worms.push(wObj);
           } else if (roll < 0.27 && !checkpoints.some(k => ckptGap(k.x - 42, k.x + 42, px, px + 32) < 200)) {
             const sx = Math.max(segX + 20, Math.min(px, segX + segW - 52));
-            spywares.push({
-              x: sx, homeX: sx, y: world.groundY, width: 32, height: 34,
+            const sObj = {
+              x: sx, homeX: sx, y: world.groundY, baseY: world.groundY, width: 32, height: 34,
               minX: Math.max(segX + 10, sx - 120), maxX: Math.min(segX + segW - 32, sx + 120),
               speed: 1.0 * L.spd, dir: -1, state: 'hidden', warnT: 0, riseT: 0
-            });
+            };
+            if (clampVirusToTerrain(sObj, true)) spywares.push(sObj);
           } else {
-            patrollers.push({
+            const pObj = {
               x: px, y: world.groundY - 30, width: 30, height: 30,
               minX: segX + 10, maxX: segX + segW - 30,
               speed: pspd, dir: pdir,
-            });
+            };
+            if (clampVirusToTerrain(pObj, false)) patrollers.push(pObj);
           }
         }
         let spawnBru = false;
@@ -3428,14 +3651,15 @@
         }
         if (spawnBru) {
           const margin = 30;
-          brutes.push({
+          const bObj = {
             x: segX + margin + Math.random() * (segW - margin * 2 - 44),
             y: world.groundY - 40, width: 44, height: 40,
             minX: segX + 10, maxX: segX + segW - 44,
             speed: (1.5 + Math.random() * 2.0) * L.spd,
             dir: Math.random() < 0.5 ? 1 : -1,
             hp: 2, flash: 0, crackSeed: platHash(segX, 7),                  // v0.4.7 item 1: a brute takes 2 bolts (deterministic hash so generator RNG is unchanged)
-          });
+          };
+          if (clampVirusToTerrain(bObj, false)) brutes.push(bObj);
         }
 
         // Flying viruses (new) — hover at head height and drift back and forth
@@ -3455,15 +3679,20 @@
         // Gap with ring arc (v0.4.4: never under a stair step; a gap rolled there is owed and made after the next segment past the stair,
         //   so the number of gaps per folder stays as before)
         let gapNow = Math.random() < L.gapChance;
-        if (platShadowEnd + PLAT_EDGE > segX + segW || (fanReserved.length > 0 && fanReserved.some(fn => segX + segW + L.maxGap >= fn.spanA && segX + segW <= fn.spanB))) { if (gapNow) gapOwed++; gapNow = false; }
+        const hillBlocksGap = inFolders() && inHillSpan(segX + segW, segX + segW + L.maxGap, HILL_RAMP_PAD);
+        if (platShadowEnd + PLAT_EDGE > segX + segW || hillBlocksGap || (fanReserved.length > 0 && fanReserved.some(fn => segX + segW + L.maxGap >= fn.spanA && segX + segW <= fn.spanB))) { if (gapNow && !hillBlocksGap) gapOwed++; gapNow = false; }
         else if (!gapNow && gapOwed > 0) { gapOwed--; gapNow = true; }
         if (gapNow) {
           const gap = L.minGap + Math.random() * (L.maxGap - L.minGap);
           const gapStart = segX + segW;
           const gapEnd = gapStart + gap;
-          // Ring arc over gap
+          // Ring arc over gap / corrupted floor
           placeRingArc(gapStart, gapEnd, world.groundY - 120 - Math.random() * 60);
-          if (trackFeaturesOn && segX >= L.trapStart && !(inFolders() && segX + segW + gap + 700 > curFolder().len) && (feat === null || feat === 'calm') && bridgeBlock <= 0 && gap >= 110 && Math.random() < 0.30 + trapAdd(segX)) {
+          if (inFolders()) {
+            // v0.4.9: every pit & bridge in folders becomes solid floor with a corrupted floor of the same width
+            groundSegments.push({ x: gapStart, width: gap });
+            corrupts.push({ x: gapStart, w: gap, seed: Math.floor(Math.random() * 1e6), spent: false });
+          } else if (trackFeaturesOn && segX >= L.trapStart && (feat === null || feat === 'calm') && bridgeBlock <= 0 && gap >= 110 && Math.random() < 0.30 + trapAdd(segX)) {
             groundSegments.push({ x: gapStart, width: gap, bridge: { phase: Math.floor(Math.random() * BRIDGE_PERIOD) } });   // packet-loss bridge
             featCooldown = Math.max(featCooldown, 1); bridgeBlock = 2;
           }
@@ -3805,7 +4034,8 @@
         const p = fxParticles[i];
         if (p.kind === 'mote') { p.x += (p.tx - p.x) * 0.35; p.y += (p.ty - p.y) * 0.35; }
         else { p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; p.vx *= 0.97; if (p.rot !== undefined) p.rot += 0.3; }
-        if (p.kind === 'shard' && p.y > world.groundY - 2) { p.y = world.groundY - 2; p.vy *= -0.35; p.vx *= 0.7; }
+        const sgy = hills.length ? groundYAt(p.x) : world.groundY;
+        if (p.kind === 'shard' && p.y > sgy - 2) { p.y = sgy - 2; p.vy *= -0.35; p.vx *= 0.7; }
         if (--p.life <= 0) fxParticles.splice(i, 1);
       }
       for (let i = fxBursts.length - 1; i >= 0; i--) { if (--fxBursts[i].t <= 0) fxBursts.splice(i, 1); }
@@ -4342,12 +4572,24 @@
       }
       updateSlide();                                      // v0.4.7 item 8: slide speed / timer
       const prevX047 = player.x;
-      player.x += player.velX;
+      const prevCX049 = player.x + player.width / 2;
+      const prevFeet049 = player.y + player.height;
+      const wasOnTerrain049 = player.onGround && prevFeet049 >= groundYAt(prevCX049) - 6;
+      let slopeMul = 1;
+      if (wasOnTerrain049 && player.velX !== 0 && hills.length) {
+        const hi = hillInfoAt(prevCX049);
+        if (hi && hi.zone !== 'top') {
+          const uphill = (hi.zone === 'up' && player.velX > 0) || (hi.zone === 'down' && player.velX < 0);
+          slopeMul = uphill ? 0.90 : 1.10;
+        }
+      }
+      player.x += player.velX * slopeMul;
       if (player.x < 0) player.x = 0;
 
       // --- Jump ---
       if (slide.active) keys.jumpPressed = false;          // v0.4.7: no jumping mid-slide
       if (player.onGround) pingJumpUsed = false;                    // D4: landing gives the PING jump back
+      let jumpedThisFrame = false;
       if (keys.jumpPressed) {
         if (player.onGround) {
           if (ramTimer > 0) {
@@ -4359,6 +4601,7 @@
             ramJumpActive = false;
           }
           player.onGround = false;
+          jumpedThisFrame = true;
           SFX.jump();
         } else if (pingTimer > 0 && !pingJumpUsed) {                // D4 PING: one extra mid-air jump per airtime, 90% strength (always normal JUMP_VELOCITY)
           player.velY = JUMP_VELOCITY * PING_JUMP_MULT;
@@ -4389,15 +4632,23 @@
         if (player.y < minFanY) { player.y = minFanY; player.velY = 0; }
       }
 
-      // --- Ground collision ---
+      // --- Ground collision (supports ramps & raised hills) ---
       let onSegment = false, standSeg = null;
+      const centerX = player.x + player.width / 2;
+      const surfY = hills.length ? groundYAt(centerX) : world.groundY;
       for (const seg of groundSegments) {
         if (!segSolid(seg)) continue;
-        const centerX = player.x + player.width / 2;
-        if (centerX > seg.x && centerX < seg.x + seg.width) {
-          const floor = world.groundY - player.height;
+        if (centerX >= seg.x && centerX <= seg.x + seg.width) {
+          const floor = surfY - player.height;
+          if (wasOnTerrain049 && !jumpedThisFrame && Math.abs(player.y - floor) <= 20) {
+            player.y = floor;
+            player.velY = 0;
+            onSegment = true;
+            standSeg = seg;
+            break;
+          }
           if (player.y >= floor && player.velY >= 0) {
-            if (player.y - player.velY < floor + 5) {
+            if (player.y - player.velY < floor + 14) {
               player.y = floor;
               player.velY = 0;
               onSegment = true;
@@ -4443,6 +4694,13 @@
       const targetCamX = player.x - VIEW_W * perk('camFrac', 0.30);   // maid at 30% (288 units in; Suki 26%, v0.4.3 N8); the extra width goes ahead of her
       camera.x = Math.max(0, targetCamX);
       if (arenaLocked) camera.x = arenaX;                // round 19: boss arena = one locked screen
+      // v0.4.9 vertical camera: smooth 12% follow toward clamp(feet height above base - 160, 0, 200), sprite top never above screen y 40
+      const feetNow = player.y + player.height;
+      const targetLift = Math.max(0, Math.min(200, (world.groundY - feetNow) - 160));
+      camLift += (targetLift - camLift) * 0.12;
+      const minLift = 40 - WORLD_OY - (feetNow - MAID_H);
+      if (camLift < minLift) camLift = minLift;
+      camLift = Math.max(0, Math.min(200, camLift));
       // Speed stretch: widen camera slightly at high speed
       const absSpeed = Math.abs(player.velX);
       camera.stretch = 1;   // round 7: no speed stretch (it made the field look stretched while running)
@@ -4554,8 +4812,9 @@
         s.y += s.vy;
         s.timer--;
         // Bounce off ground
-        if (s.y + s.size > world.groundY - RING_FLOAT) {
-          s.y = world.groundY - RING_FLOAT - s.size;
+        const srgy = hills.length ? groundYAt(s.x) : world.groundY;
+        if (s.y + s.size > srgy - RING_FLOAT) {
+          s.y = srgy - RING_FLOAT - s.size;
           s.vy *= -SCATTER_BOUNCE;
           s.vx *= 0.8;
           if (Math.abs(s.vy) < 0.5) s.vy = 0;
@@ -4569,7 +4828,7 @@
         const h = homingRings[i];
         h.life--; h.age = (h.age || 0) + 1; h.spin = (h.spin || 0) + 0.35;
         if (h.life <= 0) { fizzleShot(h); homingRings.splice(i, 1); continue; }
-        if (h.y > world.groundY + 40) { homingRings.splice(i, 1); continue; }
+        if (h.y > (hills.length ? groundYAt(h.x) : world.groundY) + 40) { homingRings.splice(i, 1); continue; }
         if (h.age % 2 === 0) addFx({ kind: 'spark', x: h.x, y: h.y, vx: -(h.vx || 0) * 0.15 + (Math.random() - 0.5), vy: (Math.random() - 0.5), life: 12, max: 12, size: 2, col: h.col || '#ffd700', g: 0 });
         // Steer toward target (follow it while it is still alive)
         if (h.target && h.target.ref) {
@@ -4838,7 +5097,7 @@
         } else if (s.state === 'warn') {
           if (--s.warnT <= 0) { s.state = 'rising'; s.riseT = 8; }
         } else if (s.state === 'rising') {
-          if (--s.riseT <= 0) { s.state = 'risen'; s.y = world.groundY - s.height; }
+          if (--s.riseT <= 0) { s.state = 'risen'; s.y = (s.baseY !== undefined ? s.baseY : world.groundY) - s.height; }
         } else if (s.state === 'risen') {
           const pcx = player.x + player.width / 2, scx = s.x + s.width / 2;
           s.dir = pcx >= scx ? 1 : -1;
@@ -4904,8 +5163,9 @@
         if (!pu.grounded) {
           pu.velY += 0.6 * pws;
           pu.y += pu.velY * pws;
-          if (pu.y + pu.height >= world.groundY) {
-            pu.y = world.groundY - pu.height;
+          const pugy = hills.length ? groundYAt(pu.x + pu.width / 2) : world.groundY;
+          if (pu.y + pu.height >= pugy) {
+            pu.y = pugy - pu.height;
             pu.velY = 0;
             pu.grounded = true;
           }
@@ -5533,8 +5793,8 @@
     const PCB_KICK = { kill: { n: 6, busy: 0.35, sp: 7 }, boss: { n: 10, busy: 0.6, sp: 8 }, bossDead: { n: 24, busy: 1, sp: 9, hold: 1200 } };
     const PCB_BUSY_DECAY = 1 / 900;                         // busy level falls from 1 to 0 in 0.9 s (per ms)
     const PCB_PAL = {
-      green: { mask: '#0f5534', mask2: '#093d25', maskHi: '#16704a', pour: '#11603c', rail: '#7dffb8', silk: '#d6eedf', glow: '#b8ffd9' },
-      red:   { mask: '#741414', mask2: '#520c0c', maskHi: '#9a2222', pour: '#841c1c', rail: '#ff9a7a', silk: '#f4dcd6', glow: '#ffd2a0' }
+      green: { mask: '#0e5834', mask2: '#083a22', maskHi: '#157248', pour: '#11633c', rail: '#d8f58a', silk: '#d6eedf', glow: '#c8ff9a' },
+      red:   { mask: '#741414', mask2: '#520c0c', maskHi: '#9a2222', pour: '#841c1c', rail: '#ffd0a0', silk: '#f4dcd6', glow: '#ffd2a0' }
     };
     const PCB_CHIP_LABELS = ['MR-32', '8051', 'NE555', '74HC04', 'MAID-OS', 'BIOS', 'SYS-32', 'ATM328', 'RAM 4K', 'KRNL'];
     const PCB_BANDS = ['#1b1b1b', '#7a3b10', '#d42a1e', '#ff8a1f', '#f2d02b', '#2e9b57', '#2b5bd7', '#8e44ad', '#8a8a8a', '#f5f5f5'];
@@ -5579,9 +5839,9 @@
         }
         for (const band of ['L0', 'L1', 'L2', 'L3', 'G0', 'G1', 'G2']) take(band, a - 4, a + len + 30);
       }
-      // IC chip over the two middle lanes, pins top and bottom, a few pins tied to the outer lanes
-      if (R() < 0.85) for (let tr = 0; tr < 8; tr++) {
-        const w = 34 + ri(4) * 6, x = 10 + ri(TW - w - 20);
+      // v0.4.9: fewer, larger IC chips (clean flowing lanes, >= 12 from tile edges)
+      if (R() < 0.48) for (let tr = 0; tr < 8; tr++) {
+        const w = 44 + ri(4) * 6, x = 12 + ri(TW - w - 24);
         if (['G0', 'L1', 'G1', 'L2', 'G2'].every(b => free(b, x - 3, x + w + 3))) {
           for (const b of ['G0', 'L1', 'G1', 'L2', 'G2']) take(b, x - 3, x + w + 3);
           lay.hidden[1].push([x - 1, x + w + 1]); lay.hidden[2].push([x - 1, x + w + 1]);
@@ -5688,8 +5948,7 @@
         g.globalCompositeOperation = 'destination-out'; for (const [x, y, w, h] of lay.blocks) g.fillRect(x, y, w, h);
         return cv;
       }
-      const gr = g.createLinearGradient(0, 0, 0, PCB_TH); gr.addColorStop(0, pal.maskHi); gr.addColorStop(0.3, pal.mask); gr.addColorStop(1, pal.mask2);
-      g.fillStyle = gr; g.fillRect(0, 0, PCB_TW, PCB_TH);
+      if (noChips) { g.fillStyle = pal.mask; g.fillRect(0, 0, PCB_TW, PCB_TH); } else { const gr = g.createLinearGradient(0, 0, 0, PCB_TH); gr.addColorStop(0, pal.maskHi); gr.addColorStop(0.3, pal.mask); gr.addColorStop(1, pal.mask); g.fillStyle = gr; g.fillRect(0, 0, PCB_TW, PCB_TH); }
       const N = pcbRng(0xABCD + lay.v * 31);
       for (let i = 0; i < 180; i++) { g.globalAlpha = 0.05 + N() * 0.07; g.fillStyle = N() < 0.5 ? '#000000' : '#ffffff'; g.fillRect(N() * PCB_TW, 9 + N() * (PCB_TH - 9), 0.8, 0.8); }
       g.globalAlpha = 1;
@@ -5698,10 +5957,17 @@
         g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.strokeStyle = pal.maskHi; g.globalAlpha = 0.55; g.lineWidth = 0.5; g.beginPath();
         for (let k = 0; k < w + h; k += 2.5) { g.moveTo(x + k, y); g.lineTo(x + k - h, y + h); } g.stroke(); g.restore();
       }
-      // walkable edge: bright board-edge line over a row of gold edge-connector fingers
-      g.fillStyle = pal.mask2; g.fillRect(0, 2, PCB_TW, 7.6);
-      for (let x = 2; x < PCB_TW; x += 10) { g.fillStyle = '#6e5016'; g.fillRect(x - 0.4, 3.3, 6.8, 5.4); g.fillStyle = '#d9b14f'; g.fillRect(x, 3.6, 6, 4.8); g.fillStyle = '#ffe49a'; g.fillRect(x + 0.8, 3.9, 1.4, 4.1); }
-      g.fillStyle = pal.rail; g.fillRect(0, 0, PCB_TW, 2.2); g.globalAlpha = 0.45; g.fillRect(0, 2.2, PCB_TW, 0.8); g.globalAlpha = 1;
+      // v0.4.9 walkable edge: clean bright 3-unit pale yellow-green rail + row of short gold dashes just below it
+      if (!noChips) {
+        g.fillStyle = pal.mask2; g.fillRect(0, 3, PCB_TW, 7.5);
+        for (let x = 3; x < PCB_TW; x += 12) {
+          g.fillStyle = '#5c4110'; g.fillRect(x - 0.4, 4.6, 6.8, 3.8);
+          g.fillStyle = '#f0cc58'; g.fillRect(x, 5.0, 6.0, 3.0);
+          g.fillStyle = '#fff0b2'; g.fillRect(x + 0.6, 5.2, 4.8, 1.0);
+        }
+        g.fillStyle = pal.rail; g.fillRect(0, 0, PCB_TW, 3.0);
+        g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(0, 0, PCB_TW, 1.0);
+      }
       // copper traces (butt caps so lanes join cleanly at the tile edges)
       g.lineCap = 'butt';
       for (const [w, col] of [[3, '#4a2c0c'], [2.4, '#b9762f']]) { g.strokeStyle = col; g.lineWidth = w; for (const ln of lay.lanes) { path(ln); g.stroke(); } }
@@ -5786,13 +6052,14 @@
     function drawPcbSpan(x0, w, edges) {
       pcbEnsure();
       const y0 = world.groundY - PCB_TOP, a = Math.max(x0, camera.x - 80), b = Math.min(x0 + w, camera.x + VIEW_W + 80);
+      const bandH = PCB_TH * 2;
       if (b <= a) return;
-      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, PCB_TH); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, bandH); ctx.clip();
       const busy = PCB.busy, t = PCB.clock;
       for (let i = Math.floor(a / PCB_TW); i * PCB_TW < b; i++) {
         const v = pcbVariantAt(i), tx = i * PCB_TW, k = pcbRedAt(tx + PCB_TW / 2), lay = PCB.layouts[v];
-        if (k < 0.995) ctx.drawImage(PCB.green[v], tx, y0, PCB_TW + 0.6, PCB_TH);
-        if (k > 0.005) { ctx.globalAlpha = k; ctx.drawImage(PCB.red[v], tx, y0, PCB_TW + 0.6, PCB_TH); ctx.globalAlpha = 1; }
+        if (k < 0.995) { ctx.drawImage(PCB.green[v], tx, y0, PCB_TW + 0.6, PCB_TH); ctx.drawImage(PCB.wallG[(v + 3) % PCB_VARIANTS], tx, y0 + PCB_TH, PCB_TW + 0.6, PCB_TH); }
+        if (k > 0.005) { ctx.globalAlpha = k; ctx.drawImage(PCB.red[v], tx, y0, PCB_TW + 0.6, PCB_TH); ctx.drawImage(PCB.wallR[(v + 3) % PCB_VARIANTS], tx, y0 + PCB_TH, PCB_TW + 0.6, PCB_TH); ctx.globalAlpha = 1; }
         if (busy > 0.02) {
           ctx.globalCompositeOperation = 'lighter';
           if (k < 0.995) { ctx.globalAlpha = busy * 0.6 * (1 - k); ctx.drawImage(PCB.glowG[v], tx, y0, PCB_TW + 0.6, PCB_TH); }
@@ -5810,8 +6077,8 @@
       }
       if (busy > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = busy * 0.06; ctx.fillStyle = '#fff4e6'; ctx.fillRect(a, y0, b - a, PCB_TH); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       // FR4 board edge where the floor really ends (bit 1 = left end, bit 2 = right end); joined segments show no seam
-      if (edges & 1) { ctx.fillStyle = '#c9b57a'; ctx.fillRect(x0, y0, 1.6, PCB_TH); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x0 + 1.6, y0 + 2.2, 2, PCB_TH); }
-      if (edges & 2) { ctx.fillStyle = '#c9b57a'; ctx.fillRect(x0 + w - 1.6, y0, 1.6, PCB_TH); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x0 + w - 3.6, y0 + 2.2, 2, PCB_TH); }
+      if (edges & 1) { ctx.fillStyle = '#c9b57a'; ctx.fillRect(x0, y0, 1.6, bandH); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x0 + 1.6, y0 + 2.2, 2, bandH); }
+      if (edges & 2) { ctx.fillStyle = '#c9b57a'; ctx.fillRect(x0 + w - 1.6, y0, 1.6, bandH); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x0 + w - 3.6, y0 + 2.2, 2, bandH); }
       ctx.restore();
     }
     function drawPcbPulses() {
@@ -5832,6 +6099,87 @@
         ctx.globalAlpha = (1 - t) * 0.9; ctx.drawImage(PCB.dots[Math.round(pcbRedAt(r.x) * 4)], r.x - s / 2, gy + 1 - s / 2, s, s);
       }
       ctx.restore();
+    }
+
+
+    function drawHills() {
+      if (!hills.length) return;
+      pcbEnsure();
+      const gy = world.groundY, botY = gy + PCB_TH * 2;
+      for (const h of hills) {
+        if (h.x3 < camera.x - 80 || h.x > camera.x + VIEW_W + 80) continue;
+        const k = pcbRedAt(h.x + h.w / 2);
+        const railCol = pcbMix(PCB_PAL.green.rail, PCB_PAL.red.rail, k);
+        const mask2Col = pcbMix(PCB_PAL.green.mask2, PCB_PAL.red.mask2, k);
+        const pts = [];
+        const step = 6;
+        for (let px = h.x; px < h.x1; px += step) pts.push([px, hillYAt(h, px)]);
+        pts.push([h.x1, h.topY]);
+        pts.push([h.x2, h.topY]);
+        for (let px = h.x2 + step; px < h.x3; px += step) pts.push([px, hillYAt(h, px)]);
+        pts.push([h.x3, gy]);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], botY);
+        for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1] - PCB_TOP);
+        ctx.lineTo(h.x3, botY);
+        ctx.closePath();
+        ctx.clip();
+        const a = Math.max(h.x, camera.x - 80), b = Math.min(h.x3, camera.x + VIEW_W + 80);
+        for (let row = 0, ry = h.topY - PCB_TOP; ry < botY; row++, ry += PCB_TH) {
+          for (let ti = Math.floor(a / PCB_TW); ti * PCB_TW < b; ti++) {
+            const v = pcbVariantAt(ti + row * 7), tx = ti * PCB_TW, rk = pcbRedAt(tx + PCB_TW / 2);
+            if (rk < 0.995) ctx.drawImage(PCB.wallG[v], tx, ry, PCB_TW + 0.6, PCB_TH);
+            if (rk > 0.005) { ctx.globalAlpha = rk; ctx.drawImage(PCB.wallR[v], tx, ry, PCB_TW + 0.6, PCB_TH); ctx.globalAlpha = 1; }
+          }
+        }
+
+        // Flowing parallel circuit traces following ramps & rounded ends without breaks
+        const traceOffsets = [17, 29, 43];
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (let li = 0; li < traceOffsets.length; li++) {
+          const off = traceOffsets[li];
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + off + 1); else ctx.lineTo(pts[i][0], pts[i][1] + off + 1); }
+          ctx.stroke();
+          ctx.strokeStyle = li === 1 ? '#e2b64c' : '#c69334'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + off); else ctx.lineTo(pts[i][0], pts[i][1] + off); }
+          ctx.stroke();
+        }
+        for (let vx = h.x + 28; vx < h.x3 - 20; vx += 48) {
+          const vy = hillYAt(h, vx) + 29;
+          ctx.fillStyle = '#e5be58'; ctx.beginPath(); ctx.arc(vx, vy, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#072214'; ctx.beginPath(); ctx.arc(vx, vy, 1.1, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Dark groove + short gold dashes following the slope
+        ctx.strokeStyle = mask2Col; ctx.lineWidth = 8; ctx.lineCap = 'butt';
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + 4.5); else ctx.lineTo(pts[i][0], pts[i][1] + 4.5); }
+        ctx.stroke();
+        ctx.strokeStyle = '#f0cc58'; ctx.lineWidth = 3.0; ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + 5.0); else ctx.lineTo(pts[i][0], pts[i][1] + 5.0); }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Clean bright 3-unit pale yellow-green top rail
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = railCol; ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] - 0.5); else ctx.lineTo(pts[i][0], pts[i][1] - 0.5); }
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] - 1.5); else ctx.lineTo(pts[i][0], pts[i][1] - 1.5); }
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // build the tiles while the title screen is up, so the first run never stalls on them (and rasterise each one once)
@@ -6183,12 +6531,15 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-      // Stars (4 layers, slow parallax)
+      // v0.4.9: background shifts at 30% of camLift; sky gradient fills 0..VIEW_H so there is never an empty gap
+      const bgLift = Math.round(camLift * 0.30);
+      ctx.save(); ctx.translate(0, bgLift);
+      // Stars (4 layers, slow parallax; span -70..320 so lifting leaves no empty top band)
       const starSeed = 12345;
       function pseudoRand(n) { return ((n * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; }
-      for (let i = 0; i < 80; i++) {
+      for (let i = 0; i < 96; i++) {
         const sX = ((i * 173 + 37) * 7 + 11) % VIEW_W;
-        const sY = ((i * 97 + 53) * 13 + 29) % (200 + WORLD_OY);
+        const sY = (((i * 97 + 53) * 13 + 29) % (320 + WORLD_OY)) - 70;
         const bright = 0.2 + ((i * 31 + 17) % 5) * 0.15;
         const starParallax = 0.01 + (i % 3) * 0.01;
         const scrollX = Math.round(-(camera.x * starParallax) % VIEW_W);
@@ -6219,14 +6570,14 @@
       for (let i = -1; i < 3; i++) {
         const px = i * 480 + farX;
         ctx.beginPath();
-        for (let k = 0; k < 5; k++) {
+        for (let k = -2; k < 5; k++) {
           const y = 150 + WORLD_OY + k * 34;
           ctx.moveTo(px, y); ctx.lineTo(px + 120 + k * 20, y);
           ctx.lineTo(px + 150 + k * 20, y - 30); ctx.lineTo(px + 480, y - 30);
         }
         ctx.stroke();
         ctx.fillStyle = 'rgba(60,90,180,0.35)';
-        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(px + 120 + k * 20, 150 + WORLD_OY + k * 34, 3, 0, Math.PI * 2); ctx.fill(); }
+        for (let k = -2; k < 5; k++) { ctx.beginPath(); ctx.arc(px + 120 + k * 20, 150 + WORLD_OY + k * 34, 3, 0, Math.PI * 2); ctx.fill(); }
       }
 
       // Mid layer: chip and capacitor silhouettes
@@ -6261,6 +6612,8 @@
         ctx.fillStyle = '#222255';
       }
 
+      ctx.restore();   // end bgLift
+
       // --- Title / select screens ---
       if (gameState === 'intro') { drawIntro(); return; }                      // round 22
       if (gameState === 'title') {
@@ -6280,7 +6633,7 @@
       ctx.save();
       let shX = 0, shY = 0;
       if (shakeTimer > 0) { const m = shakeMag * (shakeTimer / 8); shX = (Math.random() - 0.5) * 2 * m; shY = (Math.random() - 0.5) * 2 * m; }
-      ctx.translate(-camera.x + shX, shY + WORLD_OY);
+      ctx.translate(-camera.x + shX, shY + worldOY());
 
       // Camera speed stretch
       const speed = Math.abs(player.velX);
@@ -6300,7 +6653,7 @@
         const worldCamX = camera.x;
         // Left edge lines
         for (let i = 0; i < 6; i++) {
-          const ly = Math.random() * VIEW_H * 0.6 + VIEW_H * 0.05 - WORLD_OY;
+          const ly = Math.random() * VIEW_H * 0.6 + VIEW_H * 0.05 - worldOY();
           const lx = worldCamX + Math.random() * 60;
           ctx.beginPath();
           ctx.moveTo(lx, ly);
@@ -6309,7 +6662,7 @@
         }
         // Right edge lines
         for (let i = 0; i < 6; i++) {
-          const ly = Math.random() * VIEW_H * 0.6 + VIEW_H * 0.05 - WORLD_OY;
+          const ly = Math.random() * VIEW_H * 0.6 + VIEW_H * 0.05 - worldOY();
           const lx = worldCamX + VIEW_W - Math.random() * 60;
           ctx.beginPath();
           ctx.moveTo(lx, ly);
@@ -6336,6 +6689,7 @@
         drawPcbSpan(seg.x, seg.width, (joinL ? 0 : 1) | (joinR ? 0 : 2));
       }
       drawPcbPulses();                                    // round 21: light pulses along the traces
+      drawHills();                                        // v0.4.9 ramps & raised hills
       drawPlatforms();                                    // v0.4.2 B3
 
       drawFolderFloor();                                  // round 19: folder floor tint + accent
@@ -6506,7 +6860,7 @@
       const sIm = IMG.spyware, sReady = !!(sIm && sIm.complete && sIm.naturalWidth);
       for (const s of spywares) {
         if (s.x + s.width < camera.x - 60 || s.x > camera.x + VIEW_W + 60) continue;
-        const gy = world.groundY;
+        const gy = s.baseY !== undefined ? s.baseY : world.groundY;
         if (s.state === 'hidden' || s.state === 'warn') {
           ctx.save();
           const warnFlash = s.state === 'warn' && ((s.warnT >> 2) & 1);
@@ -6546,7 +6900,7 @@
         let k = c.kind + '_dead';
         if (c.kind === 'ground' && c.timer > 28) k = 'ground_hit';
         const fall = c.kind === 'flyer' ? (36 - c.timer) * 2.2 : 0;
-        const by = c.kind === 'flyer' ? Math.min(world.groundY, c.y + c.height + fall) : c.y + c.height;
+        const by = c.kind === 'flyer' ? Math.min(hills.length ? groundYAt(c.x) : world.groundY, c.y + c.height + fall) : c.y + c.height;
         ctx.globalAlpha = Math.min(1, c.timer / 12);
         if (SV[k]) drawSprite(ctx, 'viruses', SV[k], c.x + c.width / 2 - size / 2, by - size, size, size, c.dir > 0);
         ctx.globalAlpha = 1;
