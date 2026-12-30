@@ -2875,8 +2875,8 @@
       }
       if (spd < 6) spd = 6;
       const landX = dir > 0 ? c.x + c.w + 4 : c.x - 4 - player.width;
-      let dist = Math.abs(landX - player.x);
-      if (dist < 40) dist = 40;
+      let dist = (landX - player.x) * dir;
+      if (dist < 40) dist = 40;                                // includes the case where the exit point is already behind her
       bounce.active = true; bounce.dir = dir; bounce.speed = spd; bounce.startX = player.x;
       bounce.dist = dist; bounce.t = 0; bounce.dur = dist / spd;
       player.velX = dir * spd;
@@ -4306,7 +4306,14 @@
       if (corrupts.some(c => ckptGap(a, b, c.x, c.x + c.w) < 100)) return false;
       if (checkpoints.some(k => ckptGap(a, b, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < 160)) return false;
       if (terminals.some(o => o !== t && ckptGap(a, b, o.x, o.x + o.w) < 160)) return false;
-      if (pickups.some(q => ckptGap(a, b, q.x - q.w / 2, q.x + q.w / 2) < 0)) return false;
+      // pickup x is its centre
+      if (pickups.some(q => a < q.x + q.w / 2 && b > q.x - q.w / 2)) return false;
+      if (!plat) {
+        if (fans.some(f => a < f.x + f.w && b > f.x)) return false;
+        if (inReservedFanSpan(a, b)) return false;             // as in 0.4.9, folder floor ports stay out of fan spans
+        if (fans.some(f => a < f.cx + FAN_PLAT_POST + FAN_FLOOR_PAD && b > f.cx - FAN_FLOOR_PAD)) return false;
+      }
+      if (ducts.some(d => a < d.x + d.w && b > d.x)) return false;
       const probe = { x: a, w: t.w, plat: plat || null, by: plat ? plat.top : undefined };
       return portClearanceOk(probe);
     }
