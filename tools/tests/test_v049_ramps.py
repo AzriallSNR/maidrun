@@ -27,6 +27,7 @@ async def main():
               gameMode = 'folders'; gameState = 'playing'; beginRun(); folderIdx = 2; resetWorld(0); generateWorld(); fadeState.active = false;
               patrollers.length = 0; brutes.length = 0; flyers.length = 0; worms.length = 0; spywares.length = 0;
               ducts.length = 0; fans.length = 0; corrupts.length = 0;
+              cfiles.length = 0; fclusters.length = 0;                  // v0.4.9: files on flat hill tops now sit at the top height, and Mara stops to wipe one she touches
               const results = [];
               for (const h of hills) {
                 for (const dir of [1, -1]) {

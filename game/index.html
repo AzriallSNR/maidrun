@@ -1399,6 +1399,8 @@
       const set = k === 2 ? NODE_LAYOUTS6 : NODE_LAYOUTS5, L = set[Math.floor(Math.random() * set.length)], flip = Math.random() < 0.5 ? -1 : 1;
       const slots = L.map(([dx, up]) => ({ dx: Math.round(flip * dx + Math.random() * 16 - 8), up: up ? Math.max(56, Math.round(up + Math.random() * 16 - 8)) : 0 }));
       const span = [hx + Math.min(...slots.map(sl => sl.dx)) - 20, hx + Math.max(...slots.map(sl => sl.dx)) + 20];
+      // v0.4.9: the hub and every file of the cluster (own width) stay off the slopes; pieces may sit on flat ground either side
+      if (inFolders() && (inExclusionZone(hx - NODE_FOLDER / 2, hx + NODE_FOLDER / 2) || slots.some(sl => inExclusionZone(hx + sl.dx - 20, hx + sl.dx + 20)))) return null;
       if (!platClear(Math.min(span[0], hx - NODE_FOLDER / 2), Math.max(span[1], hx + NODE_FOLDER / 2), PLAT_CLUSTER_GAP)) return null;   // v0.4.2 B3
       if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, Math.min(span[0], hx - NODE_FOLDER / 2), Math.max(span[1], hx + NODE_FOLDER / 2)) < PLAT_CLUSTER_GAP)) return null;   // v0.4.4 (Endless)
       const cand = slots.filter(sl => !sl.up && cfileSpotOk(hx + sl.dx, hz, lo, hi));
@@ -1509,12 +1511,15 @@
       for (const c of fclusters) {
         if (c.x - 220 > camera.x + VIEW_W || c.x + 220 < camera.x) continue;
         const by = c.by !== undefined ? c.by : gy;
-        const fy = by - NODE_FOLDER_BOTTOM - NODE_FOLDER_SOLID, px = c.x, py = fy + NODE_PORT_Y;
+        const floorCl = !c.plat && inFolders() && hills.length;
+        const hubBase = floorCl ? groundYAt(c.x) : by;                  // v0.4.9: floor clusters stand on the terrain under each piece
+        const fy = hubBase - NODE_FOLDER_BOTTOM - NODE_FOLDER_SOLID, px = c.x, py = fy + NODE_PORT_Y;
         // node lines first, so they sit behind the folder and every file
         ctx.save(); ctx.lineCap = 'round';
         for (const n of c.files) {
           const bad = !!n.f && n.f.st !== 'clean';          // a repaired file's line turns into a normal one
-          const cx = c.x + n.dx, cy = n.f ? cfileBottom(n.f) - CFILE_DRAW * 0.45 : by - n.up - NODE_FILE_SOLID + NODE_FILE * 0.55;
+          const nb = floorCl ? groundYAt(c.x + n.dx) : by;
+          const cx = c.x + n.dx, cy = n.f ? cfileBottom(n.f) - CFILE_DRAW * 0.45 : nb - n.up - NODE_FILE_SOLID + NODE_FILE * 0.55;
           ctx.setLineDash(bad ? [7, 7] : []);
           ctx.globalAlpha = 0.3; ctx.strokeStyle = bad ? '#ff7ab0' : '#96beff'; ctx.lineWidth = bad ? 5 : 4;
           ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, cy); ctx.stroke();
@@ -1523,7 +1528,7 @@
         }
         ctx.restore();
         drawSprite(ctx, 'fileNodes', [c.icon * 128, 0, 128, 128], c.x - NODE_FOLDER / 2, fy, NODE_FOLDER, NODE_FOLDER);
-        for (const n of c.files) if (!n.f) drawSprite(ctx, 'fileNodes', [NODE_FILE_CELL * 128, 0, 128, 128], c.x + n.dx - NODE_FILE / 2, by - n.up - NODE_FILE_SOLID, NODE_FILE, NODE_FILE);
+        for (const n of c.files) if (!n.f) drawSprite(ctx, 'fileNodes', [NODE_FILE_CELL * 128, 0, 128, 128], c.x + n.dx - NODE_FILE / 2, (floorCl ? groundYAt(c.x + n.dx) : by) - n.up - NODE_FILE_SOLID, NODE_FILE, NODE_FILE);
       }
     }
 
@@ -1674,9 +1679,10 @@
       if (trackFeaturesOn && segX >= LV().pickupStart && (feat === null || feat === 'calm') && (Math.random() < 0.10 || (inFolders() && fanDebt.pickup > 0))) {
         const kind = randomPickupKind();
         let px = segX + 60 + Math.random() * (segW - 120);
-        if (inFolders() && nearRamp(px - 15, px + 15, HILL_RAMP_PAD)) {
+        const phw = kind === 'usb' ? 17 : 11;   // v0.4.9: half the drawn pickup width (USB 34, floppy 22)
+        if (inFolders() && nearRamp(px - phw, px + phw, HILL_RAMP_PAD)) {
           let shifted = null;
-          for (let cand = segX + 50; cand <= segX + segW - 50; cand += 20) { if (!nearRamp(cand - 15, cand + 15, HILL_RAMP_PAD)) { shifted = cand; break; } }
+          for (let cand = segX + 50; cand <= segX + segW - 50; cand += 20) { if (!nearRamp(cand - phw, cand + phw, HILL_RAMP_PAD)) { shifted = cand; break; } }
           px = shifted;
         }
         if (px !== null && px > platShadowEnd + 20) {
@@ -2451,7 +2457,7 @@
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       ducts = []; ductSlotNext = DUCT_ENDLESS_EVERY; ductsDone = false; if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0;   // v0.4.7 ducts + slide
-      hills = []; camLift = 0;
+      hills = []; extraExclusionZones = []; camLift = 0;
       fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] }; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
@@ -3027,13 +3033,39 @@
       }
       return false;
     }
-    function nearRamp(a, b, pad) {
-      const p = pad === undefined ? HILL_RAMP_PAD : pad;
+    // v0.4.9 exclusion zones (Master, 2026-12-30 15:38): exactly each up ramp [h.x, h.x1] and down ramp [h.x2, h.x3], no margin.
+    //   Nothing spawns on a slope: files, folder hubs and cluster files, USBs, floppies, other pickups, ports, and every virus,
+    //   ground patrol ranges and flyer ranges included. Flat ground (hill tops and the floor right at the ramp ends) is fine.
+    //   Pass 2 registers slide-tunnel zones here with registerExclusionZone(a, b); resetWorld clears them.
+    let extraExclusionZones = [];
+    function registerExclusionZone(a, b) { extraExclusionZones.push({ a: Math.min(a, b), b: Math.max(a, b) }); }
+    function inExclusionZone(a, b) {
       for (let i = 0; i < hills.length; i++) {
         const h = hills[i];
-        if ((a < h.x1 + p && b > h.x - p) || (a < h.x3 + p && b > h.x2 - p)) return true;
+        if ((a < h.x1 && b > h.x) || (a < h.x3 && b > h.x2)) return true;
+      }
+      for (let i = 0; i < extraExclusionZones.length; i++) {
+        const z = extraExclusionZones[i];
+        if (a < z.b && b > z.a) return true;
       }
       return false;
+    }
+    function nearRamp(a, b, pad) { return inExclusionZone(a, b); }   // pad kept for callers; the zone is the slope itself
+    // horizontal ranges [l, r] of flat ground a virus may patrol: base floor and flat hill tops, split by the slopes and extra zones
+    function flatPatrolRanges(lo, hi) {
+      const cuts = [];
+      for (const h of hills) { cuts.push([h.x, h.x1]); cuts.push([h.x2, h.x3]); }
+      for (const z of extraExclusionZones) cuts.push([z.a, z.b]);
+      cuts.sort((p, q) => p[0] - q[0]);
+      const out = []; let x = lo;
+      for (const [a, b] of cuts) {
+        if (b <= x || a >= hi) continue;
+        if (a > x) out.push([x, Math.min(a, hi)]);
+        x = Math.max(x, b);
+        if (x >= hi) break;
+      }
+      if (x < hi) out.push([x, hi]);
+      return out;
     }
     function reserveFolderHills() {
       if (!inFolders() || hills.length) return;
@@ -3144,7 +3176,7 @@
       for (const g of groundSegments) {
         if (g.bridge || g.rot || g.arena || g.width < 160) continue;
         const x = g.x + g.width / 2;
-        if (x >= lo && x <= hi && !(x >= fanSpanA && x <= fanSpanB) && !fans.some(fn => x >= fn.cx - FAN_FLOOR_PAD && x <= fn.platB + FAN_FLOOR_PAD)) {
+        if (x >= lo && x <= hi && !(x >= fanSpanA && x <= fanSpanB) && !fans.some(fn => x >= fn.cx - FAN_FLOOR_PAD && x <= fn.platB + FAN_FLOOR_PAD) && !(inFolders() && inExclusionZone(x - 20, x + 20))) {
           f.x = x; return true;
         }
       }
@@ -3177,6 +3209,7 @@
             const pL = isFinite(pad) && pad > 80 ? tx - pad : Math.max(sL, tx - 60);
             const pR = isFinite(pad) && pad > 80 ? tx + w + pad : Math.min(sR + w, tx + w + 60);
             if (inAnyFanSpan(pL, pR)) continue;
+            if (inFolders() && inExclusionZone(pL, pR + w)) continue;   // v0.4.9: relocated virus and its patrol stay off the slopes
             if (checkpoints.some(k => ckptGap(pL, pR, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < PICKUP_CLEAR)) continue;
             if (cfiles.some(cf => !cf.plat && ckptGap(pL, pR, cf.x - CFILE_DRAW / 2, cf.x + CFILE_DRAW / 2) < CFILE_CLEAR + 30)) continue;
             if (corrupts.some(cr => ckptGap(pL, pR + w, cr.x, cr.x + cr.w) < 160)) continue;
@@ -3284,6 +3317,7 @@
     }
     function flyerSpotOk(f, minX, maxX) {
       const l = minX, r = maxX + f.width;
+      if (inFolders() && inExclusionZone(l, r)) return false;       // v0.4.9: flyer range stays off the slopes
       if (fans.some(fn => l < fn.platB + FAN_FLOOR_PAD && r > fn.cx - FAN_FLOOR_PAD)) return false;
       if (fanRewards().some(([a, b]) => ckptGap(l, r, a, b) < PICKUP_CLEAR)) return false;
       if (pickups.some(p => ckptGap(l, r, p.x, p.x) < PICKUP_CLEAR)) return false;
@@ -3321,6 +3355,7 @@
         if (l < ckptSafeEnd()) continue;
         if (inFolders() && arenaX && r > arenaX - 260) continue;
         if (fans.some(fn => l < fn.platB + FAN_FLOOR_PAD && r > fn.cx - FAN_FLOOR_PAD)) continue;
+        if (inFolders() && inExclusionZone(l, r)) continue;          // v0.4.9: patrol range stays off the slopes
         let floorOk = true;
         for (let px = l; px <= r && floorOk; px += 10) if (!groundSegments.some(g => !g.bridge && !g.rot && !g.arena && px >= g.x && px <= g.x + g.width)) floorOk = false;
         if (!floorOk) continue;
@@ -3527,6 +3562,153 @@
     }
 
 
+    // v0.4.9 final sweep (safety net after every spawner and relocation step): nothing of the named kinds overlaps a slope.
+    //   Ground viruses: patrol range trimmed to the flat stretch (base floor or flat hill top) the virus stands on; a virus standing
+    //   on a slope is moved to the nearest flat stretch. Flyers: moved sideways to the nearest spot whose whole range is off the slopes.
+    //   Floor pickups / ports on a slope are moved to the nearest flat spot (kept, not deleted). Cluster pieces on a slope: the cluster
+    //   is moved as a whole to the nearest spot where every piece is on flat ground.
+    const sweepStats = { virusTrimmed: 0, virusMoved: 0, virusRemoved: 0, flyerMoved: 0, flyerRemoved: 0, pickupMoved: 0, pickupRemoved: 0, portMoved: 0, portRemoved: 0, clusterMoved: 0, clusterRemoved: 0, fileMoved: 0 };
+    function groundVirusRange(k, e) {
+      const [a, b] = virusSpan(e);
+      if (k === 'spy') return [Math.min(a, e.homeX), Math.max(b, e.homeX + e.width)];
+      return [a, b];
+    }
+    function setGroundVirusFeet(k, e) {
+      const g = groundYAt(e.x + e.width / 2);
+      if (k === 'spy') { e.baseY = g; if (e.state !== 'risen') e.y = g - e.height; else e.y = g - e.height; }
+      else e.y = g - e.height;
+    }
+    function sweepGroundVirus(k, e) {
+      if (e.plat) return true;
+      const [a, b] = groundVirusRange(k, e);
+      if (!inExclusionZone(a, b) && !inExclusionZone(e.x, e.x + e.width)) { setGroundVirusFeet(k, e); return true; }
+      const w = e.width;
+      const fits = (r) => r[1] - r[0] >= w + 2;
+      const ranges = flatPatrolRanges(-2000, (arenaX || curFolder().len) + 2000).filter(fits);
+      const cx = e.x + w / 2;
+      let best = null, bestD = Infinity;
+      for (const r of ranges) {
+        const d = cx < r[0] ? r[0] - cx : cx > r[1] ? cx - r[1] : 0;
+        if (d < bestD) { bestD = d; best = r; }
+      }
+      if (!best) return false;
+      const lo = best[0] + 1, hi = best[1] - w - 1;
+      const nx = Math.max(lo, Math.min(hi, e.x));
+      const dx = nx - e.x;
+      if (dx !== 0) sweepStats.virusMoved++; else sweepStats.virusTrimmed++;
+      e.x = nx;
+      let nMin = Math.max(lo, Math.min(hi, (e.minX != null ? e.minX : nx) + (k === 'spy' ? dx : 0)));
+      let nMax = Math.max(lo, Math.min(hi, (e.maxX != null ? e.maxX : nx) + (k === 'spy' ? dx : 0)));
+      if (k === 'spy') {
+        e.homeX = nx;
+        // keep a patrol window around the new home, inside the flat stretch
+        nMin = Math.max(lo, nx - 120); nMax = Math.min(hi, nx + 120);
+      }
+      if (nMax < nMin) { nMin = lo; nMax = hi; }
+      e.minX = nMin; e.maxX = nMax;
+      e.x = Math.max(e.minX, Math.min(e.maxX, e.x));
+      setGroundVirusFeet(k, e);
+      return true;
+    }
+    function sweepFlyer(f) {
+      const range = () => [Math.min(f.x, f.minX), Math.max(f.x + f.width, f.maxX + f.width)];
+      let [a, b] = range();
+      if (!inExclusionZone(a, b)) return true;
+      const half = (f.maxX - f.minX) / 2;
+      const cx0 = (f.minX + f.maxX) / 2 + f.width / 2;
+      for (let d = 10; d <= 4000; d += 10) for (const cx of [cx0 + d, cx0 - d]) {
+        const minX = cx - f.width / 2 - half, maxX = cx - f.width / 2 + half;
+        if (minX < ckptSafeEnd()) continue;
+        if (arenaX && maxX + f.width > arenaX - 260) continue;
+        if (inExclusionZone(minX, maxX + f.width)) continue;
+        const dx = minX - f.minX;
+        f.x += dx; f.minX = minX; f.maxX = maxX;
+        const g = groundYAt(f.x) - groundYAt(f.x - dx);
+        f.baseY += g; f.y += g;
+        sweepStats.flyerMoved++;
+        return true;
+      }
+      return false;
+    }
+    function clusterPiecesOnSlope(c) {
+      if (inExclusionZone(c.x - NODE_FOLDER / 2, c.x + NODE_FOLDER / 2)) return true;
+      for (const n of c.files) { const fx = c.x + n.dx; if (inExclusionZone(fx - 20, fx + 20)) return true; }
+      return false;
+    }
+    function moveClusterBy(c, dx) {
+      c.x += dx;
+      for (const n of c.files) if (n.f) {
+        n.f.x += dx;
+        if (inFolders()) { const ty = groundYAt(n.f.x); if (ty !== world.groundY) n.f.by = ty; else delete n.f.by; }
+      }
+    }
+    function sweepClusters() {
+      for (const c of fclusters.slice()) {
+        if (c.plat) continue;
+        if (!clusterPiecesOnSlope(c)) continue;
+        let done = false;
+        for (let d = 10; d <= 3000 && !done; d += 10) for (const dx of [d, -d]) {
+          moveClusterBy(c, dx);
+          const ok = !clusterPiecesOnSlope(c) && c.x > ckptSafeEnd() && (!arenaX || c.x < arenaX - 400);
+          if (ok) { done = true; sweepStats.clusterMoved++; break; }
+          moveClusterBy(c, -dx);
+        }
+        if (!done) {
+          for (const n of c.files) if (n.f) cfiles = cfiles.filter(f => f !== n.f);
+          fclusters = fclusters.filter(o => o !== c);
+          sweepStats.clusterRemoved++;
+        }
+      }
+      for (const f of cfiles.slice()) {
+        if (f.plat || !inExclusionZone(f.x - 20, f.x + 20)) continue;
+        let done = false;
+        for (let d = 10; d <= 3000 && !done; d += 10) for (const dx of [d, -d]) {
+          if (!inExclusionZone(f.x + dx - 20, f.x + dx + 20)) { f.x += dx; const ty = groundYAt(f.x); if (ty !== world.groundY) f.by = ty; else delete f.by; done = true; sweepStats.fileMoved++; break; }
+        }
+      }
+    }
+    function sweepFloorItems() {
+      for (const p of pickups.slice()) {
+        if (p.plat || !inExclusionZone(p.x - p.w / 2, p.x + p.w / 2)) continue;
+        let done = false;
+        for (let d = 10; d <= 3000 && !done; d += 10) for (const dx of [d, -d]) {
+          const nx = p.x + dx;
+          if (nx < ckptSafeEnd() || (arenaX && nx > arenaX - 300)) continue;
+          if (!inExclusionZone(nx - p.w / 2, nx + p.w / 2)) { p.x = nx; const base = groundYAt(nx); p.y = p.kind === 'usb' ? base - 32 : (p.y < base - 50 ? base - 70 : base - 16); done = true; sweepStats.pickupMoved++; break; }
+        }
+        if (!done) { pickups = pickups.filter(q => q !== p); sweepStats.pickupRemoved++; }
+      }
+      for (const t of terminals.slice()) {
+        if (t.plat || !inExclusionZone(t.x, t.x + t.w)) continue;
+        let done = false;
+        for (let d = 10; d <= 3000 && !done; d += 10) for (const dx of [d, -d]) {
+          const nx = t.x + dx;
+          if (nx < ckptSafeEnd() || (arenaX && nx > arenaX - 300)) continue;
+          if (!inExclusionZone(nx, nx + t.w)) { t.x = nx; const tb = groundYAt(nx + t.w / 2); if (tb !== world.groundY) t.by = tb; else delete t.by; done = true; sweepStats.portMoved++; break; }
+        }
+        if (!done) { terminals = terminals.filter(q => q !== t); sweepStats.portRemoved++; }
+      }
+    }
+    function sweepExclusionZones() {
+      if (!inFolders()) return;
+      for (const k in sweepStats) sweepStats[k] = 0;
+      sweepClusters();
+      sweepFloorItems();
+      for (const [k, arr] of [['pat', patrollers], ['bru', brutes], ['worm', worms], ['spy', spywares]]) {
+        for (const e of arr.slice()) if (!sweepGroundVirus(k, e)) { arr.splice(arr.indexOf(e), 1); sweepStats.virusRemoved++; }
+      }
+      for (const f of flyers.slice()) if (!sweepFlyer(f)) { flyers.splice(flyers.indexOf(f), 1); sweepStats.flyerRemoved++; }
+      // a flyer whose range is off the slopes can still sit over a flat hill top (e.g. moved there by a fan) at its base-floor height:
+      //   raise it so the drawn sprite stays above that top
+      for (const f of flyers) {
+        const a = f.minX + f.width / 2 - 26, b = f.maxX + f.width / 2 + 26;
+        let terr = world.groundY;
+        for (let x = a; x <= b + 3; x += 3) terr = Math.min(terr, groundYAt(Math.min(x, b)));
+        const lowBottom = f.baseY + 14 + f.height / 2 + 22;
+        if (lowBottom > terr - 6) { const dy = lowBottom - (terr - 6); f.baseY -= dy; f.y -= dy; sweepStats.flyerRaised = (sweepStats.flyerRaised || 0) + 1; }
+      }
+    }
+
     function generateWorld() {
       const viewRight = inFolders() ? 1e11 : camera.x + VIEW_W + (camera.x > 0 ? ENDLESS_AHEAD_RUN : ENDLESS_AHEAD);    // round 19: a folder is generated whole, up to its boss arena. v0.4.4: Endless ENDLESS_AHEAD (1300, was 800) ahead so a save point can be placed past the view with its +-600 file window already built before it is on screen
       const L = LV();
@@ -3722,6 +3904,7 @@
         if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) { placeFolderFans(); settleAfterFans(); } if (arenaX && ckptsPlaced) placeFolderDucts(); }   // v0.4.4: save points; v0.4.8: CPU cooler fans after save points, before ducts
         else { placeEndlessFiles(); placeEndlessCkpts(); placeEndlessFans(); placeEndlessDucts(); }
       }
+      sweepExclusionZones();                                   // v0.4.9: safety net, nothing left on a slope after all placement and relocation
     }
 
     function cleanupWorld() {
