@@ -77,7 +77,7 @@
           <div style="margin-top:8px;">
             <button id="startNextBtn" style="background:#00d4ff; color:#0d1117; border:2px solid #00d4ff; padding:10px 28px; min-height:46px; font-size:17px; font-weight:bold; cursor:pointer; font-family:monospace;">NEXT</button>
           </div>
-          <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms</div>
+          <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER / X on button confirms</div>
         </div>
         <div id="startStep2" style="display:none;">
           <h2 style="color:#00d4ff; font-size:24px; margin-bottom:10px; letter-spacing:2px;">SHARE YOUR SCORES?</h2>
@@ -101,7 +101,7 @@
           <button id="nameEditSave" style="background:#00d4ff; color:#0d1117; border:none; padding:8px 20px; font-size:16px; cursor:pointer; font-family:monospace;">Save</button>
           <button id="nameEditCancel" style="background:#0d1117; color:#9fb4c8; border:2px solid #556678; padding:6px 18px; margin-left:8px; font-size:16px; cursor:pointer; font-family:monospace;">Cancel</button>
         </div>
-        <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms</div>
+        <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER / X on button confirms</div>
       </div>
     </div>
     <div id="serverOverlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(13,17,23,0.92); color:#f5f6fa; text-align:center; z-index:13; font-family:monospace;">
@@ -119,17 +119,18 @@
           <button id="serverHome" style="background:none; border:1px solid #556678; color:#9fb4c8; font-family:monospace; font-size:12px; padding:2px 8px; cursor:pointer;">use the home server</button>
           <button id="serverLocal" style="background:none; border:1px solid #556678; color:#9fb4c8; font-family:monospace; font-size:12px; padding:2px 8px; margin-left:6px; cursor:pointer;">local only (clear)</button>
         </div>
-        <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms &middot; ESC cancel</div>
+        <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER / X on button confirms &middot; ESC cancel</div>
       </div>
     </div>
     <!-- v0.4.2: Escape / P pause menu (Resume, Restart, Return to title). Above the folder-complete overlay (z 11). -->
     <div id="pauseMenu" style="display:none; position:absolute; left:0; top:0; width:100%; height:100%; background:rgba(4,6,12,0.72); z-index:12; font-family:monospace; color:#f5f6fa;">
       <div id="pmBox" style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(var(--ui-scale,1)); width:320px; text-align:center; border:3px solid #00d4ff; background:#0d1117; padding:20px 24px 16px; box-shadow:0 0 30px rgba(0,212,255,0.25);">
         <h2 style="margin:0 0 14px; font-size:34px; letter-spacing:4px; color:#00d4ff;">PAUSED</h2>
-        <button class="pmItem" data-i="0" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Resume</button>
-        <button class="pmItem" data-i="1" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Restart</button>
-        <button class="pmItem" data-i="2" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Return to title</button>
-        <div style="color:#8899aa; font-size:12px; margin-top:10px;">&uarr;/&darr; or W/S move &middot; ENTER / SPACE / Z select &middot; ESC or P resume</div>
+        <button class="pmItem" data-act="resume" data-i="0" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Resume</button>
+        <button class="pmItem" id="pmSkipTut" data-act="skipTut" data-i="3" style="display:none; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#a78bfa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Skip tutorial</button>
+        <button class="pmItem" data-act="restart" data-i="1" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Restart</button>
+        <button class="pmItem" data-act="title" data-i="2" style="display:block; width:100%; margin:8px 0; padding:10px; font-family:monospace; font-size:20px; font-weight:bold; color:#f5f6fa; background:#0d1117; border:2px solid #2a3442; cursor:pointer;">Return to title</button>
+        <div style="color:#8899aa; font-size:12px; margin-top:10px;">&uarr;/&darr; or W/S move &middot; ENTER / SPACE / X / Z select &middot; ESC or P resume</div>
       </div>
     </div>
     <div id="folderOverlay" style="display:none; position:absolute; left:0; top:0; width:100%; height:100%; background:rgba(8,10,18,0.90); z-index:11; font-family:monospace; color:#f5f6fa;">
@@ -139,7 +140,7 @@
         <div id="foPath" style="font-size:13px; color:#8899aa; margin-bottom:14px;"></div>
         <div id="foStats" style="text-align:left; font-size:16px; line-height:1.75;"></div>
         <button id="foContinue" style="margin-top:16px; background:#0b2a36; color:#00d4ff; border:3px solid #00d4ff; border-radius:6px; padding:10px 30px; font-size:18px; cursor:pointer; font-family:monospace;">Continue &#9654;</button>
-        <div style="color:#667; font-size:12px; margin-top:8px;">ENTER / SPACE continue</div>
+        <div style="color:#667; font-size:12px; margin-top:8px;">ENTER / SPACE / X continue</div>
       </div>
     </div>
     <div id="scoreOverlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(13,17,23,0.95); color:#f5f6fa; text-align:center; z-index:10; font-family:monospace;">
@@ -150,7 +151,7 @@
           <p style="color:#888; margin-bottom:12px;">Score card: enter your name (kept on this device, change it any time):</p>
           <input id="nameInput" type="text" maxlength="12" placeholder="Your name..." style="background:#161b22; border:2px solid #00d4ff; color:#f5f6fa; padding:8px 12px; font-size:18px; width:240px; text-align:center; outline:none;">
           <button id="submitBtn" style="background:#00d4ff; color:#0d1117; border:none; padding:8px 20px; margin-left:8px; font-size:18px; cursor:pointer; font-family:monospace;">Submit</button>
-          <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER on button confirms</div>
+          <div class="dlgHint">&darr; / &uarr; switch between text box and button &middot; SPACE / ENTER / X on button confirms</div>
         </div>
         <div id="retriedNote" style="display:none; margin:0 0 10px; padding:6px 10px; border:2px solid #ffb347; color:#ffb347; font-size:16px; font-weight:bold; letter-spacing:1px;">Retried run, no high score</div>
         <div id="leaderboardSection" style="display:none;">
@@ -172,7 +173,7 @@
             <div style="display:flex; justify-content:center; margin-top:10px;">
               <button id="goMenuBtn" style="background:#0d1117; color:#c9d3e6; border:3px solid #8899aa; border-radius:6px; padding:7px 26px; font-size:15px; cursor:pointer; font-family:monospace; min-width:170px;">&#9776; MENU<br><span style="font-size:11px; color:#8899aa;">T &middot; title screen</span></button>
             </div>
-            <div style="color:#667; font-size:12px; margin-top:8px;">&larr; &rarr; choose &middot; ENTER confirm &middot; R restart &middot; M change maid &middot; F retry folder</div>
+            <div style="color:#667; font-size:12px; margin-top:8px;">&larr; &rarr; choose &middot; ENTER / SPACE / X confirm &middot; R restart &middot; M change maid &middot; F retry folder</div>
           </div>
         </div>
       </div>
@@ -754,6 +755,7 @@
     let titleMode = gameMode;
     let folderIdx = 0, arenaX = 0, arenaLocked = false, exitOpen = false, boss = null, bossShots = [], bossBlasts = [], bossWaves = [], bossPieces = [];
     let folderEntry = null, folderStats = null, folderCard = 0, runId = '', runRetries = 0, folderOverlayOpen = false, runVictory = false, runTotals = null;
+    let tutorialActive = false, tutorialOrigin = null, tutorialOfferOpen = false, tutorialOfferSel = 0, tutorialPending = false, tutorialSavedMode = 'folders', tutorialDoneTimer = 0, tutorialSt = null;
     const runRecIds = {};
     function inFolders() { return gameMode === 'folders'; }
     function curFolder() { return FOLDERS[Math.max(0, Math.min(folderIdx, FOLDERS.length - 1))]; }
@@ -1141,7 +1143,7 @@
       if (gameState === 'title' && (e.key === 's' || e.key === 'S') && !e.repeat) { e.preventDefault(); openServerSettings(); return; }
       if (gameState === 'title' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'a' || e.key === 'd' || e.key === 'A' || e.key === 'D')) { e.preventDefault(); setTitleMode(titleMode === 'folders' ? 'endless' : 'folders'); SFX.menuBlip(); return; }
       // Title -> maid select with Space / Enter
-      if (gameState === 'title' && (isSpaceKey(e) || e.key === 'Enter')) {
+      if (gameState === 'title' && (isSpaceKey(e) || isXKey(e) || e.key === 'Enter')) {
         e.preventDefault();
         startFromTitle('key');
         return;
@@ -1205,9 +1207,13 @@
     function isSpaceKey(e) {
       return e.key === ' ' || e.key === 'Space' || e.key === 'Spacebar' || e.code === 'Space';
     }
+    function isXKey(e) {
+      return (e.key === 'x' || e.key === 'X') && !e.ctrlKey && !e.metaKey && !e.altKey;
+    }
     function menuActionKey(e) {
       if (isSpaceKey(e)) return 'Space';
       if (e.key === 'Enter') return 'Enter';
+      if (isXKey(e)) return 'X';
       return null;
     }
     function activeTextDialog() {
@@ -1228,7 +1234,7 @@
       return null;
     }
     function inAnyMenuOrDialog(e) {
-      if (startScreenOpen || nameEditOpen || serverOpen || pauseMenuOpen || folderOverlayOpen || !!portChoice) return true;
+      if (startScreenOpen || nameEditOpen || serverOpen || pauseMenuOpen || folderOverlayOpen || !!portChoice || tutorialOfferOpen || (tutorialActive && tutorialDoneTimer > 0)) return true;
       const sov = document.getElementById('scoreOverlay');
       if (sov && sov.style.display === 'block') return true;
       if (gameState !== 'playing') return true;
@@ -1866,7 +1872,7 @@
         if (inFolders()) {
           const rotW = n * ROT_TILE, w = Math.min(rotW, curFolder().maxGap);
           const cx = segX + lead + (rotW - w) / 2;
-          if (!inHillSpan(cx, cx + w, HILL_RAMP_PAD) && !inTunnelSpan(cx, cx + w, 0) && !inZipLanding(cx, cx + w, 0)) {
+          if (!inHillSpan(cx, cx + w, HILL_RAMP_PAD) && !inTunnelSpan(cx, cx + w, 0) && !inZipLanding(cx, cx + w, 0) && !inZipApproach(cx, cx + w)) {
             corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6), spent: false });
             rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);
             placeRingArc(cx - 30, cx + w + 30, gy - 110);
@@ -1881,7 +1887,7 @@
       } else if (feat === 'corrupt') {
         const w = CORRUPT_MIN_W + Math.floor(Math.random() * (Math.min(CORRUPT_MAX_W, segW - 260) - CORRUPT_MIN_W + 1));
         const cx = segX + 150 + Math.random() * (segW - 260 - w);
-        if (!inFolders() || (!inHillSpan(cx, cx + w, HILL_RAMP_PAD) && !inTunnelSpan(cx, cx + w, 0) && !inZipLanding(cx, cx + w, 0))) {
+        if (!inFolders() || (!inHillSpan(cx, cx + w, HILL_RAMP_PAD) && !inTunnelSpan(cx, cx + w, 0) && !inZipLanding(cx, cx + w, 0) && !inZipApproach(cx, cx + w))) {
           corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6), spent: false });
           rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);   // no bits sitting on the trap
           placeRingArc(cx - 30, cx + w + 30, gy - 110);                                           // round 17: no reward pickup over the trap
@@ -2062,7 +2068,7 @@
       // corrupted data: in folders, +20 corruption once per patch (ignores FIREWALL/grace/perks); in Endless, fatal hit
       const feet = player.y + player.height;
       for (const c of corrupts) {
-        if (feet >= gy - CORRUPT_H && feet <= gy + 4 && player.x + player.width > c.x + 4 && player.x < c.x + c.w - 4) {
+        if (!zip.lift && feet >= gy - CORRUPT_H && feet <= gy + 4 && player.x + player.width > c.x + 4 && player.x < c.x + c.w - 4) {
           if (inFolders()) {
             if (!c.spent) {
               c.spent = true;
@@ -2518,7 +2524,8 @@
       pendingScore = 0; lastRun = null;
       runRetries++;                                      // counts like Retry folder
       ringCount = 0; bitsTotal = s.bitsTotal; bitEra = s.bitEra; milestoneLog = s.milestoneLog.slice(); score = 0;   // v0.4.6 Pass 2: 0 bits death penalty + score 0 on retry
-      corruption = s.corruption; corruptDrain = s.corruptDrain;
+      if (s.chipStates) chips.forEach((c, i) => { c.state = s.chipStates[i] || 'hot'; c.flipT = 0; });
+      corruption = Math.max(lockedCorruptionFloor(), s.corruption); corruptDrain = s.corruptDrain;
       magnetTimer = s.magnetTimer; speedBoostTimer = s.speedBoostTimer; pingTimer = s.pingTimer; pingJumpUsed = s.pingJumpUsed; cacheState = s.cacheState || 'none'; ramTimer = s.ramTimer || 0; ramJumpActive = false; ramBursts = []; fanFlight = false; shieldActive = s.shieldActive;
       usbCount = s.usbCount; usbFound = s.usbFound; usbRampStartX = s.usbRampStartX || 0;
       scatterRings = []; burstBits = []; pingRings = []; streak = 0; streakPopTimer = 0;
@@ -2527,7 +2534,6 @@
         patrollers = patrollers.filter(e => !e.boss);
       }
       if (s.corruptSpent) corrupts.forEach((c, i) => { c.spent = !!s.corruptSpent[i]; });
-      if (s.chipStates) chips.forEach((c, i) => { c.state = s.chipStates[i] || 'hot'; c.flipT = 0; });
       resetRecoil();
       const rx = ckptRespawnX(k);
       for (const r of rings) {   // v0.4.10: bits whose original place is at or ahead of the respawn point go back there
@@ -2535,7 +2541,7 @@
         if (ox >= rx) { r.x = ox; if (r.origY !== undefined) r.y = r.origY; r.collected = false; }
       }
       if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0;
-      zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false;
+      zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false; zip.lift = null;
       cancelBounce();
       player.x = rx; player.y = groundYAt(rx) - player.height; player.velX = 0; player.velY = 0; camLift = 0;
       player.onGround = true; player.facing = 1; player.glowTimer = 0; player.hurtTimer = 0; player.invulnTimer = CKPT_INVULN; prevOnGround = true;
@@ -2706,7 +2712,7 @@
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0; resetRecoil(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
-      hills = []; extraExclusionZones = []; tunnels = []; zipLines = []; folderFinishDone = false; patchThinInfo = null; portFixInfo = null; cancelBounce(); zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false; camLift = 0;
+      hills = []; extraExclusionZones = []; tunnels = []; zipLines = []; folderFinishDone = false; patchThinInfo = null; portFixInfo = null; cancelBounce(); zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false; zip.lift = null; camLift = 0;
       fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] }; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
@@ -3399,7 +3405,7 @@
     const ZIP_PLAT_W = 160, ZIP_STEP_W = 120, ZIP_STEP_GAP = 80, ZIP_LAND_CLEAR = 400;
     const ZIP_PER_FOLDER = 2, ZIP_DRAW_W = 81, ZIP_DRAW_H = 130;
     let zipLines = [];
-    const zip = { active: false, idx: -1, cool: 0, justGrabbed: false };
+    const zip = { active: false, idx: -1, cool: 0, justGrabbed: false, lift: null };
 
     function inTunnelSpan(a, b, pad) {
       const p = pad || 0;
@@ -3541,7 +3547,7 @@
       if (!inFolders() || zipLines.length) return;
       const len = curFolder().len, gy = world.groundY;
       const ckptAvoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
-      const preW = ZIP_PLAT_W + ZIP_STEP_GAP + ZIP_STEP_W;
+      const preW = 240;
       const slots = [[1800, len * 0.48], [len * 0.50, len - 300]];
       for (let i = 0; i < ZIP_PER_FOLDER; i++) {
         const zLen = ZIP_MIN_LEN + Math.floor(fanHash(fanSeed ^ (i * 197 + 23), 401) * (ZIP_MAX_LEN - ZIP_MIN_LEN + 1));
@@ -3568,8 +3574,6 @@
         const x1 = x0 + zLen, y0 = gy - ZIP_Y0, y1 = gy - ZIP_Y1;
         const z = { x0, x1, y0, y1, len: zLen, spanA: x0 - preW, spanB: x1 + ZIP_LAND_CLEAR };
         zipLines.push(z);
-        platforms.push({ x: x0 - preW, w: ZIP_STEP_W, top: platTop(1), step: 1, role: 'single', group: null, rings: [], zip: true });
-        platforms.push({ x: x0 - ZIP_PLAT_W, w: ZIP_PLAT_W, top: platTop(2), step: 2, role: 'single', group: null, rings: [], zip: true });
         for (let b = 0; b < 8; b++) {
           const bx = x0 + 50 + (zLen - 100) * b / 7;
           const by = zipCableY(z, bx) + 50 - RING_SIZE / 2;
@@ -3579,7 +3583,7 @@
       zipLines.sort((a, b) => a.x0 - b.x0);
     }
     function releaseZip(velY) {
-      zip.active = false; zip.idx = -1; zip.cool = ZIP_COOL; zip.justGrabbed = false;
+      zip.active = false; zip.idx = -1; zip.cool = ZIP_COOL; zip.justGrabbed = false; zip.lift = null;
       player.velX = RUN_SPEED; player.velY = velY; player.onGround = false; player.facing = 1;
     }
     function updateZipRide() {
@@ -3603,8 +3607,39 @@
         zip.justGrabbed = false;
       }
     }
+    function inZipApproach(a, b) {
+      for (let i = 0; i < zipLines.length; i++) {
+        const z = zipLines[i];
+        if (a < z.x0 + 100 && b > z.x0 - 240) return true;
+      }
+      return false;
+    }
+    function updateZipLift() {
+      const lf = zip.lift;
+      if (!lf) return;
+      const z = zipLines[lf.idx];
+      if (!z) { zip.lift = null; return; }
+      keys.jumpPressed = false; keys.buyPressed = false; keys.attackPressed = false;
+      lf.t++;
+      const u = Math.min(1, lf.t / 12);
+      const e = u * u * (3 - 2 * u);
+      const tx = z.x0 + 24;
+      const ty = zipCableY(z, tx) + 90;
+      const cx = lf.sx + (tx - lf.sx) * e;
+      const feet = lf.sy + (ty - lf.sy) * e;
+      player.x = cx - player.width / 2;
+      player.y = feet - player.height;
+      player.velX = 0; player.velY = 0; player.onGround = false; player.facing = 1;
+      if (lf.t >= 12) {
+        zip.active = true; zip.idx = lf.idx; zip.justGrabbed = true; zip.lift = null;
+        player.velX = ZIP_SPEED; player.velY = 0; player.facing = 1; player.onGround = false;
+        player.y = ty - player.height;
+        pingJumpUsed = false; ramJumpActive = false; fanFlight = false;
+        SFX.jump();
+      }
+    }
     function checkZipGrab() {
-      if (zip.active) return;
+      if (zip.active || zip.lift) return;
       if (zip.cool > 0) { zip.cool--; return; }
       if (player.onGround || slide.active || deathState.active || wipe || !zipLines.length) return;
       const cx = player.x + player.width / 2;
@@ -3621,6 +3656,22 @@
             SFX.jump();
             return;
           }
+        }
+      }
+    }
+    function checkZipAutoGrab() {
+      if (!inFolders() || !zipLines.length || zip.active || zip.lift || zip.cool > 0) return;
+      if (!player.onGround || player.velX <= 1 || slide.active || bounce.active || recoil.active || wipe || deathState.active) return;
+      const cx = player.x + player.width / 2;
+      const feet = player.y + player.height;
+      if (Math.abs(feet - groundYAt(cx)) > 2) return;
+      for (let i = 0; i < zipLines.length; i++) {
+        const z = zipLines[i];
+        if (cx >= z.x0 - 10 && cx <= z.x0 + 60) {
+          zip.lift = { idx: i, t: 0, sx: cx, sy: feet };
+          player.onGround = false; player.velX = 0; player.velY = 0; player.facing = 1;
+          keys.jumpPressed = false; keys.buyPressed = false; keys.attackPressed = false;
+          return;
         }
       }
     }
@@ -4245,6 +4296,7 @@
         const zipHazardCuts = (botY, topY) => {
           const cuts = [];
           for (const z of zipLines) {
+            cuts.push([z.x0 - 240, z.x0 + 100]);
             cuts.push([z.x1, z.x1 + ZIP_LAND_CLEAR]);
             const cyMin = Math.min(z.y0, z.y1), cyMax = Math.max(z.y0, z.y1);
             if (botY >= cyMin - 60 && topY <= cyMax + 90 + 60) cuts.push([z.x0 - 60, z.x1 + 60]);
@@ -4311,8 +4363,9 @@
       }
       // v0.4.9 Pass 2: no viruses within 60 of any zip ride path or in any zip landing zone (400 plain floor after x1)
       if (zipLines.length) {
-        const inZipHazard = (a, b, topY, botY) => {
+        const inZipHazard = (a, b, topY, botY, isGround) => {
           for (const z of zipLines) {
+            if (isGround && a < z.x0 + 100 && b > z.x0 - 240) return true;
             if (a < z.x1 + ZIP_LAND_CLEAR && b > z.x1) return true;
             if (a < z.x1 + 60 && b > z.x0 - 60) {
               const sx0 = Math.max(z.x0, a), sx1 = Math.min(z.x1, b);
@@ -4328,7 +4381,7 @@
             const [a, b] = groundVirusRange(k, e);
             const topY = k === 'spy' ? e.baseY - e.height : e.y;
             const botY = k === 'spy' ? e.baseY : e.y + e.height;
-            if (inZipHazard(a, b, topY, botY)) { arr.splice(arr.indexOf(e), 1); sweepStats.virusRemoved++; }
+            if (inZipHazard(a, b, topY, botY, true)) { arr.splice(arr.indexOf(e), 1); sweepStats.virusRemoved++; }
           }
         }
         for (const f of flyers.slice()) {
@@ -4340,6 +4393,7 @@
     }
 
     function generateWorld() {
+      if (tutorialActive) return;
       const viewRight = inFolders() ? 1e11 : camera.x + VIEW_W + (camera.x > 0 ? ENDLESS_AHEAD_RUN : ENDLESS_AHEAD);    // round 19: a folder is generated whole, up to its boss arena. v0.4.4: Endless ENDLESS_AHEAD (1300, was 800) ahead so a save point can be placed past the view with its +-600 file window already built before it is on screen
       const L = LV();
       // v0.4.4: generation starting over on empty ground (a fresh world) also starts the stair bookkeeping over
@@ -4506,7 +4560,7 @@
         // Gap with ring arc (v0.4.4: never under a stair step; a gap rolled there is owed and made after the next segment past the stair,
         //   so the number of gaps per folder stays as before)
         let gapNow = Math.random() < L.gapChance;
-        const hillBlocksGap = inFolders() && (inHillSpan(segX + segW, segX + segW + L.maxGap, HILL_RAMP_PAD) || inTunnelSpan(segX + segW, segX + segW + L.maxGap, 0) || inZipLanding(segX + segW, segX + segW + L.maxGap, 0));
+        const hillBlocksGap = inFolders() && (inHillSpan(segX + segW, segX + segW + L.maxGap, HILL_RAMP_PAD) || inTunnelSpan(segX + segW, segX + segW + L.maxGap, 0) || inZipLanding(segX + segW, segX + segW + L.maxGap, 0) || inZipApproach(segX + segW, segX + segW + L.maxGap));
         if (platShadowEnd + PLAT_EDGE > segX + segW || hillBlocksGap || (fanReserved.length > 0 && fanReserved.some(fn => segX + segW + L.maxGap >= fn.spanA && segX + segW <= fn.spanB))) { if (gapNow && !hillBlocksGap) gapOwed++; gapNow = false; }
         else if (!gapNow && gapOwed > 0) { gapOwed--; gapNow = true; }
         if (gapNow) {
@@ -4952,11 +5006,15 @@
       for (let i = 0; i < chips.length; i++) if (chips[i].state === 'missed') m++;
       return m;
     }
+    function lockedCorruptionFloor() {
+      return Math.min(CORRUPT_FULL, 40 * missedChipsCount());
+    }
     function currentSkipPenalty(isWormHalf) {
-      const base = perk('corruptSkip', CORRUPT_SKIP) + 5 * missedChipsCount();
+      const base = perk('corruptSkip', CORRUPT_SKIP);
       return isWormHalf ? base / 2 : base;
     }
-    function chipSpotOk(sx) {
+    function chipSpotOk(sx, runUp) {
+      const ru = runUp == null ? 360 : runUp;
       const a = sx, b = sx + CHIP_TOTAL_W;
       if (!plainFloorOk(a, b)) return false;
       if (inHillSpan(a, b, 0)) return false;
@@ -4968,8 +5026,14 @@
       if (corrupts.some(c => ckptGap(a, b, c.x, c.x + c.w) < 60)) return false;
       if (terminals.some(t => !t.plat && ckptGap(a, b, t.x, t.x + t.w) < 20)) return false;
       if (checkpoints.some(k => ckptGap(a, b, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < 160)) return false;
-      if (cfiles.some(f => !f.plat && ckptGap(sx, sx + CHIP_SWITCH_W, f.x, f.x) < 53)) return false;
+      if (cfiles.some(f => !f.plat && ckptGap(sx - 50, sx + 150, f.x, f.x) < 53)) return false;
       if (chips.some(o => ckptGap(a, b, o.sx, o.sx + CHIP_TOTAL_W) < CHIP_MIN_SPACE)) return false;
+      if (ru > 0) {
+        if (!plainFloorOk(sx - ru, sx)) return false;
+        if (inHillSpan(sx - ru, sx, 0)) return false;
+        if (inTunnelSpan(sx - ru, sx, 0)) return false;
+        if (corrupts.some(c => c.x < sx && c.x + c.w > sx - ru)) return false;
+      }
       return true;
     }
     function placeFolderChips() {
@@ -4980,28 +5044,34 @@
       const target = CHIP_COUNTS[fi];
       const lo = Math.max(1800, Math.ceil(ckptSafeEnd() / 20) * 20);
       const hi = arenaX - 600 - CHIP_TOTAL_W;
-      chipPlaceInfo = { folder: folderIdx, target, placed: 0 };
+      chipPlaceInfo = { folder: folderIdx, target, placed: 0, relaxed: [] };
       if (hi <= lo) return;
       const bandW = (hi - lo) / target;
+      const tiers = [360, 240, 0];
       for (let i = 0; i < target; i++) {
         const bLo = Math.ceil((lo + i * bandW) / 20) * 20;
         const bHi = Math.floor((lo + (i + 1) * bandW) / 20) * 20;
         const center = lo + (i + 0.5) * bandW;
-        let best = -1, bestD = Infinity;
-        for (let x = bLo; x <= bHi; x += 20) {
-          if (!chipSpotOk(x)) continue;
-          const d = Math.abs(x - center);
-          if (d < bestD) { bestD = d; best = x; }
-        }
-        if (best < 0) {
-          for (let x = lo; x <= hi; x += 20) {
-            if (!chipSpotOk(x)) continue;
+        let best = -1, usedRunUp = 360;
+        for (let ti = 0; ti < tiers.length && best < 0; ti++) {
+          const ru = tiers[ti];
+          let bestD = Infinity;
+          for (let x = bLo; x <= bHi; x += 20) {
+            if (!chipSpotOk(x, ru)) continue;
             const d = Math.abs(x - center);
-            if (d < bestD) { bestD = d; best = x; }
+            if (d < bestD) { bestD = d; best = x; usedRunUp = ru; }
+          }
+          if (best < 0) {
+            for (let x = lo; x <= hi; x += 20) {
+              if (!chipSpotOk(x, ru)) continue;
+              const d = Math.abs(x - center);
+              if (d < bestD) { bestD = d; best = x; usedRunUp = ru; }
+            }
           }
         }
         if (best >= 0) {
-          chips.push({ sx: best, cx: best + CHIP_SWITCH_W + CHIP_GAP, state: 'hot', flipT: 0 });
+          chips.push({ sx: best, cx: best + CHIP_SWITCH_W + CHIP_GAP, state: 'hot', flipT: 0, runUp: usedRunUp });
+          if (usedRunUp < 360) chipPlaceInfo.relaxed.push({ sx: best, runUp: usedRunUp });
         }
       }
       chips.sort((a, b) => a.sx - b.sx);
@@ -5011,26 +5081,34 @@
       if (!inFolders() || !chips.length) return;
       const gy = world.groundY;
       const feet = player.y + player.height;
-      const slidingOnBase = slide.active && !deathState.active && !zip.active && !bounce.active && !recoil.active && Math.abs(feet - gy) <= 2;
+      const slidingOnBase = slide.active && !deathState.active && !zip.active && !zip.lift && !bounce.active && !recoil.active && Math.abs(feet - gy) <= 2;
       for (let i = 0; i < chips.length; i++) {
         const ch = chips[i];
         if (ch.flipT > 0) ch.flipT--;
         if (ch.state !== 'hot') continue;
-        // Check switch FIRST in the same frame
-        if (slidingOnBase && player.x + player.width > ch.sx && player.x < ch.sx + CHIP_SWITCH_W) {
+        // Check 2x switch (200 wide, centred on ch.sx + 50 -> [ch.sx - 50, ch.sx + 150]) FIRST in the same frame
+        if (slidingOnBase && player.x + player.width > ch.sx - 50 && player.x < ch.sx + 150) {
           ch.state = 'cooled';
           ch.flipT = 4;
+          ringCount += 40;
+          bitsTotal += 40;
+          ringPopTimer = 15;
           score += 100;
           addCorruption(-10);
           SFX.powerup();
-          scorePopups.push({ x: ch.cx + CHIP_W / 2, y: gy - 46, text: 'CHIP COOLED', timer: 55, dy: -1, color: '#2ee59d' });
+          scorePopups.push({ x: ch.cx + CHIP_W / 2, y: gy - 46, text: 'CHIP COOLED +40 BITS', timer: 55, dy: -1, color: '#2ee59d' });
           continue;
         }
         // Missed if left edge reaches or passes chip right edge, or boss arena entered
         if (player.x >= ch.cx + CHIP_W || arenaLocked) {
           ch.state = 'missed';
-          const skipVal = currentSkipPenalty(false);
-          scorePopups.push({ x: ch.cx + CHIP_W / 2, y: gy - 46, text: 'CHIP OVERHEATED \u00b7 SKIP +' + skipVal + '%', timer: 65, dy: -1, color: '#ff9436' });
+          const corrBefore = corruption;
+          addCorruption(40);
+          const gained = Math.round(corruption - corrBefore);
+          const popText = corrBefore >= CORRUPT_FULL
+            ? 'CHIP OVERHEATED (MAX)'
+            : (corrBefore + 40 > CORRUPT_FULL ? 'CHIP OVERHEATED +' + gained + '% (MAX)' : 'CHIP OVERHEATED +40% LOCKED');
+          scorePopups.push({ x: ch.cx + CHIP_W / 2, y: gy - 46, text: popText, timer: 65, dy: -1, color: '#ff9436' });
           SFX.streakLost();
         }
       }
@@ -5044,17 +5122,18 @@
       ctx.imageSmoothingEnabled = false;
       for (let i = 0; i < chips.length; i++) {
         const ch = chips[i];
-        if (ch.sx + CHIP_TOTAL_W < camera.x - 40 || ch.sx > camera.x + VIEW_W + 40) continue;
+        if (ch.sx + CHIP_TOTAL_W < camera.x - 360 || ch.sx - 340 > camera.x + VIEW_W + 40) continue;
         const cooled = ch.state === 'cooled';
+        const hot = ch.state === 'hot';
         const cy = gy + 28;
         const traceX = ch.sx + 50, traceY = cy + 35;
         // 1. Connecting trace under the floor
         ctx.save();
         ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
         ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.moveTo(traceX, gy + 10); ctx.lineTo(traceX, traceY); ctx.lineTo(ch.cx, traceY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(traceX, gy + 16); ctx.lineTo(traceX, traceY); ctx.lineTo(ch.cx, traceY); ctx.stroke();
         ctx.strokeStyle = cooled ? '#5cf2ff' : '#ff9a3c'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(traceX, gy + 10); ctx.lineTo(traceX, traceY); ctx.lineTo(ch.cx, traceY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(traceX, gy + 16); ctx.lineTo(traceX, traceY); ctx.lineTo(ch.cx, traceY); ctx.stroke();
         ctx.restore();
         if (ready) {
           // 2. Glow clipped to floor below running surface
@@ -5065,9 +5144,9 @@
           ctx.restore();
           // 3. Chip body
           ctx.drawImage(im, cooled ? 128 : 0, 0, 120, 70, ch.cx, cy, 120, 70);
-          // 4. Switch panel (row 10 is floor surface -> y = gy - 10)
+          // 4. Switch panel at 2x (200x40, nearest neighbour), centred on ch.sx + 50, surface row on gy -> y = gy - 20
           const swSrcX = !cooled ? 0 : (ch.flipT > 0 ? 108 : 216);
-          ctx.drawImage(im, swSrcX, 100, 100, 20, ch.sx, gy - 10, 100, 20);
+          ctx.drawImage(im, swSrcX, 100, 100, 20, ch.sx - 50, gy - 20, 200, 40);
           // 5. Shimmer (hot or missed) or steam (cooled)
           if (!cooled) {
             ctx.drawImage(im, 324, 100, 110, 46, ch.cx + 5, gy - 46, 110, 46);
@@ -5075,10 +5154,50 @@
             ctx.drawImage(im, 444, 100, 16, 30, ch.cx + 52, gy - 30, 16, 30);
           }
         }
+        // 6. v0.4.12 hot markers: pulsing downward chevron + SLIDE label + 3 approach chevrons >>
+        if (hot) {
+          ctx.save();
+          const tNow = skyMs * 0.006;
+          const bob = Math.sin(tNow) * 3;                    // 6-unit total bob
+          const chevBaseY = gy - 100 + bob;                  // 90..110 above floor
+          const swMid = ch.sx + 50;
+          const pulse = 0.72 + 0.28 * Math.sin(tNow * 1.4);
+          // SLIDE label above chevron
+          ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillStyle = 'rgba(13,17,23,0.82)';
+          ctx.fillRect(swMid - 28, chevBaseY - 24, 56, 18);
+          ctx.fillStyle = '#ffd84d';
+          ctx.fillText('SLIDE', swMid, chevBaseY - 8);
+          // Downward chevron 28 wide, 18 tall in #ff9436
+          ctx.globalAlpha = pulse;
+          ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(swMid - 14, chevBaseY); ctx.lineTo(swMid, chevBaseY + 18); ctx.lineTo(swMid + 14, chevBaseY); ctx.stroke();
+          ctx.strokeStyle = '#ff9436'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.moveTo(swMid - 14, chevBaseY); ctx.lineTo(swMid, chevBaseY + 18); ctx.lineTo(swMid + 14, chevBaseY); ctx.stroke();
+          // Three approach chevrons >> on floor at 300, 200, 100 before ch.sx, pulsing in sequence
+          const phase = (skyMs / 240) % 3;
+          const offs = [300, 200, 100];
+          for (let ai = 0; ai < 3; ai++) {
+            const ax = ch.sx - offs[ai];
+            const dist = Math.min(Math.abs(phase - ai), 3 - Math.abs(phase - ai));
+            const aAlpha = Math.max(0.32, 1 - dist * 0.55);
+            ctx.globalAlpha = aAlpha;
+            ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(ax - 12, gy - 16); ctx.lineTo(ax - 2, gy - 9); ctx.lineTo(ax - 12, gy - 2);
+            ctx.moveTo(ax + 2, gy - 16); ctx.lineTo(ax + 12, gy - 9); ctx.lineTo(ax + 2, gy - 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#ff9436'; ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(ax - 12, gy - 16); ctx.lineTo(ax - 2, gy - 9); ctx.lineTo(ax - 12, gy - 2);
+            ctx.moveTo(ax + 2, gy - 16); ctx.lineTo(ax + 12, gy - 9); ctx.lineTo(ax + 2, gy - 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
-
 
     function cleanupWorld() {
       // v0.4.2 B3: nothing of the current folder / Endless run is deleted behind the camera any more (was camera.x - 600), so going back
@@ -5627,7 +5746,7 @@
     // The one place an enemy touching the maid is resolved (side or top, any virus type). Returns true if she died.
     // Grace window: contact is ignored. FIREWALL up: the enemy is destroyed with its normal kill effects and the shield breaks.
     function enemyContact(kind, arr, i) {
-      if (deathState.active || player.invulnTimer > 0) return false;
+      if (deathState.active || player.invulnTimer > 0 || zip.lift) return false;
       if (shieldActive > 0) {
         const e = arr[i];
         shatterEnemy(e, kind, PU_INFO.shield.col);                       // sparks, shards, +100 popup, impact sound
@@ -5637,17 +5756,20 @@
         breakFirewall();
         return false;
       }
+      if (tutorialActive) { player.invulnTimer = 60; SFX.hit(); return false; }
       die();
       return true;
     }
     // die('pit') = fell out of the world: neither FIREWALL nor the grace window helps. Any other caller still respects both.
     function die(cause) {
       resetRecoil();
+      zip.lift = null;
       if (deathState.active) return;
       if (cause !== 'pit') {
         if (player.invulnTimer > 0) return;
         if (shieldActive > 0) { breakFirewall(); return; }
       }
+      if (tutorialActive) { player.invulnTimer = 60; SFX.hit(); return; }
       SFX.death();
       cancelBounce();
       endWipe();                                                                    // v0.4.2 A3: a fatal hit ends Mara-Jade's wipe (the repair itself carries on)
@@ -5828,10 +5950,15 @@
       if (!full) { ctx.textAlign = 'right'; ctx.fillStyle = f > 0.5 ? '#ff7ad9' : '#9fb4c8'; ctx.fillText(Math.round(corruption) + '%', x + w - 6, y + 3); }
       const bx = x + 6, by = y + 14, bw = w - 12, bh = 6;
       ctx.fillStyle = '#1a2230'; ctx.fillRect(bx, by, bw, bh);
+      const lockedFloor = lockedCorruptionFloor();
+      const lf = Math.min(1, lockedFloor / CORRUPT_FULL);
       if (f > 0) {
         const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
         g.addColorStop(0, '#2ee59d'); g.addColorStop(0.5, '#ffd166'); g.addColorStop(1, '#ff2b5c');
         ctx.fillStyle = g; ctx.fillRect(bx, by, bw * f, bh);
+      }
+      if (lf > 0) {
+        ctx.fillStyle = '#ff9436'; ctx.fillRect(bx, by, bw * Math.min(f, lf), bh);
       }
       ctx.fillStyle = 'rgba(13,17,23,0.9)';
       for (let i = 1; i < 5; i++) ctx.fillRect(bx + bw * i / 5 - 0.5, by, 1, bh);       // 20 % ticks = one skipped virus each
@@ -5843,7 +5970,7 @@
         ctx.strokeStyle = '#ff9436'; ctx.lineWidth = 1.2; ctx.strokeRect(x, hy, w, hh);
         ctx.font = 'bold 9px monospace'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
         ctx.fillStyle = '#ff9436';
-        ctx.fillText('HOT ' + mHot + ' · SKIP +' + currentSkipPenalty(false) + '%', x + w / 2, hy + 3);
+        ctx.fillText('HOT ' + mHot + ' · ' + lockedFloor + '% LOCKED', x + w / 2, hy + 3);
       }
       ctx.restore();
     }
@@ -5938,7 +6065,9 @@
       // --- Zip line ride vs normal movement ---
       let standSeg = null;
       if (!recoil.active && recoil.cool > 0) recoil.cool--;
-      if (zip.active) {
+      if (zip.lift) {
+        updateZipLift();
+      } else if (zip.active) {
         updateZipRide();
       } else if (recoil.active) {
         stepRecoil();
@@ -6061,6 +6190,7 @@
       if (tunnels.length) resolveTunnels(prevX047);        // v0.4.9 Pass 2: slide tunnels (roof standable, faces solid, underside passable)
       if (player.onGround) { pingJumpUsed = false; ramJumpActive = false; fanFlight = false; } // D4 + v0.4.8
       checkZipGrab();                                      // v0.4.9 Pass 2: auto-grab zip cable in air
+      if (!zip.active && !zip.lift) checkZipAutoGrab();
       } // end !zip.active
       for (const f of fans) if (f.activeT > 0) f.activeT--;
       if (standSeg && fans.length) {
@@ -6075,6 +6205,7 @@
       }
       updateTrackFeatures(standSeg);
       updateChips();
+      if (tutorialActive) updateTutorial();
 
       // --- Streak: reset on landing ---
       // v0.4.2 B2 (Master 2026-12-16): the landing notice (broken heart + "xN lost!") and its streakLost sound are gone; he read the heart as
@@ -6783,7 +6914,8 @@
     // ============================================================
     function addCorruption(d) {
       const before = corruption;
-      corruption = Math.max(0, Math.min(CORRUPT_FULL, corruption + d));
+      const floor = lockedCorruptionFloor();
+      corruption = Math.max(floor, Math.min(CORRUPT_FULL, corruption + d));
       if (d > 0) {
         corruptFlash = 18;
         if (before < CORRUPT_FULL && corruption >= CORRUPT_FULL) {
@@ -6816,12 +6948,14 @@
         }
       } else {
         corruptDrain = 0;
-        if (corruption > 0) corruption = Math.max(0, corruption - CORRUPT_DECAY_PER_S / 60);
+        const floor = lockedCorruptionFloor();
+        if (corruption > floor) corruption = Math.max(floor, corruption - CORRUPT_DECAY_PER_S / 60);
       }
     }
 
     // Restart the current run (R key / Restart button)
     function restartRun() {
+      if (tutorialActive) { startTutorial(tutorialOrigin); return; }
       releaseAllKeys();
       if (pauseMenuOpen) closePauseMenu();              // v0.4.2
       closeGameOverChoices();
@@ -6868,6 +7002,7 @@
       if (!(carry && carry === folderEntry)) perkFolderBonus();   // v0.4.3 N8 Nigel (red): +5 on a fresh entry; Retry replays folderEntry, which already holds it
       folderEntry = takeCarry();
       folderStats = { frames: 0, bits0: bitsTotal, score0: score, squashed: 0, skipped: 0, corrPeak: 0 };
+      if (tutorialActive) { buildTutorial(); return; }
       folderCard = FOLDER_CARD;
       lastGenX = 0;
       generateWorld();
@@ -7216,7 +7351,7 @@
     document.addEventListener('keydown', function folderOverlayKeys(e) {
       if (!folderOverlayOpen || isTyping(e)) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if ((e.key === 'Enter' || isSpaceKey(e)) && !e.repeat) continueFromFolderOverlay();
+      if ((e.key === 'Enter' || isSpaceKey(e) || isXKey(e)) && !e.repeat) continueFromFolderOverlay();
     }, true);
     document.addEventListener('keyup', function folderOverlayKeyUp(e) { if (folderOverlayOpen) { e.stopPropagation(); } }, true);
 
@@ -7246,7 +7381,7 @@
     }
     const pcbR = pcbRng(0x5eed21);
     function pcbSmooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
-    function folderGoalX() { return arenaX > 0 ? arenaX + VIEW_W * 0.30 : curFolder().len; }
+    function folderGoalX() { return tutorialActive ? 22800 : (arenaX > 0 ? arenaX + VIEW_W * 0.30 : curFolder().len); }
     function folderProgAt(x) { return Math.max(0, Math.min(1, Math.round((x - SPAWN_X) / (folderGoalX() - SPAWN_X) * 1e9) / 1e9)); }   // v0.4.2: rounded to 1e-9 so a float error at exactly 45 % cannot tint the board (seen as 3e-32 red)
     // 0 = green board, 1 = red board, for the floor at world x. Endless stays green; the boss arena is fully red.
     function pcbRedAt(x) {
@@ -7642,8 +7777,20 @@
           ctx.fillStyle = '#c8ffff'; ctx.beginPath(); ctx.arc(px, topY + 8, 2.5, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         };
-        drawPost(z.x0, z.y0 - 8, platTop(2));
+        drawPost(z.x0, z.y0 - 8, gy);
         drawPost(z.x1, z.y1 - 8, gy);
+        // v0.4.12: auto-grab floor markers at x0 - 120 and x0 - 60 + short cyan post light
+        ctx.save();
+        const zPulse = 0.65 + 0.35 * Math.sin(skyMs * 0.008);
+        ctx.fillStyle = 'rgba(56, 217, 255, ' + zPulse.toFixed(2) + ')';
+        ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('>>', z.x0 - 120, gy - 4);
+        ctx.fillText('>>', z.x0 - 60, gy - 4);
+        ctx.fillStyle = 'rgba(0, 220, 255, ' + (0.28 * zPulse).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(z.x0, gy - 12, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#7df9ff'; ctx.fillRect(z.x0 - 5, gy - 20, 10, 16);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(z.x0 - 2, gy - 17, 4, 10);
+        ctx.restore();
         ctx.save();
         ctx.strokeStyle = 'rgba(0, 220, 255, 0.30)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(z.x0, z.y0); ctx.lineTo(z.x1, z.y1); ctx.stroke();
@@ -7900,7 +8047,7 @@
       ctx.strokeStyle = f.col; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
       drawFolderIcon(x + 6, y + 4, 18, 14, f.col, false);
       ctx.fillStyle = f.col; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left';
-      ctx.fillText(f.name.toUpperCase() + ' ' + (folderIdx + 1) + '/' + FOLDERS.length, x + 30, y + h / 2 + 1);
+      ctx.fillText(tutorialActive ? 'TUTORIAL' : (f.name.toUpperCase() + ' ' + (folderIdx + 1) + '/' + FOLDERS.length), x + 30, y + h / 2 + 1);
       const bx = x + 176, bw = w - 204, by = y + 7, bh = 8;
       const prog = arenaLocked ? 1 : folderProgAt(player.x);   // round 21: shared with the board's red gradient
       ctx.fillStyle = '#1d2430'; ctx.fillRect(bx, by, bw, bh);
@@ -7940,20 +8087,22 @@
     const MODE_BTN_W = 205, MODE_BTN_GAP = 20, TITLE_GRID_GAP = MODE_BTN_GAP;
     function titleGridRects() {
       const x0 = (MENU_W - (MODE_BTN_W * 2 + TITLE_GRID_GAP)) / 2, y1 = TITLE_START_Y + TITLE_BTN_H + TITLE_GRID_GAP, x1 = x0 + MODE_BTN_W + TITLE_GRID_GAP;
-      return [{ i: 0, m: 'folders', x: x0, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'FOLDERS', sub: '5 folders \u00b7 5 bosses', col: '#00d4ff' },
-              { i: 1, m: 'endless', x: x1, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'ENDLESS', sub: 'the classic run', col: '#ffb347' },
-              { i: 2, m: 'scores',  x: x0, y: y1, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'HIGH SCORES', sub: 'top runs', col: '#ff3366' },
-              { i: 3, m: 'intro',   x: x1, y: y1, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'PLAY INTRO', sub: '[I] story intro', col: '#2ee59d' }];
+      const bw = 150, bg = 12, bx0 = (MENU_W - (bw * 3 + bg * 2)) / 2;
+      return [{ i: 0, m: 'folders',  x: x0, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'FOLDERS', sub: '5 folders \u00b7 5 bosses', col: '#00d4ff' },
+              { i: 1, m: 'endless',  x: x1, y: TITLE_START_Y, w: MODE_BTN_W, h: TITLE_BTN_H, label: 'ENDLESS', sub: 'the classic run', col: '#ffb347' },
+              { i: 2, m: 'scores',   x: bx0, y: y1, w: bw, h: TITLE_BTN_H, label: 'HIGH SCORES', sub: 'top runs', col: '#ff3366' },
+              { i: 3, m: 'intro',    x: bx0 + bw + bg, y: y1, w: bw, h: TITLE_BTN_H, label: 'PLAY INTRO', sub: '[I] story intro', col: '#2ee59d' },
+              { i: 4, m: 'tutorial', x: bx0 + (bw + bg) * 2, y: y1, w: bw, h: TITLE_BTN_H, label: 'TUTORIAL', sub: 'learn to play', col: '#a78bfa' }];
     }
     function modeBtnRects() { return titleGridRects().slice(0, 2); }
     function titleModeHit(mx, my) { for (const r of modeBtnRects()) if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return r.m; return null; }
     function titleGridHit(mx, my) { for (const r of titleGridRects()) if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return r.i; return -1; }
-    // keyboard focus as a grid index 0..3: the top row follows the chosen mode (titleMode), the bottom row is titleFocus 1 / 2
-    function titleFocusIdx() { return titleFocus === 1 ? 2 : titleFocus === 2 ? 3 : (titleMode === 'endless' ? 1 : 0); }
+    // keyboard focus as a grid index 0..4: top row = 0/1 (titleMode), bottom row = 2/3/4 (titleFocus 1/2/3)
+    function titleFocusIdx() { return titleFocus === 1 ? 2 : titleFocus === 2 ? 3 : titleFocus === 3 ? 4 : (titleMode === 'endless' ? 1 : 0); }
     function setTitleFocusIdx(i) {
-      i = ((i % 4) + 4) % 4;
+      i = ((i % 5) + 5) % 5;
       if (i < 2) { titleFocus = 0; setTitleMode(i === 1 ? 'endless' : 'folders'); }
-      else titleFocus = i === 2 ? 1 : 2;
+      else titleFocus = i - 1;
     }
     function drawTitleGridButton(r) {
       const on = titleFocusIdx() === r.i;
@@ -7961,14 +8110,16 @@
       if (on) { ctx.globalAlpha = 0.16; ctx.fillStyle = r.col; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.globalAlpha = 1; }
       ctx.strokeStyle = r.col; ctx.lineWidth = on ? 3 : 1.5; ctx.globalAlpha = on ? 1 : 0.55; ctx.strokeRect(r.x, r.y, r.w, r.h);
       ctx.fillStyle = r.col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = 'bold 20px monospace'; ctx.fillText((on ? '\u25B6 ' : '') + r.label, r.x + r.w / 2, r.y + 19);
+      const lbl = (on ? '\u25B6 ' : '') + r.label;
+      ctx.font = r.w <= 160 ? 'bold 16px monospace' : 'bold 20px monospace';
+      ctx.fillText(lbl, r.x + r.w / 2, r.y + 19);
       ctx.font = '11px monospace'; ctx.fillStyle = on ? '#c8d3e0' : '#667788'; ctx.fillText(r.sub, r.x + r.w / 2, r.y + 38);
       ctx.globalAlpha = 1;
     }
     function drawModeButtons() {
       for (const r of titleGridRects()) drawTitleGridButton(r);
       ctx.font = '11px monospace'; ctx.fillStyle = '#667788'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose \u00b7 ENTER start', MENU_W / 2, TITLE_START_Y - 10);   // v0.4.4: matches the 2x2 grid controls
+      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose \u00b7 ENTER / SPACE / X start', MENU_W / 2, TITLE_START_Y - 10);
     }
 
     // --- Add powerup updates into the update() function ---
@@ -8223,6 +8374,7 @@
       if (gameState === 'select') {
         ctx.save(); ctx.translate(0, MENU_OY); ctx.scale(MENU_S, MENU_S);
         drawSelectScreen();
+        if (tutorialOfferOpen) drawTutorialOffer();
         ctx.restore();
         return;
       }
@@ -8556,10 +8708,12 @@
         if (!wipe && frame === 'cast2' && castState.timer > CAST_TOTAL - CAST_WINDUP - 3) {   // tiny forward lunge on release (v0.4.2: not while wiping)
           drawSprite(ctx, mKey, mRect, sx + (player.facing < 0 ? -4 : 4), sy, MAID_W, MAID_H, player.facing < 0);
           if (shieldActive > 0) drawFirewallBubble(true);
-        } else if (zip.active && zipLines[zip.idx]) {                                // v0.4.9 Pass 2: hang each maid from her own zip grip point
+        } else if ((zip.active && zipLines[zip.idx]) || (zip.lift && zipLines[zip.lift.idx])) {  // v0.4.9 / v0.4.12: hang during ride and auto-lift
           ctx.save();
           if (player.invulnTimer > 0 && ((player.invulnTimer >> 2) & 1)) ctx.globalAlpha = 0.35;
-          const z = zipLines[zip.idx], zcx = player.x + player.width / 2, zcy = zipCableY(z, zcx);
+          const z = zip.lift ? zipLines[zip.lift.idx] : zipLines[zip.idx];
+          const zcx = player.x + player.width / 2;
+          const zcy = zip.lift ? (player.y + player.height - 90) : zipCableY(z, zcx);
           const id = curMaid().id, zKey = 'zip_' + id, zIm = IMG[zKey];
           if (zIm && zIm.complete && zIm.naturalWidth) {
             const zp = ZIP_POINTS[id] || ZIP_POINTS.mara;
@@ -8724,6 +8878,7 @@
       drawCorruptionMeter();
       drawUsbHud();
       drawFolderHud();                                    // round 19
+      if (tutorialActive) drawTutorialOverlay();
       { const bb = document.querySelector('#touchControls [data-k="buy"]');
         if (bb) { const want = nearTerminal && !nearTerminal.used && usbCount === 0 ? '' : 'none'; if (bb.style.display !== want) bb.style.display = want;
           const sb = document.getElementById('touchSlide'); if (sb) { const sw = want === 'none' ? '' : 'none'; if (sb.style.display !== sw) sb.style.display = sw; } }
@@ -9134,7 +9289,7 @@
       const k = e.key;
       if (k === 'ArrowLeft' || k === 'ArrowUp') { setGoChoice(goChoiceIndex - 1); SFX.menuBlip(); }
       else if (k === 'ArrowRight' || k === 'ArrowDown') { setGoChoice(goChoiceIndex + 1); SFX.menuBlip(); }
-      else if (k === 'Enter' || isSpaceKey(e)) gameOverConfirm();
+      else if (k === 'Enter' || isSpaceKey(e) || isXKey(e)) gameOverConfirm();
       else if (k === 'r' || k === 'R') gameOverRestart();
       else if (k === 'm' || k === 'M') gameOverChangeMaid();
       else if ((k === 'f' || k === 'F') && retryAvailable()) gameOverRetry();
@@ -9158,9 +9313,14 @@
       return gameState === 'playing' && !portChoice && !deathState.active && !gameOverChoicesOpen && !nameEditOpen &&
         document.getElementById('scoreOverlay').style.display !== 'block';
     }
+    function visiblePauseButtons() {
+      return [...document.querySelectorAll('#pauseMenu .pmItem')].filter(b => b.style.display !== 'none');
+    }
     function setPauseSel(i) {
-      pauseSel = ((i % 3) + 3) % 3;
-      document.querySelectorAll('#pauseMenu .pmItem').forEach((b, k) => {
+      const btns = visiblePauseButtons();
+      const n = btns.length || 3;
+      pauseSel = ((i % n) + n) % n;
+      btns.forEach((b, k) => {
         const on = k === pauseSel;
         b.style.borderColor = on ? '#00d4ff' : '#2a3442'; b.style.background = on ? '#0b2a36' : '#0d1117';
         b.style.boxShadow = on ? '0 0 0 2px #fff6, 0 0 16px #00d4ff' : 'none';
@@ -9169,6 +9329,8 @@
     function openPauseMenu() {
       if (pauseMenuOpen || !pauseMenuAllowed()) return false;
       releaseAllKeys();
+      const sk = document.getElementById('pmSkipTut');
+      if (sk) sk.style.display = tutorialActive ? 'block' : 'none';
       pauseMenuOpen = true; gamePaused = true;
       setPauseSel(0);
       document.getElementById('pauseMenu').style.display = 'block';
@@ -9209,6 +9371,7 @@
       goToTitle();
     }
     function goToTitle() {
+      if (tutorialActive) { tutorialActive = false; tutorialOrigin = null; tutorialDoneTimer = 0; tutorialSt = null; gameMode = tutorialSavedMode; titleMode = tutorialSavedMode; }
       releaseAllKeys();
       portChoice = null; endWipe();
       gamePaused = false;
@@ -9219,7 +9382,15 @@
       gameState = 'title';
       SFX.menuBlip();
     }
-    function pauseConfirm(i) { const k = i == null ? pauseSel : i; if (k === 0) pauseResume(); else if (k === 1) pauseRestart(); else pauseToTitle(); }
+    function pauseConfirm(i) {
+      const btns = visiblePauseButtons();
+      const b = typeof i === 'string' ? btns.find(x => x.dataset.act === i) : btns[i == null ? pauseSel : i];
+      const act = b ? b.dataset.act : 'resume';
+      if (act === 'resume') pauseResume();
+      else if (act === 'skipTut') { closePauseMenu(); exitTutorial(); }
+      else if (act === 'restart') pauseRestart();
+      else pauseToTitle();
+    }
     window.addEventListener('keydown', function pauseMenuKeys(e) {
       if (isTyping(e)) return;
       const k = e.key;
@@ -9228,7 +9399,7 @@
         const up = k === 'ArrowUp' || k === 'w' || k === 'W', down = k === 'ArrowDown' || k === 's' || k === 'S';
         if (up || down) { setPauseSel(pauseSel + (up ? -1 : 1)); SFX.menuBlip(); return; }
         if (e.repeat) return;
-        if (k === 'Enter' || isSpaceKey(e) || k === 'z' || k === 'Z') { chooserHeld.add(k.length === 1 ? k.toLowerCase() : k); pauseConfirm(); }   // its auto-repeat must not jump / punch afterwards
+        if (k === 'Enter' || isSpaceKey(e) || isXKey(e) || k === 'z' || k === 'Z') { chooserHeld.add(k.length === 1 ? k.toLowerCase() : k); pauseConfirm(); }   // its auto-repeat must not jump / punch afterwards
         else if (k === 'Escape' || k === 'p' || k === 'P') pauseResume();
         return;
       }
@@ -9237,9 +9408,8 @@
     window.addEventListener('keyup', function pauseMenuKeyUp(e) { if (pauseMenuOpen) e.stopImmediatePropagation(); }, true);
     document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('#pauseMenu .pmItem').forEach(b => {
-        const i = parseInt(b.dataset.i, 10);
-        b.addEventListener('mouseenter', () => setPauseSel(i));
-        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pauseConfirm(i); });
+        b.addEventListener('mouseenter', () => { const idx = visiblePauseButtons().indexOf(b); if (idx >= 0) setPauseSel(idx); });
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pauseConfirm(b.dataset.act); });
       });
     });
 
@@ -9563,28 +9733,32 @@
     // returns true when the key was used by the title's extra navigation
     function titleKeyNav(e) {
       const k = e.key;
-      if (titleOverlayOpen()) {       // HIGH SCORES is up: Enter / Space / Esc press its Back button
-        if (k === 'Enter' || isSpaceKey(e) || k === 'Escape') { e.preventDefault(); if (!e.repeat) document.getElementById('restartBtn').click(); return true; }
+      if (titleOverlayOpen()) {       // HIGH SCORES is up: Enter / Space / X / Esc press its Back button
+        if (k === 'Enter' || isSpaceKey(e) || isXKey(e) || k === 'Escape') { e.preventDefault(); if (!e.repeat) document.getElementById('restartBtn').click(); return true; }
         return false;
       }
       if ((k === 'i' || k === 'I') && !e.repeat) { e.preventDefault(); SFX.menuBlip(); playIntro(); return true; }
-      const fi = titleFocusIdx(), row = fi >> 1, col = fi & 1;   // v0.4.4: 2x2 grid navigation in reading order
+      const fi = titleFocusIdx(), row = fi < 2 ? 0 : 1;
       if (k === 'Tab') { e.preventDefault(); if (!e.repeat) { setTitleFocusIdx(fi + (e.shiftKey ? -1 : 1)); SFX.menuBlip(); } return true; }
-      if (k === 'ArrowDown') { e.preventDefault(); if (row === 0) { setTitleFocusIdx(fi + 2); SFX.menuBlip(); } return true; }
-      if (k === 'ArrowUp') { e.preventDefault(); if (row === 1) { setTitleFocusIdx(fi - 2); SFX.menuBlip(); } return true; }
+      if (k === 'ArrowDown') { e.preventDefault(); if (row === 0) { setTitleFocusIdx(fi === 0 ? 2 : 4); SFX.menuBlip(); } return true; }
+      if (k === 'ArrowUp') { e.preventDefault(); if (row === 1) { setTitleFocusIdx(fi === 2 ? 0 : 1); SFX.menuBlip(); } return true; }
       if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd' || k === 'A' || k === 'D') {
         const right = (k === 'ArrowRight' || k === 'd' || k === 'D');
         if (row === 0) return false;            // top row: the existing handler below toggles FOLDERS <-> ENDLESS (unchanged shortcut)
-        e.preventDefault(); titleFocus = titleFocus === 1 ? 2 : 1; SFX.menuBlip(); return true;
+        e.preventDefault();
+        titleFocus = ((titleFocus - 1 + (right ? 1 : -1) + 3) % 3) + 1;
+        SFX.menuBlip(); return true;
       }
       if (titleFocus === 0) {
         if (k === 'Escape') return false;
         return false;
       }
       if (k === 'Escape') { e.preventDefault(); titleFocus = 0; return true; }
-      if (k === 'Enter' || isSpaceKey(e)) {
+      if (k === 'Enter' || isSpaceKey(e) || isXKey(e)) {
         e.preventDefault(); if (e.repeat) return true; SFX.menuBlip();
-        if (titleFocus === 1) viewHighScores(); else playIntro();
+        if (titleFocus === 1) viewHighScores();
+        else if (titleFocus === 2) playIntro();
+        else startTutorialFromTitle();
         return true;
       }
       return false;
@@ -9673,7 +9847,7 @@
         const k = e.key;
         if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'A' || k === 'd' || k === 'D') {
           startShareSel = startShareSel === 0 ? 1 : 0; renderStartShareSel();
-        } else if (k === 'Enter' || isSpaceKey(e)) {
+        } else if (k === 'Enter' || isSpaceKey(e) || isXKey(e)) {
           finishStartScreen(startShareSel === 0);
         } else if (k === 'Escape' || k === 'Backspace') {
           showStartStep(1);
@@ -9851,7 +10025,7 @@
       { const pm = MAIDS[selPerkIdx()];                   // v0.4.3: perk line of the card under the mouse, else of the selected card
         if (pm.perkText) { ctx.fillStyle = pm.theme; ctx.font = '12px monospace'; ctx.fillText(pm.perkText, MENU_W / 2, 363); } }
       ctx.fillStyle = '#667788'; ctx.font = '12px monospace';
-      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose  \u2022  ENTER / tap again to start  \u2022  ESC back', MENU_W / 2, 378);
+      ctx.fillText('\u2190 \u2192 \u2191 \u2193 choose  \u2022  ENTER / SPACE / X / tap again to start  \u2022  ESC back', MENU_W / 2, 378);
       ctx.fillStyle = '#7788aa'; ctx.font = '11px monospace';
       ctx.fillText('In game:  \u2190 \u2192 Move   \u2022   SPACE / X / \u2191 Jump   \u2022   Z Punch   \u2022   C Lightning Shot   \u2022   P Pause', MENU_W / 2, 392);
     }
@@ -9863,17 +10037,29 @@
     }
     function handleSelectKey(e) {
       const k = e.key;
+      if (tutorialOfferOpen) {
+        if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd' || k === 'A' || k === 'D') {
+          tutorialOfferSel = tutorialOfferSel === 0 ? 1 : 0; SFX.menuBlip(); e.preventDefault();
+        } else if (k === 'Enter' || isSpaceKey(e) || isXKey(e)) {
+          e.preventDefault(); confirmTutorialOffer();
+        } else if (k === 'Escape') {
+          e.preventDefault(); tutorialOfferOpen = false;
+        }
+        return;
+      }
       if (k === 'ArrowRight') { chooseMaid(selectedMaid + 1); e.preventDefault(); }
       else if (k === 'ArrowLeft') { chooseMaid(selectedMaid - 1); e.preventDefault(); }
       else if (k === 'ArrowDown') { chooseMaid(selectedMaid + SEL_COLS); e.preventDefault(); }
       else if (k === 'ArrowUp') { chooseMaid(selectedMaid - SEL_COLS); e.preventDefault(); }
-      else if (k === 'Enter' || isSpaceKey(e)) { e.preventDefault(); confirmMaid(); }
-      else if (k === 'Escape') { clearTimeout(selectIdleTimer); gameState = 'title'; }
+      else if (k === 'Enter' || isSpaceKey(e) || isXKey(e)) { e.preventDefault(); confirmMaid(); }
+      else if (k === 'Escape') { clearTimeout(selectIdleTimer); tutorialPending = false; gameState = 'title'; }
     }
     function confirmMaid() {
       clearTimeout(selectIdleTimer);
       try { localStorage.setItem('maidrunMaid', curMaid().id); } catch (e) {}
       SFX.menuBlip();
+      if (tutorialPending) { tutorialPending = false; startTutorial('title'); return; }
+      if (!tutorialDone()) { tutorialOfferOpen = true; tutorialOfferSel = 0; return; }
       startGame();
     }
     function armSelectIdle() {
@@ -9881,6 +10067,14 @@
       clearTimeout(selectIdleTimer);
     }
     function selectPointer(mx, my) {
+      if (tutorialOfferOpen) {
+        for (const b of tutorialOfferRects()) {
+          if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+            tutorialOfferSel = b.i; confirmTutorialOffer(); return;
+          }
+        }
+        return;
+      }
       const i = selCardAt(mx, my);
       if (i < 0) return;
       if (i === selectedMaid) confirmMaid(); else chooseMaid(i);
@@ -9891,6 +10085,7 @@
     // ============================================================
     function startGame() {
       releaseAllKeys();
+      gamePaused = false;
       gameState = 'playing';
       gameMode = titleMode;                               // round 19: mode chosen on the title screen
       resetWorld(0);
@@ -9902,6 +10097,268 @@
       fadeState.alpha = 0;
       fadeState.rate = 0.017;
     }
+
+    // ============================================================
+    // v0.4.12 Part 3: Tutorial level (hand-laid 12 stations)
+    // ============================================================
+    const TUTORIAL_DONE_KEY = 'maidrunTutorialDone';
+    function tutorialDone() { try { return localStorage.getItem(TUTORIAL_DONE_KEY) === '1'; } catch (e) { return false; } }
+    function markTutorialDone() { try { localStorage.setItem(TUTORIAL_DONE_KEY, '1'); } catch (e) {} }
+    function startTutorialFromTitle() {
+      tutorialPending = true;
+      tutorialOrigin = 'title';
+      gameState = 'select';
+      armSelectIdle();
+    }
+    function tutorialOfferRects() {
+      const bw = 160, bh = 44, gap = 24;
+      const bx0 = (MENU_W - (bw * 2 + gap)) / 2;
+      const by = 225;
+      return [
+        { i: 0, x: bx0, y: by, w: bw, h: bh, label: 'TUTORIAL', col: '#00d4ff' },
+        { i: 1, x: bx0 + bw + gap, y: by, w: bw, h: bh, label: 'SKIP', col: '#ffb347' }
+      ];
+    }
+    function drawTutorialOffer() {
+      ctx.save();
+      ctx.fillStyle = 'rgba(4, 6, 14, 0.78)';
+      ctx.fillRect(0, 0, MENU_W, MENU_H);
+      const pw = 460, ph = 180, px = (MENU_W - pw) / 2, py = 140;
+      ctx.fillStyle = '#0d1117'; ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 3; ctx.strokeRect(px, py, pw, ph);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 26px monospace';
+      ctx.fillText('TRY THE TUTORIAL?', MENU_W / 2, py + 44);
+      for (const b of tutorialOfferRects()) {
+        const on = tutorialOfferSel === b.i;
+        ctx.fillStyle = on ? '#0b2a36' : '#0d1117'; ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = b.col; ctx.lineWidth = on ? 3 : 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = on ? '#ffffff' : b.col; ctx.font = 'bold 18px monospace';
+        ctx.fillText((on ? '\u25B6 ' : '') + b.label, b.x + b.w / 2, b.y + b.h / 2);
+      }
+      ctx.fillStyle = '#8899aa'; ctx.font = '12px monospace';
+      ctx.fillText('\u2190 \u2192 choose \u00b7 ENTER / SPACE / X confirm', MENU_W / 2, py + ph - 22);
+      ctx.restore();
+    }
+    function confirmTutorialOffer() {
+      markTutorialDone();
+      tutorialOfferOpen = false;
+      SFX.menuBlip();
+      if (tutorialOfferSel === 0) startTutorial('offer');
+      else startGame();
+    }
+    function startTutorial(origin) {
+      releaseAllKeys();
+      gamePaused = false;
+      tutorialSavedMode = titleMode;
+      tutorialOrigin = origin || 'title';
+      tutorialActive = true;
+      tutorialDoneTimer = 0;
+      gameState = 'playing';
+      gameMode = 'folders';
+      folderIdx = 0;
+      resetWorld(0);
+      beginRun();
+      fadeState.active = true;
+      fadeState.phase = 'out';
+      fadeState.alpha = 0;
+      fadeState.rate = 0.017;
+    }
+    function exitTutorial() {
+      markTutorialDone();
+      const orig = tutorialOrigin;
+      const savedM = tutorialSavedMode;
+      tutorialActive = false;
+      tutorialOrigin = null;
+      tutorialDoneTimer = 0;
+      tutorialSt = null;
+      gameMode = savedM;
+      titleMode = savedM;
+      if (orig === 'offer') startGame();
+      else goToTitle();
+    }
+    const TUTORIAL_STATIONS = [
+      { id: 1, from: 0,     to: 2250,  kb: 'Move right with \u2192 and collect bits', touch: 'Hold \u25B6 and collect bits' },
+      { id: 2, from: 2250,  to: 4050,  kb: 'Press SPACE, X or \u2191 to jump onto the platform', touch: 'Press JUMP to jump onto the platform' },
+      { id: 3, from: 4050,  to: 5850,  kb: 'Press Z to punch the bug', touch: 'Press PUNCH to punch the bug' },
+      { id: 4, from: 5850,  to: 7650,  kb: 'Press C to fire a lightning shot. It costs {COST} bits', touch: 'Press \u2605 to fire a lightning shot. It costs {COST} bits' },
+      { id: 5, from: 7650,  to: 10050, kb: 'Leave a bug behind and corruption goes up. Defeat bugs to bring it down', touch: 'Leave a bug behind and corruption goes up. Defeat bugs to bring it down' },
+      { id: 6, from: 10050, to: 11850, kb: 'Jump over the corrupted floor, or it adds 20% corruption', touch: 'Jump over the corrupted floor, or it adds 20% corruption' },
+      { id: 7, from: 11850, to: 14250, kb: 'Press \u2193 or S to slide through the tunnel. Sliding into a bug defeats it', touch: 'Press SLIDE to slide through the tunnel. Sliding into a bug defeats it' },
+      { id: 8, from: 14250, to: 16950, kb: 'Run into the zip line to grab it. Jump before it to skip it', touch: 'Run into the zip line to grab it. Jump before it to skip it' },
+      { id: 9, from: 16950, to: 18750, kb: 'Touch the corrupted file to clean it', touch: 'Touch the corrupted file to clean it' },
+      { id: 10, from: 18750, to: 20550, kb: 'Press \u2193 or S at the port to buy a power-up for 30 bits', touch: 'Press PORT at the port to buy a power-up for 30 bits' },
+      { id: 11, from: 20550, to: 21900, kb: 'Slide over the switch to cool the chip', touch: 'Press SLIDE over the switch to cool the chip' },
+      { id: 12, from: 21900, to: 22800, kb: 'Touch the save point to save your progress', touch: 'Touch the save point to save your progress' }
+    ];
+    function buildTutorial() {
+      const gy = world.groundY;
+      groundSegments = [{ x: 0, width: 24000 }];
+      lastGenX = 1e12;
+      arenaX = 0; arenaLocked = false; exitOpen = false; boss = null;
+      folderCard = 0;
+      chipsDone = true; fansDone = true; ckptsPlaced = true; folderFinishDone = true;
+      rings = []; platforms = []; patrollers = []; brutes = []; worms = []; spywares = []; flyers = [];
+      corrupts = []; tunnels = []; zipLines = []; cfiles = []; fclusters = []; pickups = []; terminals = []; chips = []; checkpoints = [];
+
+      // Station 1: 20 bits at x 600, 680 ... 2120
+      for (let i = 0; i < 20; i++) {
+        rings.push({ x: 600 + i * 80 - RING_SIZE / 2, y: gy - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: i * 0.4, glintOff: i * 0.7 });
+      }
+      // Station 2: platform +80 at x 3150-3600 + 3 bits on it
+      const p2 = { x: 3150, w: 450, top: platTop(1), step: 1, role: 'single', group: null, rings: [] };
+      platforms.push(p2);
+      for (let i = 0; i < 3; i++) {
+        rings.push({ x: 3275 + i * 100 - RING_SIZE / 2, y: p2.top - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: i * 0.5, glintOff: i * 0.8 });
+      }
+      // Station 3: patroller at x 5100, patrol 4875-5325
+      patrollers.push({ x: 5100, y: gy - 56, width: 56, height: 56, minX: 4875, maxX: 5325, speed: 1.8, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p3' });
+      // Station 4: flyer at x 6900, 150 above floor
+      const flyY = gy - 150 - 26;
+      flyers.push({ x: 6900, y: flyY, baseY: flyY, width: 52, height: 52, minX: 6820, maxX: 6980, speed: 1.4, dir: 1, bobPhase: 0, animTimer: 0, frame: 0, tutId: 'f4' });
+      // Station 5: patroller A at 8400 (8250-8550), patroller B at 9450 (9300-9600)
+      patrollers.push({ x: 8400, y: gy - 56, width: 56, height: 56, minX: 8250, maxX: 8550, speed: 1.6, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p5a' });
+      patrollers.push({ x: 9450, y: gy - 56, width: 56, height: 56, minX: 9300, maxX: 9600, speed: 1.6, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p5b' });
+      // Station 6: corrupted floor x 10950-11090
+      corrupts.push({ x: 10950, w: 140, seed: 412, spent: false });
+      // Station 7: tunnel x 12750-12990 with its two +80 steps & bits + patroller just after exit at 13070
+      const tx = 12750, topY = gy - TUNNEL_TOP_H, underY = gy - TUNNEL_UNDER;
+      tunnels.push({ x: tx, w: TUNNEL_W, topY, underY, h: underY - topY, spanA: tx - TUNNEL_STEP_GAP - TUNNEL_STEP_W, spanB: tx + TUNNEL_W + TUNNEL_STEP_GAP + TUNNEL_STEP_W });
+      platforms.push({ x: tx - TUNNEL_STEP_GAP - TUNNEL_STEP_W, w: TUNNEL_STEP_W, top: platTop(1), step: 1, role: 'single', group: null, rings: [], tunnel: true });
+      platforms.push({ x: tx + TUNNEL_W + TUNNEL_STEP_GAP, w: TUNNEL_STEP_W, top: platTop(1), step: 1, role: 'single', group: null, rings: [], tunnel: true });
+      for (let b = 0; b < 6; b++) {
+        const bx = tx + 28 + (TUNNEL_W - 56) * b / 5;
+        rings.push({ x: bx - RING_SIZE / 2, y: gy - 26 - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: b * 0.5, glintOff: b * 0.7, tunnel: true });
+      }
+      for (let b = 0; b < 4; b++) {
+        const bx = tx + 36 + (TUNNEL_W - 72) * b / 3;
+        rings.push({ x: bx - RING_SIZE / 2, y: topY - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: b * 0.6, glintOff: b * 0.9, tunnel: true });
+      }
+      patrollers.push({ x: 13070, y: gy - 56, width: 56, height: 56, minX: 13040, maxX: 13156, speed: 1.2, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p7' });
+      // Station 8: automatic zip line x0 15150, length 700, no steps
+      const zx0 = 15150, zx1 = zx0 + 700;
+      const tz = { x0: zx0, x1: zx1, y0: gy - ZIP_Y0, y1: gy - ZIP_Y1, len: 700, spanA: zx0 - 240, spanB: zx1 + ZIP_LAND_CLEAR };
+      zipLines.push(tz);
+      for (let b = 0; b < 8; b++) {
+        const bx = zx0 + 50 + (700 - 100) * b / 7;
+        const by = zipCableY(tz, bx) + 50 - RING_SIZE / 2;
+        rings.push({ x: bx - RING_SIZE / 2, y: by, size: RING_SIZE, collected: false, bobOff: b * 0.45, glintOff: b * 0.8, zip: true });
+      }
+      // Station 9: one corrupted file at x 17850
+      addCfile(17850);
+      // Station 10: USB port terminal at x 19950
+      terminals.push({ x: 19950, y: gy - 68, w: 44, h: 68, used: false, plat: null });
+      // Station 11: chip switch x 21150-21250, chip x 21370-21490
+      chips.push({ sx: 21150, cx: 21370, state: 'hot', flipT: 0, runUp: 600 });
+      // Station 12: save point at x 22350
+      checkpoints.push({ x: 22350, active: false, spin: 0, glow: 0, snap: null, seq: 1 });
+
+      tutorialSt = {
+        done: {},
+        bitsCollected: 0,
+        landedPlat2: false,
+        topped4: false,
+        topped10: false,
+        wasOnZip8: false,
+        zip8Done: false,
+        activePrompt: null
+      };
+    }
+    function tutorialPromptText(st) {
+      const raw = Intro.touch ? st.touch : st.kb;
+      if (st.id === 4) {
+        const cost = perk('shotCost', SHOT_COST);
+        return raw.replace('{COST}', String(cost));
+      }
+      return raw;
+    }
+    function updateTutorial() {
+      if (!tutorialActive || !tutorialSt) return;
+      const cx = player.x + player.width / 2;
+      if (tutorialDoneTimer > 0) {
+        tutorialDoneTimer++;
+        if (tutorialDoneTimer >= 150) exitTutorial();
+        return;
+      }
+      if (cx >= 22800) {
+        tutorialDoneTimer = 1;
+        SFX.milestone(1);
+        return;
+      }
+      // Station entry top-ups
+      if (cx >= 5850 && !tutorialSt.topped4) {
+        tutorialSt.topped4 = true;
+        if (ringCount < 15) ringCount = 15;
+      }
+      if (cx >= 18750 && !tutorialSt.topped10) {
+        tutorialSt.topped10 = true;
+        if (ringCount < 30) ringCount = 30;
+      }
+      // Track completion per station
+      const s1Collected = rings.slice(0, 20).filter(r => r.collected).length;
+      tutorialSt.bitsCollected = s1Collected;
+      if (s1Collected >= 15 || cx > 2250) tutorialSt.done[1] = true;
+      const p2 = platforms[0];
+      if (p2 && player.onGround && cx >= p2.x && cx <= p2.x + p2.w && Math.abs((player.y + player.height) - p2.top) <= 4) tutorialSt.landedPlat2 = true;
+      if (tutorialSt.landedPlat2 || cx > 4050) tutorialSt.done[2] = true;
+      if (!patrollers.some(e => e.tutId === 'p3') || cx > 5850) tutorialSt.done[3] = true;
+      if (!flyers.some(f => f.tutId === 'f4') || cx > 7650) tutorialSt.done[4] = true;
+      if (cx > 10050) tutorialSt.done[5] = true;
+      if (cx > 11850) tutorialSt.done[6] = true;
+      if (cx > 14250) tutorialSt.done[7] = true;
+      if (zip.active) tutorialSt.wasOnZip8 = true;
+      if (tutorialSt.wasOnZip8 && !zip.active && !zip.lift) tutorialSt.zip8Done = true;
+      if (tutorialSt.zip8Done || cx > 16950) tutorialSt.done[8] = true;
+      if ((cfiles[0] && cfiles[0].st === 'clean') || cx > 18750) tutorialSt.done[9] = true;
+      if ((terminals[0] && terminals[0].used) || cx > 20550) tutorialSt.done[10] = true;
+      if ((chips[0] && chips[0].state === 'cooled') || cx > 21900) tutorialSt.done[11] = true;
+      if ((checkpoints[0] && checkpoints[0].active) || cx > 22800) tutorialSt.done[12] = true;
+
+      let active = null;
+      for (const st of TUTORIAL_STATIONS) {
+        if (cx >= st.from && cx < st.to && !tutorialSt.done[st.id]) {
+          active = { id: st.id, text: tutorialPromptText(st) };
+          break;
+        }
+      }
+      tutorialSt.activePrompt = active;
+    }
+    function drawTutorialOverlay() {
+      if (!tutorialActive || !tutorialSt) return;
+      ctx.save();
+      if (tutorialDoneTimer > 0) {
+        const bw = 440, bh = 110, bx = (VIEW_W - bw) / 2, by = 175;
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.92)'; ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#2ee59d'; ctx.lineWidth = 3; ctx.strokeRect(bx, by, bw, bh);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#2ee59d'; ctx.font = 'bold 28px monospace';
+        ctx.fillText('TUTORIAL COMPLETE', VIEW_W / 2, by + 42);
+        ctx.fillStyle = '#c8d3e0'; ctx.font = '13px monospace';
+        ctx.fillText('ENTER / SPACE / X continue', VIEW_W / 2, by + 80);
+        ctx.restore();
+        return;
+      }
+      const pr = tutorialSt.activePrompt;
+      if (pr) {
+        ctx.font = 'bold 14px monospace';
+        const tw = ctx.measureText(pr.text).width;
+        const bw = Math.min(VIEW_W - 40, Math.max(320, tw + 44));
+        const bh = 36, bx = (VIEW_W - bw) / 2, by = 48;
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.86)'; ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 2; ctx.strokeRect(bx, by, bw, bh);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f5f6fa';
+        ctx.fillText(pr.text, VIEW_W / 2, by + bh / 2);
+      }
+      ctx.restore();
+    }
+    window.addEventListener('keydown', function tutorialCompleteKey(e) {
+      if (!tutorialActive || tutorialDoneTimer <= 0 || pauseMenuOpen) return;
+      if ((e.key === 'Enter' || isSpaceKey(e) || isXKey(e)) && !e.repeat) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        exitTutorial();
+      }
+    }, true);
 
     function viewHighScores() {
       document.getElementById('runStats').innerHTML = '';
@@ -9963,6 +10420,7 @@
       if (my < 32 && mx > MENU_W - 300) { SFX.menuBlip(); openNameEdit(); return; }
       if (my < 32 && mx < 300) { SFX.menuBlip(); openServerSettings(); return; }
       { const gi = titleGridHit(mx, my);                   // v0.4.4: each grid button over its full rectangle
+        if (gi === 4) { SFX.menuBlip(); startTutorialFromTitle(); return; }
         if (gi === 3) { SFX.menuBlip(); playIntro(); return; }
         if (gi === 2) { SFX.menuBlip(); viewHighScores(); return; }
         if (gi === 0 || gi === 1) { setTitleMode(gi === 1 ? 'endless' : 'folders'); startFromTitle('click-mode'); return; } }

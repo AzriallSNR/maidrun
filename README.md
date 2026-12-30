@@ -36,6 +36,12 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.12
+- **X confirms menus.** The X jump key now confirms menus and text dialogs like Space and Enter. In a text dialog, press ↑ first if you want to type a name starting with X.
+- **Automatic zip lines.** Run right along the floor into the start of a zip line to grab it automatically. Jump before it to skip it. The two steps before each zip line are gone.
+- **Tutorial.** A short tutorial teaches the controls and rules. It is offered on your first play and can be replayed from TUTORIAL on the title screen. It can be skipped, has no high score and you cannot die in it.
+- **Clearer slide switches.** Slide switches are bigger, with a pulsing marker, a SLIDE label, arrows on the approach and a flat run-up. Cooling a chip gives 40 bits. Missing one adds 40% corruption that stays locked for the rest of the folder.
+
 ### v0.4.11
 
 - **Slides defeat bugs.** Sliding into a virus defeats it with the normal score, bits and corruption reward, without using up FIREWALL.
@@ -259,7 +265,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | V | Use the power-up stored in CACHE |
 | 1 / 2 / 3 / 4 / 5 / 6 | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING / CACHE / RAM BOOST (30 bits) directly |
 | ← → or A / D, Z / C, Enter / Space / X / ↑, Esc | In the USB port chooser: move (Z = next, C = previous), confirm, cancel a purchase |
-| Zip line | Climb the steps and jump into the cable to grab it. You let go automatically at the end |
+| Zip line | Run right along the floor into the start of the zip line to grab it automatically. Jump before it to skip it. Press Space, X or ↑ to jump off, or ↓ or S to drop. |
 | P or Esc | Pause |
 | M | Mute |
 | R | Restart |
