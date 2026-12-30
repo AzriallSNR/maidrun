@@ -2,7 +2,7 @@
 
 © 2026 AzriallSNR • Code: MIT • Art: CC BY 4.0
 
-**MAIDRUN — Bit by Bit** is a fast side-scrolling platformer. Pick one of twelve maids and run across a circuit-board world. Collect bits and clean the system of computer viruses with punches and lightning shots. Get the highest score you can.
+**MAIDRUN — Bit by Bit** is a fast side-scrolling platformer. Pick one of 14 characters (twelve maids and two butlers) and run across a circuit-board world. Collect bits and clean the system of computer viruses with punches and lightning shots. Get the highest score you can.
 
 It is a single HTML5 canvas game in plain JavaScript, with no frameworks and no build step. It runs in any modern browser, in a small nginx Docker container, or as a desktop app for **Windows** and **Linux** (Electron).
 
@@ -35,6 +35,61 @@ If you like, read the script before running it: [install.sh](install.sh) · [ins
 Prefer to download by hand? Use the [Releases](../../releases) page, as described under [Desktop (Windows / Linux)](#desktop-windows--linux).
 
 ## What's new
+
+### v0.4.9
+
+- **Curved ramps.** Run up and down hills without jumping. Each ramp starts with a gentle slope, curves upward and becomes gentle again at the top, and the way down works the same.
+- **Slide tunnels.** Press ↓ or S, or the SLIDE button on a phone, to slide through a tunnel and collect the bits inside. You can also jump up the steps and run across its roof.
+- **Zip lines.** Climb the steps and jump to grab a zip line. Press Space, X or ↑ again (JUMP on a phone) to jump off, or ↓ or S (SLIDE on a phone) to drop; otherwise you let go automatically at the end.
+- **Corrupted floors.** In folders, corrupted floors replace pits, bridges, crumbling floors and deadly patches. Touching one adds +20% corruption, once per patch, or you can jump over it.
+- **Higher floor and following camera.** The floor is higher in every mode, so the phone controls no longer cover your character's feet. The camera follows you upward when you jump high or climb a hill.
+- **New floor look.** The floor has cleaner circuit traces and brighter edges to show where you can run, and platforms have rounded corners.
+- **New punch pictures for all 14 characters.** Every character has a new punch animation and a new pose for riding zip lines.
+- **Endless.** Endless keeps its old layout, but gets the higher floor, the following camera and the new floor look.
+
+### v0.4.8
+
+- **CPU fans.** Run over a fan in the floor to be lifted onto a high platform.
+- **Longer punches with lightning.** Punches reach further, and every character's fist sparks with lightning. Mara-Jade has new punch pictures.
+- **CACHE.** Pick up CACHE to store your next power-up for later. Press V, or the CACHE button on a phone, to use the stored power-up.
+- **RAM BOOST.** Buy RAM BOOST at a USB port for 64 bits to jump twice as high for 8 seconds.
+- **Worms.** Punching a Worm splits it into two halves, and each half needs another punch. Jumping on a Worm or hitting it with a lightning shot defeats it in one hit.
+- **Spyware.** Spyware hides in the floor, flashes a warning as you get close, then rises out and chases you.
+- **Your name.** The first time you open the game after getting this update, it asks for your name (up to 12 characters) and whether you want to share your scores. It remembers your answers.
+- **Score sharing is your choice.** If you choose Yes, the game sends the best score saved on this device under your name, and your better scores from later runs, to a shared leaderboard on your home network. If you choose No, your scores stay on this device; any scores you shared before that are not removed.
+- **Change sharing later.** Press S on the title screen, or tap the scores status there, to open the leaderboard settings. Saving a server address turns sharing on, and choosing to keep scores local turns it off.
+
+### v0.4.7
+
+- **Slide.** Press ↓ or S while running, or the SLIDE button on a phone, to slide under low cable ducts and collect the bits there.
+- **New falling and sliding pictures.** Every character has a new picture for falling and another for sliding.
+- **Save gates.** Run through a save gate to save, and a green hologram of the character who saved appears inside.
+- **Tougher brute viruses.** Brute viruses now take two lightning shots and crack after the first, but jumping on one still defeats it at once.
+- **Menu on the game-over screen.** Choose **MENU**, or press T, to return to the title screen.
+- **Name and score changes.** Changing your name no longer changes the name on your old scores, and starting a run no longer gives you 10 points.
+- **Character picture fixes.** Suki's long red skirt is split so her legs show, and the leg colours of Kurumi and Lyra are fixed.
+
+### v0.4.6
+
+- **Fresh start at save points.** Retrying from a save point now gives you 0 bits, and the bits ahead of you reappear.
+- **New save-point gate.** A floating hard drive sits over a gate that changes from red to green and shows SAVED when you reach it.
+- **More USB ports.** USB ports appear more often the further you run while carrying a USB stick.
+- **Files on higher platforms.** Corrupted files can appear on higher platforms, and their rewards stay up there.
+- **Platform walls.** Platform walls are drawn with whole computer chips and pulsing lights.
+- **Fix for platforms.** Platforms no longer appear too close to a save point.
+
+### v0.4.5
+
+- **Lightning costs more.** A lightning shot now costs 15 bits, or 12 bits for Hera. Shots at faraway targets are less accurate, with Sera still the most accurate at long range.
+- **Cleaning animations for everyone.** All 14 characters kneel and wipe when they repair a corrupted file, each with their own animation.
+- **Akai is now Nigel.** Akai has a new name, Nigel, and swapped theme colours with Tetsu: Nigel's is now blue and Tetsu's is red.
+
+### v0.4.4
+
+- **Tidy title menu.** The title screen has four equal buttons in a neat grid, and the version number now sits above the sound button. Move between the buttons with the arrow keys or Tab, or use a mouse or touch screen.
+- **Save points.** Hard-drive save points appear in both FOLDERS and Endless, letting you choose **RETRY FROM SAVE** after you lose. Any retry, from a save point or from the start of a folder, resets your score to 0, and a retried run can't enter the high-score table.
+- **Nigel's shark tail.** Nigel (then called Akai) now shows his new shark tail in his standing and running pictures.
+- **More platforms and stairs.** There are more platforms, with stairs that go up, rise and fall, or end in a jump down to another platform. The walls under platforms now match the floor.
 
 ### v0.4.3
 
@@ -176,19 +231,25 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | Key | Action |
 | --- | --- |
 | ← / → | Move |
-| Space, X or ↑ | Jump (press again in mid-air while PING is active) |
+| Space, X or ↑ | Jump (press again in mid-air while PING is active). On a zip line, press again to jump off |
 | Z | Punch |
-| C | Lightning shot (costs 10 bits) |
-| ↓ or S | Use a USB port terminal: buy a power-up for 30 bits (carried USB sticks plug in automatically) |
-| 1 / 2 / 3 / 4, ← → or A / D, Z / C, Enter / Space / X / ↑, Esc | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING directly, move (Z = next, C = previous), confirm, cancel a purchase |
-| P | Pause |
+| C | Lightning shot (costs 15 bits, or 12 bits for Hera) |
+| ↓ or S | Use a USB port terminal: buy a power-up, usually for 30 bits (carried USB sticks plug in automatically). Otherwise, slide while on the ground, or drop off a zip line |
+| V | Use the power-up stored in CACHE |
+| 1 / 2 / 3 / 4 / 5 / 6 | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING / CACHE / RAM BOOST (64 bits) directly |
+| ← → or A / D, Z / C, Enter / Space / X / ↑, Esc | In the USB port chooser: move (Z = next, C = previous), confirm, cancel a purchase |
+| Zip line | Climb the steps and jump into the cable to grab it. You let go automatically at the end |
+| P or Esc | Pause |
 | M | Mute |
 | R | Restart |
 | ← / → on the title screen | Choose FOLDERS or ENDLESS |
-| S on the title screen | Score server settings (shared home leaderboard) |
+| N on the title screen or game-over screen | Change your name. On the title screen you can also tap your name at the top right, or choose **change name** on the high-score table |
+| S on the title screen | Score server settings (shared home leaderboard). Tap the scores status at the top left to open them on a phone |
 | F11 | Fullscreen (desktop app) |
 
-On the game-over screen, press **R** to restart, **M** to change maid or, in FOLDERS mode from Downloads onwards, **F** to retry the folder. High scores are saved locally: in browser localStorage, or in the app's user-data folder for the desktop build.
+On a phone, use the on-screen buttons to move, jump, punch and shoot. **SLIDE** slides or drops you off a zip line, **PORT** opens a USB port, and **CACHE** appears when you have a stored power-up.
+
+On the game-over screen, press **S** for **RETRY FROM SAVE** (if you reached a save point), **R** to restart, **M** to change character, **T** for **MENU** to return to the title screen, **N** to change your name or, in FOLDERS mode from Downloads onwards, **F** to retry the folder. You can also click or tap these choices. Retrying from a save point or a folder starts your score again from 0, and that run is not saved to the high-score table. High scores are saved locally: in browser localStorage, or in the app's user-data folder for the desktop build, and are also sent to the home leaderboard if you chose to share them.
 
 ## Run it
 
@@ -244,13 +305,14 @@ npm run dist:win     # portable .exe + NSIS installer (on Windows)
 
 GitHub Actions (`.github/workflows/build.yml`) builds the Windows and Linux packages on every push to `main` and uploads them as workflow artefacts. To publish a release:
 
-1. Bump `version` in `package.json` (e.g. `0.3.0`) and commit.
+1. Bump `version` in `package.json` (e.g. `0.3.0`), add a matching `### v0.3.0` section under [What's new](#whats-new), and commit.
 2. Tag and push:
    ```bash
    git tag v0.3.0
    git push origin main v0.3.0
    ```
-3. The workflow builds both platforms and attaches the `.exe`, `.AppImage` and `.tar.gz` files to the GitHub Release for that tag, together with `latest.yml`, `latest-linux.yml` and the `.blockmap` files that the self-updater reads. Don't delete those from a release. You can also re-run it from the Actions tab (**Run workflow** on the tag).
+3. The workflow takes that version's section from [What's new](#whats-new) for the release notes and adds the install instructions after it. If the section is missing, the release fails before anything is created. You can preview the notes with `node tools/build/release_notes.js v0.3.0`.
+4. The workflow builds both platforms and attaches the `.exe`, `.AppImage` and `.tar.gz` files to the GitHub Release for that tag, together with `latest.yml`, `latest-linux.yml` and the `.blockmap` files that the self-updater reads. Don't delete those from a release. You can also re-run it from the Actions tab (**Run workflow** on the tag).
 
 ## Repository layout
 
