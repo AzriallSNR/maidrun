@@ -3225,7 +3225,10 @@
         player.velX = slide.dir * slide.spd;
         if (slide.t > 0) slide.t--;
         if (slide.t <= 0) {
-          if (!inTun) endSlide();
+          // Tutorial station 7: one slide through the tunnel also reaches the bug just after its exit.
+          const tutCarry = tutorialActive && slide.dir > 0 && player.x < 13120 && player.x + player.width > 12750
+            && player.y + player.height >= world.groundY - 4 && patrollers.some(e => e.tutId === 'p7');
+          if (!inTun && !tutCarry) endSlide();
           else if (Math.abs(player.velX) < 0.5) slide.spd = TUNNEL_MIN_SPEED;
           else slide.stuck = 0;
         }
@@ -10052,7 +10055,7 @@
       else if (k === 'ArrowDown') { chooseMaid(selectedMaid + SEL_COLS); e.preventDefault(); }
       else if (k === 'ArrowUp') { chooseMaid(selectedMaid - SEL_COLS); e.preventDefault(); }
       else if (k === 'Enter' || isSpaceKey(e) || isXKey(e)) { e.preventDefault(); confirmMaid(); }
-      else if (k === 'Escape') { clearTimeout(selectIdleTimer); tutorialPending = false; gameState = 'title'; }
+      else if (k === 'Escape') { clearTimeout(selectIdleTimer); tutorialPending = false; tutorialOrigin = null; gameState = 'title'; }
     }
     function confirmMaid() {
       clearTimeout(selectIdleTimer);
@@ -10174,6 +10177,7 @@
       tutorialSt = null;
       gameMode = savedM;
       titleMode = savedM;
+      score = 0; pendingScore = 0;               // Endless does not call beginRun(), which resets the score
       if (orig === 'offer') startGame();
       else goToTitle();
     }
@@ -10212,13 +10216,13 @@
         rings.push({ x: 3275 + i * 100 - RING_SIZE / 2, y: p2.top - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: i * 0.5, glintOff: i * 0.8 });
       }
       // Station 3: patroller at x 5100, patrol 4875-5325
-      patrollers.push({ x: 5100, y: gy - 56, width: 56, height: 56, minX: 4875, maxX: 5325, speed: 1.8, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p3' });
+      patrollers.push({ x: 5100, y: gy - 30, width: 30, height: 30, minX: 4875, maxX: 5325, speed: 1.8, dir: 1, tutId: 'p3' });
       // Station 4: flyer at x 6900, 150 above floor
       const flyY = gy - 150 - 26;
-      flyers.push({ x: 6900, y: flyY, baseY: flyY, width: 52, height: 52, minX: 6820, maxX: 6980, speed: 1.4, dir: 1, bobPhase: 0, animTimer: 0, frame: 0, tutId: 'f4' });
+      flyers.push({ x: 6900, y: flyY, baseY: flyY, width: 30, height: 26, minX: 6820, maxX: 6980, speed: 1.4, dir: 1, phase: 0, tutId: 'f4' });
       // Station 5: patroller A at 8400 (8250-8550), patroller B at 9450 (9300-9600)
-      patrollers.push({ x: 8400, y: gy - 56, width: 56, height: 56, minX: 8250, maxX: 8550, speed: 1.6, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p5a' });
-      patrollers.push({ x: 9450, y: gy - 56, width: 56, height: 56, minX: 9300, maxX: 9600, speed: 1.6, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p5b' });
+      patrollers.push({ x: 8400, y: gy - 30, width: 30, height: 30, minX: 8250, maxX: 8550, speed: 1.6, dir: 1, tutId: 'p5a' });
+      patrollers.push({ x: 9450, y: gy - 30, width: 30, height: 30, minX: 9300, maxX: 9600, speed: 1.6, dir: 1, tutId: 'p5b' });
       // Station 6: corrupted floor x 10950-11090
       corrupts.push({ x: 10950, w: 140, seed: 412, spent: false });
       // Station 7: tunnel x 12750-12990 with its two +80 steps & bits + patroller just after exit at 13070
@@ -10234,7 +10238,7 @@
         const bx = tx + 36 + (TUNNEL_W - 72) * b / 3;
         rings.push({ x: bx - RING_SIZE / 2, y: topY - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: b * 0.6, glintOff: b * 0.9, tunnel: true });
       }
-      patrollers.push({ x: 13070, y: gy - 56, width: 56, height: 56, minX: 13040, maxX: 13156, speed: 1.2, dir: 1, animTimer: 0, frame: 0, kind: 'patroller', tutId: 'p7' });
+      patrollers.push({ x: 13070, y: gy - 30, width: 30, height: 30, minX: 13040, maxX: 13100, speed: 1.2, dir: 1, tutId: 'p7' });
       // Station 8: automatic zip line x0 15150, length 700, no steps
       const zx0 = 15150, zx1 = zx0 + 700;
       const tz = { x0: zx0, x1: zx1, y0: gy - ZIP_Y0, y1: gy - ZIP_Y1, len: 700, spanA: zx0 - 240, spanB: zx1 + ZIP_LAND_CLEAR };
@@ -10247,11 +10251,12 @@
       // Station 9: one corrupted file at x 17850
       addCfile(17850);
       // Station 10: USB port terminal at x 19950
-      terminals.push({ x: 19950, y: gy - 68, w: 44, h: 68, used: false, plat: null });
+      noteUsbFound();   // the tutorial has no USB pickup; its port must accept a purchase
+      terminals.push({ x: 19950, w: 40, h: 64, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null });
       // Station 11: chip switch x 21150-21250, chip x 21370-21490
       chips.push({ sx: 21150, cx: 21370, state: 'hot', flipT: 0, runUp: 600 });
       // Station 12: save point at x 22350
-      checkpoints.push({ x: 22350, active: false, spin: 0, glow: 0, snap: null, seq: 1 });
+      checkpoints.push({ x: 22350, target: 22350, active: false, spin: 0, snap: null, order: 0 });
 
       tutorialSt = {
         done: {},

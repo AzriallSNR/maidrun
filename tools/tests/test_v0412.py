@@ -473,6 +473,9 @@ async def main():
               corruption = 0; scorePopups = [];
               player.x = ch.cx + CHIP_W + 10; player.y = world.groundY - STAND_H; player.height = STAND_H; player.onGround = true; player.facing = 1;
               updateChips();
+              // Show the popup to the left of Mara, with her clear of the text.
+              player.x = ch.cx + CHIP_W + 190;
+              player.y = groundYAt(player.x + player.width / 2) - STAND_H;
               camera.x = Math.max(0, ch.sx - 120); camLift = 0;
               draw();
             }""")
@@ -622,6 +625,9 @@ async def main():
                   {'doneTimer': done_timer, 'finish': after_finish, 'pmItems': pm_items, 'pauseSkip': after_pause_skip})
 
             await ctx3.close()
+            from extra_v0412 import playthrough, menu_checks
+            await playthrough(browser, URL, check, page_errors, SHOTS)
+            await menu_checks(browser, URL, check, page_errors)
             await browser.close()
     finally:
         srv.terminate()
