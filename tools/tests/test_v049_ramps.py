@@ -57,13 +57,26 @@ async def main():
                 }
               }
               keys.right = false; keys.left = false;
-              return results;
+              // S-curve profile checks for both +80 (W=240) and +160 (W=360)
+              const curve = [RAMP_80, RAMP_160].map(rp => {
+                const s0 = Math.abs((hillRampY(1, rp) - hillRampY(0, rp)) / 1);
+                const s1 = Math.abs((hillRampY(rp.W, rp) - hillRampY(rp.W - 1, rp)) / 1);
+                let maxS = 0;
+                for (let t = 0; t < rp.W; t++) maxS = Math.max(maxS, Math.abs(hillRampY(t + 1, rp) - hillRampY(t, rp)));
+                return { W: rp.W, H: rp.H, s0: +s0.toFixed(4), s1: +s1.toFixed(4), maxDeg: +(Math.atan(maxS) * 180 / Math.PI).toFixed(2) };
+              });
+              return { results, curve };
             }""")
+            curve = res['curve']; res = res['results']
             allReached = all(r['reached'] for r in res)
             allGrounded = all(r['airFrames'] == 0 and r['maxErr'] < 0.05 for r in res)
             speedsOk = all(8.8 <= r['upSpd'] <= 9.2 and 10.8 <= r['downSpd'] <= 11.2 for r in res)
             hasBoth = any(r['rise'] == 80 for r in res) and any(r['rise'] == 160 for r in res)
+            curveOk = (curve[0]['W'] == 240 and curve[1]['W'] == 360
+                       and all(c['s0'] < 0.02 and c['s1'] < 0.02 for c in curve)
+                       and curve[0]['maxDeg'] <= 26.6 and curve[1]['maxDeg'] <= 33.7)
             check("Both +80 and +160 hills tested in both directions", hasBoth and len(res) == 10, len(res))
+            check("Smooth S-curve: W=240/360, near-zero start/end slope, mid <=26.6/33.7 deg", curveOk, curve)
             check("Runs up and down every ramp both ways without jumping", allReached and allGrounded, res[:4])
             check("Slope speeds: uphill x0.90 (~9.0), downhill x1.10 (~11.0)", speedsOk, [(r['rise'], r['dir'], r['upSpd'], r['flatSpd'], r['downSpd']) for r in res[:4]])
             check("No page errors", len(errs) == 0, errs)

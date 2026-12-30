@@ -2977,30 +2977,26 @@
     // v0.4.9 Pass 1: Ramps & raised hills (folders only).
     //   Solid terrain at +80 or +160 above base floor: up ramp -> flat top (300-600) -> down ramp.
     //   Ramps: straight slope with C1-tangent circular fillets of radius 12 at both ends.
-    //   +80 rises over 160 (~26.6 deg); +160 rises over 240 (~33.7 deg).
+    //   Cubic Hermite S-curve (3u^2 - 2u^3): slope starts at 0, peaks at the midpoint, and flattens to 0 into the top.
+    //   +80 rises over 240 (max mid slope 1.5*80/240 = 0.500 = 26.6 deg); +160 rises over 360 (max mid slope 1.5*160/360 = 0.667 = 33.7 deg).
     //   Counts per folder: Desktop 4, Downloads 4, Documents 5 (2 at +160), Program Files 5 (3 at +160), System32 6 (3 at +160).
     //   At least 1500 apart (edge-to-edge), outside safe opening, >= 600 from boss arena, outside fan spans.
     // ------------------------------------------------------------------
     const HILL_COUNTS = [4, 4, 5, 5, 6];
     const HILL_HIGH_COUNTS = [0, 0, 2, 3, 3];
-    const HILL_MIN_GAP = 1500, HILL_RAMP_PAD = 60, HILL_ARENA_CLEAR = 600, HILL_FILLET_R = 12;
+    const HILL_MIN_GAP = 1500, HILL_RAMP_PAD = 60, HILL_ARENA_CLEAR = 600;
     let hills = [];
     function hillRampParams(W, H) {
-      const R = HILL_FILLET_R;
-      const a = W, b = -(H - 2 * R), c = 2 * R, hyp = Math.hypot(a, b);
-      const th = Math.asin(c / hyp) - Math.atan2(b, a);
-      const sinT = Math.sin(th), cosT = Math.cos(th), tanT = Math.tan(th);
-      return { R, W, H, th, t0: R * sinT, dy0: R * (1 - cosT), tanT };
+      return { W, H, maxSlope: (1.5 * H) / W };
     }
-    const RAMP_80 = hillRampParams(160, 80);
-    const RAMP_160 = hillRampParams(240, 160);
+    const RAMP_80 = hillRampParams(240, 80);
+    const RAMP_160 = hillRampParams(360, 160);
     function hillRampY(t, p) {
       const gy = world.groundY;
       if (t <= 0) return gy;
       if (t >= p.W) return gy - p.H;
-      if (t < p.t0) return gy - p.R + Math.sqrt(Math.max(0, p.R * p.R - t * t));
-      if (t > p.W - p.t0) { const u = p.W - t; return (gy - p.H) + p.R - Math.sqrt(Math.max(0, p.R * p.R - u * u)); }
-      return (gy - p.dy0) - (t - p.t0) * p.tanT;
+      const u = t / p.W;
+      return gy - p.H * (u * u * (3 - 2 * u));
     }
     function hillYAt(h, x) {
       if (x <= h.x || x >= h.x3) return world.groundY;

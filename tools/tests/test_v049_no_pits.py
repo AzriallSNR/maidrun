@@ -59,7 +59,9 @@ async def main():
                 for (const p of pickups) if (p.plat && onSlope(p.x - p.w / 2, p.x + p.w / 2)) bad('platPickupOnSlope', s, i, { x: R(p.x) });
                 for (const t of terminals) if (t.plat && onSlope(t.x, t.x + t.w)) bad('platPortOnSlope', s, i, { x: R(t.x) });
                 for (const [n, arr] of [['pat', patrollers], ['bru', brutes], ['worm', worms], ['spy', spywares]]) for (const e of arr) {
-                  let a = Math.min(e.x, e.minX), b = Math.max(e.x + e.width, e.maxX + e.width);
+                  // pat/bru bounce when e.x + e.width >= e.maxX; worm/spy bounce when e.x >= e.maxX
+                  const rightEdge = (n === 'pat' || n === 'bru') ? e.maxX : e.maxX + e.width;
+                  let a = Math.min(e.x, e.minX), b = Math.max(e.x + e.width, rightEdge);
                   if (n === 'spy') { a = Math.min(a, e.homeX); b = Math.max(b, e.homeX + e.width); }
                   if (onSlope(a, b)) bad(n + (e.plat ? 'Plat' : '') + 'RangeOnSlope', s, i, { x: R(e.x), a: R(a), b: R(b) });
                   if (e.plat) continue;
