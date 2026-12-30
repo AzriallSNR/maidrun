@@ -605,7 +605,8 @@
       for (const m of MAIDS) sheets['run8_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_run8.png';   // D1
       for (const m of MAIDS) sheets['air_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_air.png';    // v0.4.7: cell 0 fall, cell 1 slide (falls back to jump)
       const optionalSheets = {};
-      for (const m of MAIDS) optionalSheets['punch_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_punch.png'; // v0.4.8: 3-cell punch (falls back to attack)
+      for (const m of MAIDS) sheets['punch_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_punch.png'; // v0.4.9: all 14 approved 3-cell punch sheets
+      for (const m of MAIDS) sheets['zip_' + m.id] = 'assets/Spritesheets/spritesheet_maid_' + m.id + '_zip.png';       // v0.4.9: all 14 approved zip-line ride poses
       optionalSheets.puCache = 'assets/Spritesheets/spritesheet_powerups_cache.png';    // v0.4.8: CACHE icon (128x128)
       optionalSheets.puRam = 'assets/Spritesheets/spritesheet_powerups_ram.png';        // v0.4.8: RAM BOOST icon (128x128)
       optionalSheets.worm = 'assets/Spritesheets/spritesheet_worm.png';                // v0.4.8: WORM 192x128 (64x64 cells)
@@ -1400,7 +1401,7 @@
       const slots = L.map(([dx, up]) => ({ dx: Math.round(flip * dx + Math.random() * 16 - 8), up: up ? Math.max(56, Math.round(up + Math.random() * 16 - 8)) : 0 }));
       const span = [hx + Math.min(...slots.map(sl => sl.dx)) - 20, hx + Math.max(...slots.map(sl => sl.dx)) + 20];
       // v0.4.9: the hub and every file of the cluster (own width) stay off the slopes; pieces may sit on flat ground either side
-      if (inFolders() && (inExclusionZone(hx - NODE_FOLDER / 2, hx + NODE_FOLDER / 2) || slots.some(sl => inExclusionZone(hx + sl.dx - 20, hx + sl.dx + 20)))) return null;
+      if (inFolders() && (inExclusionZone(hx - NODE_FOLDER / 2, hx + NODE_FOLDER / 2) || slots.some(sl => inExclusionZone(hx + sl.dx - 20, hx + sl.dx + 20)) || zipLines.some(z => hx + 130 > z.x0 && hx - 130 < z.x1 + 40))) return null;
       if (!platClear(Math.min(span[0], hx - NODE_FOLDER / 2), Math.max(span[1], hx + NODE_FOLDER / 2), PLAT_CLUSTER_GAP)) return null;   // v0.4.2 B3
       if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, Math.min(span[0], hx - NODE_FOLDER / 2), Math.max(span[1], hx + NODE_FOLDER / 2)) < PLAT_CLUSTER_GAP)) return null;   // v0.4.4 (Endless)
       const cand = slots.filter(sl => !sl.up && cfileSpotOk(hx + sl.dx, hz, lo, hi));
@@ -1640,7 +1641,7 @@
         if (inFolders()) {
           const rotW = n * ROT_TILE, w = Math.min(rotW, curFolder().maxGap);
           const cx = segX + lead + (rotW - w) / 2;
-          if (!inHillSpan(cx, cx + w, HILL_RAMP_PAD)) {
+          if (!inHillSpan(cx, cx + w, HILL_RAMP_PAD) && !inTunnelSpan(cx, cx + w, 0) && !inZipLanding(cx, cx + w, 0)) {
             corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6), spent: false });
             rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);
             placeRingArc(cx - 30, cx + w + 30, gy - 110);
@@ -1655,7 +1656,7 @@
       } else if (feat === 'corrupt') {
         const w = CORRUPT_MIN_W + Math.floor(Math.random() * (Math.min(CORRUPT_MAX_W, segW - 260) - CORRUPT_MIN_W + 1));
         const cx = segX + 150 + Math.random() * (segW - 260 - w);
-        if (!inFolders() || !inHillSpan(cx, cx + w, HILL_RAMP_PAD)) {
+        if (!inFolders() || (!inHillSpan(cx, cx + w, HILL_RAMP_PAD) && !inTunnelSpan(cx, cx + w, 0) && !inZipLanding(cx, cx + w, 0))) {
           corrupts.push({ x: cx, w, seed: Math.floor(Math.random() * 1e6), spent: false });
           rings = rings.filter(r => r.x + r.size < cx - 14 || r.x > cx + w + 14 || r.y < gy - 60);   // no bits sitting on the trap
           placeRingArc(cx - 30, cx + w + 30, gy - 110);                                           // round 17: no reward pickup over the trap
@@ -1683,6 +1684,15 @@
         if (inFolders() && nearRamp(px - phw, px + phw, HILL_RAMP_PAD)) {
           let shifted = null;
           for (let cand = segX + 50; cand <= segX + segW - 50; cand += 20) { if (!nearRamp(cand - phw, cand + phw, HILL_RAMP_PAD)) { shifted = cand; break; } }
+          if (shifted === null) {
+            const hiX = curFolder().len - 400;
+            for (let d = 20; d <= 900 && shifted === null; d += 20) {
+              for (const cand of [px + d, px - d]) {
+                if (cand < 1400 || cand > hiX) continue;
+                if (!nearRamp(cand - phw, cand + phw, HILL_RAMP_PAD)) { shifted = cand; break; }
+              }
+            }
+          }
           px = shifted;
         }
         if (px !== null && px > platShadowEnd + 20) {
@@ -1952,7 +1962,7 @@
         if (arenaX && b + PICKUP_CLEAR > arenaX) return 'arena';
         if (groundSegments.some(g => !g.bridge && !g.arena && ra <= g.x + g.width && b >= g.x && folderFinale(g.x, g.width))) return 'run-up';
       }
-      if (inFolders() && inHillSpan(ra, b, HILL_RAMP_PAD)) return 'floor';
+      if (inFolders() && (inHillSpan(ra, b, HILL_RAMP_PAD) || inTunnelSpan(ra, b, 0) || inZipSpan(ra, b, 300))) return 'floor';
       for (let px = ra; px < b; px += 5) if (!ckptPlainFloor(px)) return 'floor';
       if (!ckptPlainFloor(b)) return 'floor';
       for (const [l, r] of hz) if (ckptGap(a, b, l, r) < PICKUP_CLEAR) return 'hazard';
@@ -1994,7 +2004,7 @@
         if (arenaX && b + PICKUP_CLEAR > arenaX) return false;
         if (groundSegments.some(g => !g.bridge && !g.arena && ra <= g.x + g.width && b >= g.x && folderFinale(g.x, g.width))) return false;
       }
-      if (inFolders() && inHillSpan(ra, b, HILL_RAMP_PAD)) return false;
+      if (inFolders() && (inHillSpan(ra, b, HILL_RAMP_PAD) || inTunnelSpan(ra, b, 0) || inZipSpan(ra, b, 300))) return false;
       for (let px = ra; px < b; px += 5) if (!ckptPlainFloor(px)) return false;
       if (!ckptPlainFloor(b)) return false;
       if (platforms.some(p => p.fan && ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR)) return false;
@@ -2055,7 +2065,7 @@
         try { k2 = ckptPlace1(target, avoidView, fileClose); } finally { ckptIgnorePlat = false; }
         if (k2) {
           const a = k2.x - CKPT_W / 2, b = k2.x + CKPT_W / 2, gone = new Set();
-          for (const p of platforms) if (!p.fan && p.group && ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR) gone.add(p.group);
+          for (const p of platforms) if (!p.fan && !p.tunnel && !p.zip && p.group && ckptGap(a, b, p.x, p.x + p.w) < CKPT_PLAT_CLEAR) gone.add(p.group);
           for (const g of gone) if (!g.steps.some(p => p.cluster)) removePlatGroup(g);
           ckptFit(k2.x);                                  // a virus that walked the removed platform is back on the floor: same clearance
           return k2;
@@ -2288,6 +2298,8 @@
       if (s.corruptSpent) corrupts.forEach((c, i) => { c.spent = !!s.corruptSpent[i]; });
       const rx = ckptRespawnX(k);
       for (const r of rings) if (r.x >= rx) r.collected = false;   // v0.4.6 Pass 2: respawn map bits at or ahead of respawn point
+      if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0;
+      zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false;
       player.x = rx; player.y = groundYAt(rx) - player.height; player.velX = 0; player.velY = 0; camLift = 0;
       player.onGround = true; player.facing = 1; player.glowTimer = 0; player.hurtTimer = 0; player.invulnTimer = CKPT_INVULN; prevOnGround = true;
       camera.x = Math.max(0, player.x - VIEW_W * perk('camFrac', 0.30)); camera.stretch = 1;   // camera snaps to her
@@ -2457,7 +2469,7 @@
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
       ducts = []; ductSlotNext = DUCT_ENDLESS_EVERY; ductsDone = false; if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0;   // v0.4.7 ducts + slide
-      hills = []; extraExclusionZones = []; camLift = 0;
+      hills = []; extraExclusionZones = []; tunnels = []; zipLines = []; zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false; camLift = 0;
       fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] }; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
       boss = null; bossShots = []; bossBlasts = []; bossWaves = []; bossPieces = []; arenaLocked = false; exitOpen = false; arenaX = 0;   // round 19
@@ -2470,6 +2482,7 @@
       const spacing = (segW - 60) / (count + 1);
       for (let i = 0; i < count; i++) {
         const rx = segX + 30 + spacing * (i + 1);
+        if (inFolders() && tunnels.some(t => rx >= t.x - 10 && rx <= t.x + t.w + 10)) continue;
         const ry = (inFolders() ? groundYAt(rx) : world.groundY) - RING_FLOAT - RING_SIZE / 2;
         rings.push({
           x: rx, y: ry,
@@ -2620,6 +2633,13 @@
       if (n < 2) shape = 'single';
       let wUse = shape === 'updown' ? Math.min(w, (2 * n - 2) * PLAT_STAIR_DX) : w;   // a pyramid's wide first step never runs under its last (80) down step
       let pieces = platShapeSteps(x, wUse, n, shape, dropGap);
+      if (inFolders()) {
+        const end0z = platShapeEnd(x, wUse, n, shape, dropGap);
+        if (inTunnelSpan(x, end0z, 20) || inZipRideOrStart(x, end0z, 20) || pieces.some(([sx, sw]) => inTunnelSpan(sx, sx + sw, 20) || inZipRideOrStart(sx, sx + sw, 20))) {
+          if (trackFeaturesOn && segX >= LV().pickupStart && platHash(segX, 77) < PLAT_PICKUP_CHANCE) fanDebt.pickup = (fanDebt.pickup || 0) + 1;
+          return;
+        }
+      }
       if (inFolders() && hills.length) {
         const end0 = platShapeEnd(x, wUse, n, shape, dropGap);
         const ov = hills.find(h => x < h.x3 + 40 && end0 > h.x - 40);
@@ -2852,12 +2872,16 @@
     }
     function updateSlide() {
       if (slide.active) {
+        const inTun = tunnelOverhead();
+        if (inTun && slide.spd < TUNNEL_MIN_SPEED) slide.spd = TUNNEL_MIN_SPEED;   // v0.4.9: inside a tunnel, slide keeps going at >= 8 until out
         player.velX = slide.dir * slide.spd;
         if (slide.t > 0) slide.t--;
         if (slide.t <= 0) {
-          if (!ductOverhead()) endSlide();
-          // safety: something solid in front while low (should not happen: ducts are the only ceilings) -> stand up rather than stay stuck
-          else if (Math.abs(player.velX) < 0.5) { if (++slide.stuck > 20 && !ductOverhead()) endSlide(); } else slide.stuck = 0;
+          if (!ductOverhead() && !inTun) endSlide();
+          else if (Math.abs(player.velX) < 0.5) {
+            if (inTun) slide.spd = TUNNEL_MIN_SPEED;
+            else if (++slide.stuck > 20 && !ductOverhead()) endSlide();
+          } else slide.stuck = 0;
         }
         if (!player.onGround && slide.active && player.velY > 1) { /* slid off an edge: stay low until landing, then the timer decides */ }
       } else if (slide.cool > 0) slide.cool--;
@@ -2894,7 +2918,7 @@
     }
     function ductSpotOk(x) {
       const a = x, b = x + DUCT_W;
-      if (inFolders() && inHillSpan(a - DUCT_FLOOR_MARGIN, b + DUCT_FLOOR_MARGIN, HILL_RAMP_PAD)) return false;
+      if (inFolders() && (inHillSpan(a - DUCT_FLOOR_MARGIN, b + DUCT_FLOOR_MARGIN, HILL_RAMP_PAD) || inTunnelSpan(a, b, 20) || inZipSpan(a, b, 20))) return false;
       if (!ductFloorOk(a - DUCT_FLOOR_MARGIN, b + DUCT_FLOOR_MARGIN)) return false;
       if (inFolders() && (folderFinale(a, DUCT_W) || b + 700 > curFolder().len)) return false;
       const gapTo = (l, r) => ckptGap(a, b, l, r);
@@ -3102,6 +3126,235 @@
       }
       hills.sort((a, b) => a.x - b.x);
     }
+    // ------------------------------------------------------------------
+    // v0.4.9 Pass 2: Slide Tunnels (Section 4) and Zip Lines (Section 5) in folders.
+    //   Slide tunnel: 240 long, roof at +160, underside at +56, floating +80 steps (100 wide, 80 out) each side,
+    //     6 bits inside, 4 on roof, 2 per folder (Desktop included). Shared exclusion covers the 240 tunnel span.
+    //     Layout span has 250 flat base floor either side (no hill/duct/fan/ckpt/other platform/corrupt floor).
+    //   Zip line: cyan cable from +280 to +170 (drop 110), length 600-800, +160 launch platform (160 wide) + +80 step,
+    //     8 bits 50 below cable, 400 plain landing zone, 2 per folder (Desktop included).
+    // ------------------------------------------------------------------
+    const TUNNEL_W = 240, TUNNEL_TOP_H = 160, TUNNEL_UNDER = 56, TUNNEL_SPAN_PAD = 250;
+    const TUNNEL_STEP_W = 100, TUNNEL_STEP_GAP = 80, TUNNEL_PER_FOLDER = 2, TUNNEL_MIN_SPEED = 8;
+    let tunnels = [];
+    const ZIP_Y0 = 280, ZIP_Y1 = 170, ZIP_MIN_LEN = 600, ZIP_MAX_LEN = 800;
+    const ZIP_GRAB_LEN = 200, ZIP_GRAB_DIST = 24, ZIP_COOL = 30, ZIP_SPEED = 13;
+    const ZIP_PLAT_W = 160, ZIP_STEP_W = 120, ZIP_STEP_GAP = 80, ZIP_LAND_CLEAR = 400;
+    const ZIP_PER_FOLDER = 2, ZIP_DRAW_W = 81, ZIP_DRAW_H = 130;
+    let zipLines = [];
+    const zip = { active: false, idx: -1, cool: 0, justGrabbed: false };
+
+    function inTunnelSpan(a, b, pad) {
+      const p = pad || 0;
+      for (let i = 0; i < tunnels.length; i++) {
+        const t = tunnels[i];
+        if (a < t.spanB + p && b > t.spanA - p) return true;
+      }
+      return false;
+    }
+    function inZipSpan(a, b, pad) {
+      const p = pad || 0;
+      for (let i = 0; i < zipLines.length; i++) {
+        const z = zipLines[i];
+        if (a < z.spanB + p && b > z.spanA - p) return true;
+      }
+      return false;
+    }
+    function inZipRideOrStart(a, b, pad) {
+      const p = pad || 0;
+      for (let i = 0; i < zipLines.length; i++) {
+        const z = zipLines[i];
+        if (a < z.x1 + 60 + p && b > z.spanA - 20 - p) return true;
+      }
+      return false;
+    }
+    function inZipLanding(a, b, pad) {
+      const p = pad || 0;
+      for (let i = 0; i < zipLines.length; i++) {
+        const z = zipLines[i];
+        if (a < z.x1 + ZIP_LAND_CLEAR + p && b > z.x1 - p) return true;
+      }
+      return false;
+    }
+    function zipCableY(z, x) {
+      const u = Math.max(0, Math.min(1, (x - z.x0) / (z.x1 - z.x0)));
+      return z.y0 + (z.y1 - z.y0) * u;
+    }
+    function tunnelOverhead() {
+      const feet = player.y + player.height;
+      for (let i = 0; i < tunnels.length; i++) {
+        const t = tunnels[i];
+        if (player.x + player.width > t.x && player.x < t.x + t.w && feet - STAND_H < t.underY && feet > t.topY) return true;
+      }
+      return false;
+    }
+    function resolveTunnels(prevX) {
+      const px1 = prevX, px2 = prevX + player.width;
+      const prevY = player.y - player.velY;
+      for (let i = 0; i < tunnels.length; i++) {
+        const t = tunnels[i];
+        const top = t.topY, bot = t.underY;
+        const overlapX = player.x + player.width > t.x && player.x < t.x + t.w;
+        if (!overlapX) continue;
+        const feet = player.y + player.height, head = player.y;
+        if (feet <= top + 0.5) {
+          if (feet >= top - 0.5 && player.velY >= 0) { player.y = top - player.height; player.onGround = true; player.velY = 0; }
+          continue;
+        }
+        if (player.velY >= 0 && prevY + player.height <= top + 14 && feet >= top) {
+          player.y = top - player.height; player.velY = 0; player.onGround = true;
+          continue;
+        }
+        if (head >= bot - 0.5) {
+          if (slide.active && slide.spd < TUNNEL_MIN_SPEED) slide.spd = TUNNEL_MIN_SPEED;
+          continue;
+        }
+        if (player.velY < 0 && prevY >= bot - 4) {
+          player.y = bot; player.velY = 0; continue;
+        }
+        const fromLeft = px2 <= t.x + 2, fromRight = px1 >= t.x + t.w - 2;
+        if (fromLeft) { player.x = t.x - player.width; if (player.velX > 0) player.velX = 0; if (slide.active) slide.spd = 0; continue; }
+        if (fromRight) { player.x = t.x + t.w; if (player.velX < 0) player.velX = 0; if (slide.active) slide.spd = 0; continue; }
+        if (head < bot && feet > top) {
+          if (feet >= world.groundY - 4) {
+            if (!slide.active) { slide.active = true; slide.t = SLIDE_FRAMES; slide.dir = player.facing < 0 ? -1 : 1; slide.spd = TUNNEL_MIN_SPEED; player.height = SLIDE_H; player.y = world.groundY - SLIDE_H; }
+            else slide.spd = Math.max(slide.spd, TUNNEL_MIN_SPEED);
+          } else {
+            player.x = (player.x + player.width / 2 < t.x + t.w / 2) ? (t.x - player.width) : (t.x + t.w);
+          }
+        }
+      }
+    }
+    function reserveFolderTunnels() {
+      if (!inFolders() || tunnels.length) return;
+      const len = curFolder().len, gy = world.groundY;
+      const lo = 1800 + TUNNEL_SPAN_PAD, hi = len - HILL_ARENA_CLEAR - TUNNEL_W - TUNNEL_SPAN_PAD;
+      const ckptAvoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
+      const slots = [[lo, len * 0.48], [len * 0.52, hi]];
+      for (let i = 0; i < TUNNEL_PER_FOLDER; i++) {
+        const sLo = Math.max(lo, slots[i][0]), sHi = Math.min(hi, slots[i][1]);
+        const collect = (a0, b0, padCkpt) => {
+          const out = [];
+          for (let x = Math.ceil(a0 / 40) * 40; x <= b0; x += 40) {
+            const sa = x - TUNNEL_SPAN_PAD, sb = x + TUNNEL_W + TUNNEL_SPAN_PAD;
+            if (fanReserved.some(fn => sa < fn.spanB + 60 && sb > fn.spanA - 60)) continue;
+            if (inHillSpan(sa, sb, 60)) continue;
+            if (ckptAvoid.some(t => sa < t + padCkpt && sb > t - padCkpt)) continue;
+            if (tunnels.some(t => ckptGap(sa, sb, t.spanA, t.spanB) < 600)) continue;
+            out.push(x);
+          }
+          return out;
+        };
+        let cands = collect(sLo, sHi, 320);
+        if (!cands.length) cands = collect(lo, hi, 320);
+        if (!cands.length) cands = collect(lo, hi, 120);
+        if (!cands.length) continue;
+        const pick = cands[Math.floor(fanHash(fanSeed ^ (i * 131 + 41), 307) * cands.length)];
+        const topY = gy - TUNNEL_TOP_H, underY = gy - TUNNEL_UNDER;
+        const t = { x: pick, w: TUNNEL_W, topY, underY, h: underY - topY, spanA: pick - TUNNEL_SPAN_PAD, spanB: pick + TUNNEL_W + TUNNEL_SPAN_PAD };
+        tunnels.push(t);
+        registerExclusionZone(pick, pick + TUNNEL_W);   // Master 15:37: only the 240 tunnel span is kept clear
+        const sTop = platTop(1);
+        platforms.push({ x: pick - TUNNEL_STEP_GAP - TUNNEL_STEP_W, w: TUNNEL_STEP_W, top: sTop, step: 1, role: 'single', group: null, rings: [], tunnel: true });
+        platforms.push({ x: pick + TUNNEL_W + TUNNEL_STEP_GAP, w: TUNNEL_STEP_W, top: sTop, step: 1, role: 'single', group: null, rings: [], tunnel: true });
+        for (let b = 0; b < 6; b++) {
+          const bx = pick + 28 + (TUNNEL_W - 56) * b / 5;
+          rings.push({ x: bx - RING_SIZE / 2, y: gy - 26 - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: b * 0.5, glintOff: b * 0.7, tunnel: true });
+        }
+        for (let b = 0; b < 4; b++) {
+          const bx = pick + 36 + (TUNNEL_W - 72) * b / 3;
+          rings.push({ x: bx - RING_SIZE / 2, y: topY - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: b * 0.6, glintOff: b * 0.9, tunnel: true });
+        }
+      }
+      tunnels.sort((a, b) => a.x - b.x);
+    }
+    function reserveFolderZips() {
+      if (!inFolders() || zipLines.length) return;
+      const len = curFolder().len, gy = world.groundY;
+      const ckptAvoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
+      const preW = ZIP_PLAT_W + ZIP_STEP_GAP + ZIP_STEP_W;
+      const slots = [[1800, len * 0.48], [len * 0.50, len - 300]];
+      for (let i = 0; i < ZIP_PER_FOLDER; i++) {
+        const zLen = ZIP_MIN_LEN + Math.floor(fanHash(fanSeed ^ (i * 197 + 23), 401) * (ZIP_MAX_LEN - ZIP_MIN_LEN + 1));
+        const loX0 = 1800 + preW, hiX0 = len - 300 - zLen - ZIP_LAND_CLEAR;
+        const collect = (a0, b0, ckptPad) => {
+          const out = [];
+          for (let x0 = Math.ceil(a0 / 40) * 40; x0 <= b0; x0 += 40) {
+            const sa = x0 - preW, sb = x0 + zLen + ZIP_LAND_CLEAR;
+            if (sa < 1800 || sb > len - 300) continue;
+            if (fanReserved.some(fn => sa < fn.spanB + 300 && sb > fn.spanA - 300)) continue;
+            if (ckptAvoid.some(t => sa < t + ckptPad && sb > t - ckptPad)) continue;
+            if (inHillSpan(sa, sb, 60)) continue;
+            if (inTunnelSpan(sa, sb, 60)) continue;
+            if (zipLines.some(z => ckptGap(sa, sb, z.spanA, z.spanB) < 500)) continue;
+            out.push(x0);
+          }
+          return out;
+        };
+        let cands = collect(Math.max(loX0, slots[i][0] + preW), Math.min(hiX0, slots[i][1] - zLen - ZIP_LAND_CLEAR), 360);
+        if (!cands.length) cands = collect(loX0, hiX0, 360);
+        if (!cands.length) cands = collect(loX0, hiX0, 310);
+        if (!cands.length) continue;
+        const x0 = cands[Math.floor(fanHash(fanSeed ^ (i * 89 + 59), 433) * cands.length)];
+        const x1 = x0 + zLen, y0 = gy - ZIP_Y0, y1 = gy - ZIP_Y1;
+        const z = { x0, x1, y0, y1, len: zLen, spanA: x0 - preW, spanB: x1 + ZIP_LAND_CLEAR };
+        zipLines.push(z);
+        platforms.push({ x: x0 - preW, w: ZIP_STEP_W, top: platTop(1), step: 1, role: 'single', group: null, rings: [], zip: true });
+        platforms.push({ x: x0 - ZIP_PLAT_W, w: ZIP_PLAT_W, top: platTop(2), step: 2, role: 'single', group: null, rings: [], zip: true });
+        for (let b = 0; b < 8; b++) {
+          const bx = x0 + 50 + (zLen - 100) * b / 7;
+          const by = zipCableY(z, bx) + 50 - RING_SIZE / 2;
+          rings.push({ x: bx - RING_SIZE / 2, y: by, size: RING_SIZE, collected: false, bobOff: b * 0.45, glintOff: b * 0.8, zip: true });
+        }
+      }
+      zipLines.sort((a, b) => a.x0 - b.x0);
+    }
+    function releaseZip(velY) {
+      zip.active = false; zip.idx = -1; zip.cool = ZIP_COOL; zip.justGrabbed = false;
+      player.velX = RUN_SPEED; player.velY = velY; player.onGround = false; player.facing = 1;
+    }
+    function updateZipRide() {
+      const z = zipLines[zip.idx];
+      if (!z) { releaseZip(0); return; }
+      keys.attackPressed = false;
+      player.facing = 1; player.onGround = false;
+      player.x += ZIP_SPEED; player.velX = ZIP_SPEED; player.velY = 0;
+      const cx = player.x + player.width / 2;
+      const cy = zipCableY(z, cx);
+      player.y = cy + 90 - player.height;
+      if (Math.random() < 0.7) {
+        trailParticles.push({ x: cx - 10 - Math.random() * 14, y: cy + 8 + Math.random() * 26, vx: -2 - Math.random() * 3, vy: (Math.random() - 0.5) * 1.5, alpha: 0.9, size: 3.5, color: '#6ff6ff' });
+      }
+      if (!zip.justGrabbed) {
+        if (cx >= z.x1) { releaseZip(0); return; }
+        if (keys.jumpPressed) { keys.jumpPressed = false; SFX.jump(); releaseZip(-6); return; }
+        if (keys.buyPressed) { keys.buyPressed = false; releaseZip(0); return; }
+      } else {
+        keys.jumpPressed = false; keys.buyPressed = false;
+        zip.justGrabbed = false;
+      }
+    }
+    function checkZipGrab() {
+      if (zip.active) return;
+      if (zip.cool > 0) { zip.cool--; return; }
+      if (player.onGround || slide.active || deathState.active || wipe || !zipLines.length) return;
+      const cx = player.x + player.width / 2;
+      for (let i = 0; i < zipLines.length; i++) {
+        const z = zipLines[i];
+        if (cx >= z.x0 && cx <= z.x0 + ZIP_GRAB_LEN) {
+          const cy = zipCableY(z, cx);
+          if (Math.abs(player.y - cy) <= ZIP_GRAB_DIST) {
+            zip.active = true; zip.idx = i; zip.justGrabbed = true;
+            player.velX = ZIP_SPEED; player.velY = 0; player.facing = 1; player.onGround = false;
+            player.y = cy + 90 - player.height;
+            pingJumpUsed = false; ramJumpActive = false; fanFlight = false;
+            keys.jumpPressed = false; keys.buyPressed = false; keys.attackPressed = false;
+            SFX.jump();
+            return;
+          }
+        }
+      }
+    }
 
     let fans = [], fanSlotNext = FAN_ENDLESS_EVERY, fansDone = false, fanFlight = false;
     let fansEnabled = true, fanReserved = [], fanReserveNext = FAN_ENDLESS_EVERY, fanSeed = 0, fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] };
@@ -3249,7 +3502,7 @@
       const gapTo = (l, r) => ckptGap(a, b, l, r);
       if (checkpoints.some(k => gapTo(k.x - CKPT_OPEN / 2 - CKPT_POST_W, k.x + CKPT_OPEN / 2 + CKPT_POST_W) < FAN_CKPT_CLEAR)) return null;
       if (terminals.some(t => gapTo(t.x, t.x + t.w) < FAN_CLEAR)) return null;
-      if (inFolders() && inHillSpan(spanA, spanB, HILL_RAMP_PAD)) return null;
+      if (inFolders() && (inHillSpan(spanA, spanB, HILL_RAMP_PAD) || inTunnelSpan(spanA, spanB, 60) || inZipSpan(spanA, spanB, 300))) return null;
       if (corrupts.some(cr => gapTo(cr.x, cr.x + cr.w) < FAN_CLEAR || (cr.x < spanB && cr.x + cr.w > spanA))) return null;
       if (fclusters.some(fc => !fc.plat && ckptGap(a, b, ckptClusterSpan(fc)[0], ckptClusterSpan(fc)[1]) < 40)) return null;
       if (ducts.some(d => gapTo(d.x, d.x + d.w) < FAN_CLEAR)) return null;
@@ -3588,7 +3841,10 @@
         if (d < bestD) { bestD = d; best = r; }
       }
       if (!best) return false;
-      const lo = best[0] + 1, hi = best[1] - w - 1;
+      let lo = best[0] + 1, hi = best[1] - w - 1;
+      // if relocating a virus that spawned inside a tunnel, keep at least 90 px outside the exit mouth so sliding out isn't an unavoidable hit
+      if (tunnels.some(t => Math.abs(best[0] - (t.x + t.w)) < 2) && hi - (lo + 90) >= 60) lo += 90;
+      if (tunnels.some(t => Math.abs(best[1] - t.x) < 2) && (hi - 90) - lo >= 60) hi -= 90;
       const nx = Math.max(lo, Math.min(hi, e.x));
       const dx = nx - e.x;
       if (dx !== 0) sweepStats.virusMoved++; else sweepStats.virusTrimmed++;
@@ -3645,7 +3901,7 @@
         let done = false;
         for (let d = 10; d <= 3000 && !done; d += 10) for (const dx of [d, -d]) {
           moveClusterBy(c, dx);
-          const ok = !clusterPiecesOnSlope(c) && c.x > ckptSafeEnd() && (!arenaX || c.x < arenaX - 400);
+          const ok = !clusterPiecesOnSlope(c) && !zipLines.some(z => c.x + 130 > z.x0 && c.x - 130 < z.x1 + 40) && c.x > ckptSafeEnd() && (!arenaX || c.x < arenaX - 400);
           if (ok) { done = true; sweepStats.clusterMoved++; break; }
           moveClusterBy(c, -dx);
         }
@@ -3703,6 +3959,34 @@
         const lowBottom = f.baseY + 14 + f.height / 2 + 22;
         if (lowBottom > terr - 6) { const dy = lowBottom - (terr - 6); f.baseY -= dy; f.y -= dy; sweepStats.flyerRaised = (sweepStats.flyerRaised || 0) + 1; }
       }
+      // v0.4.9 Pass 2: no viruses within 60 of any zip ride path or in any zip landing zone (400 plain floor after x1)
+      if (zipLines.length) {
+        const inZipHazard = (a, b, topY, botY) => {
+          for (const z of zipLines) {
+            if (a < z.x1 + ZIP_LAND_CLEAR && b > z.x1) return true;
+            if (a < z.x1 + 60 && b > z.x0 - 60) {
+              const sx0 = Math.max(z.x0, a), sx1 = Math.min(z.x1, b);
+              const cyMin = Math.min(zipCableY(z, sx0), zipCableY(z, sx1));
+              const cyMax = Math.max(zipCableY(z, sx0), zipCableY(z, sx1));
+              if (botY >= cyMin - 60 && topY <= cyMax + 90 + 60) return true;
+            }
+          }
+          return false;
+        };
+        for (const [k, arr] of [['pat', patrollers], ['bru', brutes], ['worm', worms], ['spy', spywares]]) {
+          for (const e of arr.slice()) {
+            const [a, b] = groundVirusRange(k, e);
+            const topY = k === 'spy' ? e.baseY - e.height : e.y;
+            const botY = k === 'spy' ? e.baseY : e.y + e.height;
+            if (inZipHazard(a, b, topY, botY)) { arr.splice(arr.indexOf(e), 1); sweepStats.virusRemoved++; }
+          }
+        }
+        for (const f of flyers.slice()) {
+          const a = Math.min(f.x, f.minX), b = Math.max(f.x + f.width, f.maxX + f.width);
+          const topY = f.baseY - 14, botY = f.baseY + 14 + f.height;
+          if (inZipHazard(a, b, topY, botY)) { flyers.splice(flyers.indexOf(f), 1); sweepStats.flyerRemoved++; }
+        }
+      }
     }
 
     function generateWorld() {
@@ -3718,7 +4002,7 @@
         const segW = Math.floor(MIN_SEGMENT + Math.random() * (MAX_SEGMENT - MIN_SEGMENT));
         groundSegments.push({ x: segX, width: segW });
         genCount++;
-        if (genCount === 1 && fanSeed === 0) { fanSeed = (Math.imul(segW, 2654435761) ^ Math.imul(folderIdx + 1, 0x9e3779b1)) | 0; if (inFolders()) { reserveFolderFans(); reserveFolderHills(); } }
+        if (genCount === 1 && fanSeed === 0) { fanSeed = (Math.imul(segW, 2654435761) ^ Math.imul(folderIdx + 1, 0x9e3779b1)) | 0; if (inFolders()) { reserveFolderFans(); reserveFolderHills(); reserveFolderTunnels(); reserveFolderZips(); } }
         if (!inFolders()) reserveEndlessFansTo(segX + segW + 4000);
         const safeZone = genCount <= 3;
         const inFanSpan = fanReserved.length > 0 && inReservedFanSpan(segX, segX + segW);
@@ -3872,7 +4156,7 @@
         // Gap with ring arc (v0.4.4: never under a stair step; a gap rolled there is owed and made after the next segment past the stair,
         //   so the number of gaps per folder stays as before)
         let gapNow = Math.random() < L.gapChance;
-        const hillBlocksGap = inFolders() && inHillSpan(segX + segW, segX + segW + L.maxGap, HILL_RAMP_PAD);
+        const hillBlocksGap = inFolders() && (inHillSpan(segX + segW, segX + segW + L.maxGap, HILL_RAMP_PAD) || inTunnelSpan(segX + segW, segX + segW + L.maxGap, 0) || inZipLanding(segX + segW, segX + segW + L.maxGap, 0));
         if (platShadowEnd + PLAT_EDGE > segX + segW || hillBlocksGap || (fanReserved.length > 0 && fanReserved.some(fn => segX + segW + L.maxGap >= fn.spanA && segX + segW <= fn.spanB))) { if (gapNow && !hillBlocksGap) gapOwed++; gapNow = false; }
         else if (!gapNow && gapOwed > 0) { gapOwed--; gapNow = true; }
         if (gapNow) {
@@ -4147,7 +4431,7 @@
       return nearest;
     }
     function fireHomingRing() {
-      if (slide.active) return;                        // v0.4.7: no shooting mid-slide
+      if (slide.active || zip.active) return;          // v0.4.7/v0.4.9: no shooting mid-slide or on zip line
       if (castState.timer > 0) return;                 // one cast at a time
       if (wipe) return;                                // v0.4.2 A3: no shot while Mara-Jade is kneeling at a file
       const shotCost = perk('shotCost', SHOT_COST);   // v0.4.5: 15; Hera 12
@@ -4746,6 +5030,11 @@
       generateWorld();
       cleanupWorld();
 
+      // --- Zip line ride vs normal movement ---
+      let standSeg = null;
+      if (zip.active) {
+        updateZipRide();
+      } else {
       // --- Horizontal movement ---
       if (wipe && (deathState.active || !cfiles.includes(wipe.f) || wipe.f.st !== 'repair')) endWipe();   // v0.4.2 A3 safety release
       if (wipe) {
@@ -4827,7 +5116,7 @@
       }
 
       // --- Ground collision (supports ramps & raised hills) ---
-      let onSegment = false, standSeg = null;
+      let onSegment = false;
       const centerX = player.x + player.width / 2;
       const surfY = hills.length ? groundYAt(centerX) : world.groundY;
       for (const seg of groundSegments) {
@@ -4860,7 +5149,10 @@
       }
       player.onGround = onSegment;
       if (ducts.length) resolveDucts(prevX047);            // v0.4.7 item 8: duct sides / underside solid, top standable
-      if (onSegment) { pingJumpUsed = false; ramJumpActive = false; fanFlight = false; } // D4 + v0.4.8
+      if (tunnels.length) resolveTunnels(prevX047);        // v0.4.9 Pass 2: slide tunnels (roof standable, faces solid, underside passable)
+      if (player.onGround) { pingJumpUsed = false; ramJumpActive = false; fanFlight = false; } // D4 + v0.4.8
+      checkZipGrab();                                      // v0.4.9 Pass 2: auto-grab zip cable in air
+      } // end !zip.active
       for (const f of fans) if (f.activeT > 0) f.activeT--;
       if (standSeg && fans.length) {
         const pcx = player.x + player.width / 2;
@@ -6303,6 +6595,123 @@
     }
 
 
+
+    function drawTunnels(pass) {
+      if (!tunnels.length) return;
+      pcbEnsure();
+      const gy = world.groundY, yBase = gy - PCB_TOP;
+      for (const t of tunnels) {
+        if (t.x + t.w < camera.x - 100 || t.x > camera.x + VIEW_W + 100) continue;
+        if (pass === 'back') {
+          ctx.save();
+          ctx.fillStyle = 'rgba(4, 14, 18, 0.62)';
+          ctx.fillRect(t.x, t.underY, t.w, gy - t.underY);
+          for (const lx of [t.x + 56, t.x + t.w - 56]) {
+            const g = ctx.createRadialGradient(lx, t.underY + 2, 2, lx, t.underY + 14, 34);
+            g.addColorStop(0, 'rgba(255, 226, 130, 0.55)');
+            g.addColorStop(1, 'rgba(255, 210, 90, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(lx - 34, t.underY, 68, 42);
+            ctx.fillStyle = '#ffe58a';
+            ctx.fillRect(lx - 10, t.underY, 20, 3);
+          }
+          ctx.restore();
+          continue;
+        }
+        const k = pcbRedAt(t.x + t.w / 2);
+        const railCol = pcbMix(PCB_PAL.green.rail, PCB_PAL.red.rail, k);
+        const mask2Col = pcbMix(PCB_PAL.green.mask2, PCB_PAL.red.mask2, k);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(t.x, t.topY - PCB_TOP, t.w, t.h + PCB_TOP);
+        ctx.clip();
+        const topRow = Math.floor((t.topY - PCB_TOP - yBase) / PCB_TH);
+        for (let row = topRow; yBase + row * PCB_TH < t.underY + 2; row++) {
+          const ry = yBase + row * PCB_TH;
+          for (let ti = Math.floor(t.x / PCB_TW); ti * PCB_TW < t.x + t.w; ti++) {
+            const v = pcbVariantAt(ti + row * 5);
+            const tx = ti * PCB_TW, rk = pcbRedAt(tx + PCB_TW / 2);
+            if (rk < 0.995) ctx.drawImage(PCB.wallG[v], tx, ry, PCB_TW + 0.6, PCB_TH);
+            if (rk > 0.005) { ctx.globalAlpha = rk; ctx.drawImage(PCB.wallR[v], tx, ry, PCB_TW + 0.6, PCB_TH); ctx.globalAlpha = 1; }
+          }
+        }
+        ctx.restore();
+        ctx.fillStyle = mask2Col; ctx.fillRect(t.x, t.topY - PCB_TOP + 3, t.w, 7.5);
+        ctx.save();
+        ctx.strokeStyle = '#f0cc58'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.moveTo(t.x + 6, t.topY - PCB_TOP + 6.5); ctx.lineTo(t.x + t.w - 6, t.topY - PCB_TOP + 6.5); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        ctx.fillStyle = railCol; ctx.fillRect(t.x, t.topY - PCB_TOP, t.w, 3);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(t.x, t.topY - PCB_TOP, t.w, 1);
+        ctx.strokeStyle = railCol; ctx.lineWidth = 2;
+        ctx.strokeRect(t.x + 1, t.topY - PCB_TOP + 1, t.w - 2, t.h + PCB_TOP - 2);
+        const barH = 30, barY = t.underY - barH;
+        ctx.save();
+        ctx.fillStyle = '#182428';
+        ctx.fillRect(t.x + 2, barY, t.w - 4, barH);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(t.x + 2, barY, t.w - 4, 6); ctx.rect(t.x + 2, barY + barH - 6, t.w - 4, 6); ctx.clip();
+        ctx.fillStyle = '#f5c83c'; ctx.fillRect(t.x + 2, barY, t.w - 4, barH);
+        ctx.strokeStyle = '#14181c'; ctx.lineWidth = 5;
+        for (let sx = t.x - 30; sx < t.x + t.w + 30; sx += 14) {
+          ctx.beginPath(); ctx.moveTo(sx, barY + barH); ctx.lineTo(sx + 24, barY); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.fillStyle = '#ffd84d';
+        ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('SLIDE >>', t.x + t.w * 0.30, barY + barH / 2 + 0.5);
+        ctx.fillText('SLIDE >>', t.x + t.w * 0.70, barY + barH / 2 + 0.5);
+        for (const tx of [t.x + 16, t.x + t.w - 16]) {
+          ctx.fillStyle = '#ffd84d';
+          ctx.beginPath(); ctx.moveTo(tx, barY + 9); ctx.lineTo(tx - 7, barY + barH - 9); ctx.lineTo(tx + 7, barY + barH - 9); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#14181c'; ctx.font = 'bold 9px monospace'; ctx.fillText('!', tx, barY + barH / 2 + 1.5);
+        }
+        ctx.restore();
+      }
+    }
+    function drawZipLines() {
+      if (!zipLines.length) return;
+      const gy = world.groundY;
+      for (let i = 0; i < zipLines.length; i++) {
+        const z = zipLines[i];
+        if (z.x1 < camera.x - 160 || z.x0 > camera.x + VIEW_W + 160) continue;
+        const drawPost = (px, topY, botY) => {
+          ctx.save();
+          ctx.fillStyle = '#0e3c2c'; ctx.fillRect(px - 7, topY, 14, botY - topY);
+          ctx.strokeStyle = '#36b57e'; ctx.lineWidth = 1.5; ctx.strokeRect(px - 7, topY, 14, botY - topY);
+          ctx.strokeStyle = '#7de8b2'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(px - 2, botY - 4); ctx.lineTo(px - 2, topY + 12); ctx.moveTo(px + 2, botY - 4); ctx.lineTo(px + 2, topY + 16); ctx.stroke();
+          ctx.fillStyle = '#082632'; ctx.beginPath(); ctx.arc(px, topY + 8, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#68f2ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px, topY + 8, 7, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#c8ffff'; ctx.beginPath(); ctx.arc(px, topY + 8, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        drawPost(z.x0, z.y0 - 8, platTop(2));
+        drawPost(z.x1, z.y1 - 8, gy);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(0, 220, 255, 0.30)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(z.x0, z.y0); ctx.lineTo(z.x1, z.y1); ctx.stroke();
+        ctx.strokeStyle = '#38d9ff'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(z.x0, z.y0); ctx.lineTo(z.x1, z.y1); ctx.stroke();
+        ctx.strokeStyle = '#d4fbff'; ctx.lineWidth = 1.6; ctx.setLineDash([7, 5]);
+        ctx.beginPath(); ctx.moveTo(z.x0, z.y0); ctx.lineTo(z.x1, z.y1); ctx.stroke();
+        ctx.setLineDash([]);
+        const ridingThis = zip.active && zip.idx === i;
+        const hx = ridingThis ? Math.max(z.x0, Math.min(z.x1, player.x + player.width / 2)) : z.x0 + 24;
+        const hy = zipCableY(z, hx);
+        ctx.fillStyle = '#0c2838'; ctx.strokeStyle = ridingThis ? '#ffe97a' : '#7df9ff'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(hx - 8, hy, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(hx + 8, hy, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(hx - 8, hy + 4); ctx.lineTo(hx, hy + 13); ctx.lineTo(hx + 8, hy + 4); ctx.stroke();
+        if (!ridingThis) {
+          ctx.fillStyle = '#7df9ff'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText('>>', hx + 18, hy - 14);
+        }
+        ctx.restore();
+      }
+    }
+
     function drawHills() {
       if (!hills.length) return;
       pcbEnsure();
@@ -6733,8 +7142,16 @@
       ctx.restore();
     }
 
-    // v0.4.8: punch-sheet feet sit further left than in attack (Mara: 8 cell px); shift the punch picture and its lightning so the switch does not step.
-    const PUNCH_FOOT_DX = { mara: 8 };
+    // v0.4.9: punch-sheet foot alignment vs attack cell (cell px); shifts punch picture and lightning so the switch does not step.
+    const PUNCH_FOOT_DX = { mara: 8, kira: 4.2, lyra: 0, sera: 0, iris: 8.8, hera: 0, aria: 6.8, vess: 0, suki: 3.9, lexi: 0, taka: 0, kurumi: 4.0, red: 2.0, gray: 8.0 };
+    // v0.4.9: per-character zip-line grip point [x, y] and lowest foot row in the 160x256 zip pose cell (from zip_points.json)
+    const ZIP_POINTS = {
+      mara: { grip: [80, 11], foot: 183 }, kira: { grip: [79, 11], foot: 183 }, lyra: { grip: [78, 11], foot: 182 },
+      sera: { grip: [78, 11], foot: 183 }, iris: { grip: [79, 11], foot: 192 }, hera: { grip: [80, 11], foot: 194 },
+      aria: { grip: [80, 11], foot: 183 }, vess: { grip: [80, 11], foot: 183 }, suki: { grip: [80, 12], foot: 190 },
+      lexi: { grip: [79, 11], foot: 188 }, taka: { grip: [79, 11], foot: 200 }, kurumi: { grip: [80, 12], foot: 182 },
+      red:  { grip: [80, 11], foot: 192 }, gray: { grip: [80, 12], foot: 190 }
+    };
     function punchDrawDx(mKey) {
       if (!mKey || !mKey.startsWith('punch_')) return 0;
       const off = (PUNCH_FOOT_DX[mKey.slice(6)] || 0) / 128 * MAID_W;
@@ -6916,7 +7333,9 @@
       }
       drawPcbPulses();                                    // round 21: light pulses along the traces
       drawHills();                                        // v0.4.9 ramps & raised hills
+      drawTunnels('back');                                // v0.4.9 Pass 2: tunnel interior behind the maid
       drawPlatforms();                                    // v0.4.2 B3
+      drawZipLines();                                     // v0.4.9 Pass 2: zip-line posts, cable and handle
 
       drawFolderFloor();                                  // round 19: folder floor tint + accent
       drawCorrupts();
@@ -7181,6 +7600,22 @@
         if (!wipe && frame === 'cast2' && castState.timer > CAST_TOTAL - CAST_WINDUP - 3) {   // tiny forward lunge on release (v0.4.2: not while wiping)
           drawSprite(ctx, mKey, mRect, sx + (player.facing < 0 ? -4 : 4), sy, MAID_W, MAID_H, player.facing < 0);
           if (shieldActive > 0) drawFirewallBubble(true);
+        } else if (zip.active && zipLines[zip.idx]) {                                // v0.4.9 Pass 2: hang each maid from her own zip grip point
+          ctx.save();
+          if (player.invulnTimer > 0 && ((player.invulnTimer >> 2) & 1)) ctx.globalAlpha = 0.35;
+          const z = zipLines[zip.idx], zcx = player.x + player.width / 2, zcy = zipCableY(z, zcx);
+          const id = curMaid().id, zKey = 'zip_' + id, zIm = IMG[zKey];
+          if (zIm && zIm.complete && zIm.naturalWidth) {
+            const zp = ZIP_POINTS[id] || ZIP_POINTS.mara;
+            const zdx = zcx - (zp.grip[0] / 160) * ZIP_DRAW_W;
+            const zdy = zcy - (zp.grip[1] / 256) * ZIP_DRAW_H;
+            drawSprite(ctx, zKey, [0, 0, 160, 256], zdx, zdy, ZIP_DRAW_W, ZIP_DRAW_H, false);
+          } else {
+            const [jk, jr] = maidSprite(id, 'jump');
+            drawSprite(ctx, jk, jr, sx, sy, MAID_W, MAID_H, false);
+          }
+          ctx.restore();
+          if (shieldActive > 0) drawFirewallBubble(true);
         } else if (wipe) {                                                           // v0.4.2 A3: the wipe strip replaces her sprite
           ctx.save();
           if (player.invulnTimer > 0 && ((player.invulnTimer >> 2) & 1)) ctx.globalAlpha = 0.35;
@@ -7203,7 +7638,22 @@
         // v0.4.8: punch fist lightning (hit & pull-back pictures, + 6-frame flash on hit)
         if ((frame === 'punchHit' || frame === 'punchBack' || attackState.hitFlash > 0) && !wipe) {
           // fist point in cell pixels, keyed by character. Punch-sheet values; the other characters get their own when their sheets arrive.
-          const fistMapPunch = { mara: { punchWind: [16.5, 189.5], punchHit: [117, 162.5], punchBack: [95, 166] } };
+          const fistMapPunch = {
+            mara:   { punchWind: [16.5, 189.5], punchHit: [117, 162.5], punchBack: [95, 166] },
+            kira:   { punchWind: [12, 187],   punchHit: [109, 164], punchBack: [90, 167] },
+            lyra:   { punchWind: [23, 186],   punchHit: [118, 156], punchBack: [112, 162] },
+            sera:   { punchWind: [21, 186],   punchHit: [119, 160], punchBack: [110, 161] },
+            iris:   { punchWind: [14, 197],   punchHit: [111, 165], punchBack: [90, 168] },
+            hera:   { punchWind: [31, 188],   punchHit: [114, 163], punchBack: [107, 166] },
+            aria:   { punchWind: [16, 188],   punchHit: [112, 162], punchBack: [90, 166] },
+            vess:   { punchWind: [22, 188],   punchHit: [114, 161], punchBack: [109, 162] },
+            suki:   { punchWind: [31, 184],   punchHit: [114, 148], punchBack: [104, 151] },
+            lexi:   { punchWind: [27, 193],   punchHit: [118, 166], punchBack: [108, 167] },
+            taka:   { punchWind: [56, 183],   punchHit: [119, 157], punchBack: [108, 161] },
+            kurumi: { punchWind: [56, 181],   punchHit: [112, 153], punchBack: [95, 156] },
+            red:    { punchWind: [26, 186],   punchHit: [106, 160], punchBack: [95, 164] },
+            gray:   { punchWind: [22, 182],   punchHit: [111, 152], punchBack: [91, 152] }
+          };
           // fallback (attack picture): the fist is the same in all three punch frames, so both lightning frames use the attack fist
           const fistMapAttack = { punchWind: [110, 146], punchHit: [110, 146], punchBack: [110, 146] };
           // attack-picture fist, measured per character (mean of opaque pixels within 10 px of the furthest-right arm pixel, y 110-200)
@@ -7260,6 +7710,7 @@
       }
       drawCheckpoints('front');                           // v0.4.7 item 4: front post + header in front of the maid
       drawDucts();                                        // v0.4.7 item 8
+      drawTunnels('front');                               // v0.4.9 Pass 2: tunnel roof & SLIDE >> fascia over the maid
       drawShotFx();
 
       ctx.restore(); // camera transform
