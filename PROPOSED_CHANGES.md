@@ -88,6 +88,19 @@ Keep the blue sky and add files with icons drifting high up, themed by folder.
 - **Fragmented System32:** Bad Sectors are rare on Desktop and more common in each later folder.
 - **Disk health rating:** a grade at the end of each folder, based on corruption and viruses cleared.
 
+## 9. Controller and Steam Deck support
+
+**Why:** the game only understands keyboard and touch, so playing on a Steam Deck or with a controller needs manual setup.
+
+**Proposal**
+- Built-in controller support for the Steam Deck, DualSense and other standard controllers.
+- Every menu works with a controller: character select, USB port choices, pause and game over. On-screen hints show controller buttons.
+- Optionally, a Steam option in the Linux installer that adds MAIDRUN to the Steam library.
+
+**For now:** add the AppImage to Steam as a non-Steam game and map the buttons to keys with Steam Input.
+
+**Done when:** a full run can be played on a Steam Deck with only the controller, apart from typing a name.
+
 ## Suggested order
 
 1. Bug fix and USB port spacing
@@ -96,5 +109,6 @@ Keep the blue sky and add files with icons drifting high up, themed by folder.
 4. Bad Sectors, with the difficulty curve
 5. Disk health rating
 6. Data cables, pop-ups, chips, then the Recycle Bin
+7. Controller and Steam Deck support
 
 Release and playtest each step separately. Update the README with each one.
