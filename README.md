@@ -36,6 +36,14 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.10
+
+- **CACHE is used once.** Using a stored power-up uses up the Cache, so you need to find or buy another one to store a power-up again.
+- **Disk health.** When you clear a folder, the results show a Disk health grade from S to D, based on how many bugs you squashed and how high corruption got. It does not change your score.
+- **Corrupted floors bounce you out.** In folders, the first time you touch a corrupted floor it still adds +20% corruption, and now it also bounces you out past the edge. There are fewer corrupted floors in each folder.
+- **Bits come back on RETRY FROM SAVE.** Bits that WI-FI pulled away return to where they started if that place is at or ahead of the save point.
+- **USB ports stand clear.** In folders, USB ports keep more space from file clusters, corrupted files and platforms.
+
 ### v0.4.9
 
 - **Curved ramps.** Run up and down hills without jumping. Each ramp starts with a gentle slope, curves upward and becomes gentle again at the top, and the way down works the same.
