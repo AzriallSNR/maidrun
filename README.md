@@ -37,10 +37,13 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 ## What's new
 
 ### v0.4.13
-- **A slower, crackling punch.** The punch lasts a little longer so you can see it, and lightning now crackles forward and spreads into a wall that hits anything in front of her, from the floor to head height.
-- **Zip lines on a platform.** Each zip line now starts on a raised platform reached by a step. Jump up and run into the zip line to ride it and collect its bits, or stay on the floor to skip it.
+- **A slower, crackling punch.** The punch lasts a little longer so you can see it, and lightning now crackles forward and spreads into a wall that hits anything in front of her within her height.
+- **Flyers overhead.** The punch does not hit flyers above her head from the ground. Jump, then punch while in the air to hit them.
+- **Zip lines on a platform.** Each zip line now starts on a raised launch platform reached by a step. The arrows on the platform mark the way. Run right along the launch platform into the zip line to grab it automatically, or jump to grab the cable in mid-air at full speed. Run along the floor to skip it.
+- **Tutorial zip line.** Tutorial station 8 uses the same step and launch platform and teaches you to climb up and run into the zip line, or stay on the floor to skip it.
 - **Folder clusters on fan platforms.** The high platforms reached by fans now hold a folder with files to clean, like the clusters on the floor.
 - **Boss side contact.** Touching a boss from the side, or the edge of its head without a proper stomp, now bounces you off and adds 10% corruption instead of killing you. Stomps still damage the boss, and its shots, blasts, shock waves and dashes still kill.
+- **Slide lightning.** Sliding now sends out a lightning arrow, and the slide defeats viruses as far forward as the tip of the arrow, in either direction.
 
 ### v0.4.12
 - **X confirms menus.** The X jump key now confirms menus and text dialogs like Space and Enter. In a text dialog, press ↑ first if you want to type a name starting with X.
