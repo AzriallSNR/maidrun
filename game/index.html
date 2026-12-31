@@ -5677,7 +5677,34 @@
       }
       return true;
     }
-    function placeFolderHardware() {
+    // v0.4.15: a GPU target needs 45 bits available on the main floor route before it,
+    // and must be at least 40% of the way through the folder.
+    const HW_GPU_MIN_BITS = 45, HW_GPU_MIN_PROGRESS = 0.4;
+    function hwMainFloorBits() {
+      const platBits = new Set();
+      for (const p of platforms) for (const r of (p.rings || [])) platBits.add(r);
+      const xs = [];
+      for (const r of rings) {
+        if (r.collected || platBits.has(r) || r.zip || r.fan || r.gpuId !== undefined) continue;
+        const size = r.size || RING_SIZE;
+        const cx = r.x + size / 2, cy = r.y + size / 2;
+        if (cx < 0 || !pickupOnGround({ x: cx })) continue;
+        const h = groundYAt(cx) - cy;
+        if (h < 0 || h > STAND_H) continue;
+        if (corrupts.some(c => r.x + size > c.x && r.x < c.x + c.w)) continue;
+        xs.push(r.x + size);
+      }
+      // File and folder clusters drop power-ups or USB drives, or are decorative; they do not award bits.
+      xs.sort((a, b) => a - b);
+      return xs;
+    }
+    function hwBitsBefore(x) {
+      let n = 0;
+      for (const end of hwMainFloorBits()) { if (end < x) n++; else break; }
+      return n;
+    }
+
+    function buildFolderHardware(gated, skip) {
       if (!inFolders() || !arenaX) return;
       hwRams = []; hwGpus = []; hwPsus = [];
       ramRate = 1; ramAcc.magnet = ramAcc.ping = ramAcc.speed = ramAcc.ram = 0; psuBoostActive = false;
@@ -5688,6 +5715,13 @@
 
       const pickAndPlace = (kind, bands, salt, commitFn) => {
         const res = hwReserved.find(r => r.kind === kind);
+        let gpuBits = kind === 'gpu' && gated ? hwMainFloorBits() : null;
+        const progressOk = (x) => {
+          if (kind !== 'gpu' || !gated) return true;
+          if (x < curFolder().len * HW_GPU_MIN_PROGRESS) return false;
+          if (gpuBits.length < HW_GPU_MIN_BITS) return false;
+          return gpuBits[HW_GPU_MIN_BITS - 1] < x;
+        };
         const scoreSpot = (x) => {
           const [a, b] = hwTotalSpan(kind, x);
           let sc = 0;
@@ -5698,6 +5732,7 @@
           return sc;
         };
         const tryX = (x) => {
+          if (!progressOk(x)) return false;
           if (!hwImmovOk(kind, x)) return false;
           const [a, b] = hwTotalSpan(kind, x);
           if (!hwRelocateFilesIn(a, b)) return false;
@@ -5712,7 +5747,7 @@
           const start = Math.ceil(Math.max(lo, minX) / 20) * 20;
           const end = Math.floor(Math.min(hi, maxX) / 20) * 20;
           for (let x = start; x <= end; x += 20) {
-            if (hwImmovOk(kind, x)) cands.push({ x, sc: scoreSpot(x) });
+            if (progressOk(x) && hwImmovOk(kind, x)) cands.push({ x, sc: scoreSpot(x) });
           }
           if (!cands.length) continue;
           cands.sort((p, q) => p.sc - q.sc);
@@ -5730,18 +5765,118 @@
 
       const span = Math.max(1000, hi - lo);
       // Place widest first (GPU -> PSU -> RAM) while preferring RAM < PSU < GPU order
-      const gx = pickAndPlace('gpu', [[lo + span * 0.54, hi], [lo + span * 0.35, hi], [lo, hi]], 301, (x) => { addGpuObject(x); hwPlaceInfo.gpu = x; });
-      if (gx < 0) hwPlaceInfo.omitted.push('gpu');
+      const gpuLo = gated ? Math.max(lo, curFolder().len * HW_GPU_MIN_PROGRESS) : lo;
+      const gpuBands = [[Math.max(gpuLo, lo + span * 0.54), hi], [Math.max(gpuLo, lo + span * 0.35), hi], [gpuLo, hi]];
+      const putGpu = (x) => { addGpuObject(x); hwPlaceInfo.gpu = x; };
+      if (skip && skip.relocate) {
+        const info = skip.info;
+        hwRams = skip.rams; hwPsus = skip.psus;
+        hwPlaceInfo.ram = info.ram; hwPlaceInfo.psu = info.psu;
+        hwPlaceInfo.omitted = info.omitted.filter(k => k !== 'gpu');
+        const after = Math.max(info.ram === null ? -Infinity : info.ram + 1, info.psu === null ? -Infinity : info.psu + 1);
+        const ordered = [[Math.max(gpuLo, after), hi], ...gpuBands];
+        if (pickAndPlace('gpu', ordered, 301, putGpu) < 0) hwPlaceInfo.omitted.push('gpu');
+      } else {
+        const gx = pickAndPlace('gpu', gpuBands, 301, putGpu);
+        if (gx < 0) hwPlaceInfo.omitted.push('gpu');
 
-      const psuMax = gx >= 0 ? gx - 40 : hi;
-      const ux = pickAndPlace('psu', [[lo + span * 0.28, Math.min(psuMax, lo + span * 0.76)], [lo, psuMax], [lo, hi]], 201, (x) => { hwPsus.push({ x, state: 'broken', damaged: false, anim: 0, sparkT: 0 }); hwPlaceInfo.psu = x; });
-      if (ux < 0) hwPlaceInfo.omitted.push('psu');
+        const psuMax = gx >= 0 ? gx - 40 : hi;
+        const ux = skip && skip.psu ? -1 : pickAndPlace('psu', [[lo + span * 0.28, Math.min(psuMax, lo + span * 0.76)], [lo, psuMax], [lo, hi]], 201, (x) => { hwPsus.push({ x, state: 'broken', damaged: false, anim: 0, sparkT: 0 }); hwPlaceInfo.psu = x; });
+        if (ux < 0) hwPlaceInfo.omitted.push('psu');
 
-      const ramMax = ux >= 0 ? ux - 40 : (gx >= 0 ? gx - 40 : hi);
-      const rx = pickAndPlace('ram', [[lo, Math.min(ramMax, lo + span * 0.48)], [lo, ramMax], [lo, hi]], 101, (x) => { hwRams.push({ x, state: 'broken', anim: 0, popped: null }); hwPlaceInfo.ram = x; });
-      if (rx < 0) hwPlaceInfo.omitted.push('ram');
+        const ramMax = ux >= 0 ? ux - 40 : (gx >= 0 ? gx - 40 : hi);
+        const rx = skip && skip.ram ? -1 : pickAndPlace('ram', [[lo, Math.min(ramMax, lo + span * 0.48)], [lo, ramMax], [lo, hi]], 101, (x) => { hwRams.push({ x, state: 'broken', anim: 0, popped: null }); hwPlaceInfo.ram = x; });
+        if (rx < 0) hwPlaceInfo.omitted.push('ram');
+      }
 
       if (needRefillCorrupts > 0) refillCorruptedFloors();
+      if (gated) {
+        // Refilling corrupted floors removes the floor bits on those patches. Never leave an early or underfunded GPU.
+        if (hwGpus.length && !hwGpuProgressOk(hwGpus[0])) hwRemoveGpu();
+        hwPlaceInfo.gpuOmitted = hwPlaceInfo.omitted.filter(k => k === 'gpu').length;
+      }
+    }
+    function hwGpuProgressOk(g) {
+      return g.x >= curFolder().len * HW_GPU_MIN_PROGRESS && hwBitsBefore(g.x) >= HW_GPU_MIN_BITS;
+    }
+    function hwRemoveGpu() {
+      const g = hwGpus[0];
+      if (!g) return;
+      platforms = platforms.filter(p => p.gpu !== g);
+      rings = rings.filter(r => r.gpuId !== g.id);
+      hwGpus = [];
+      hwPlaceInfo.gpu = null;
+      if (!hwPlaceInfo.omitted.includes('gpu')) hwPlaceInfo.omitted.push('gpu');
+    }
+    function hwPlacementSnapshot() {
+      const v = { platforms: platforms, rings: rings, corrupts: corrupts, pickups: pickups,
+        patrollers: patrollers, brutes: brutes, worms: worms, spywares: spywares, flyers: flyers,
+        hwRams: hwRams, hwGpus: hwGpus, hwPsus: hwPsus };
+      const contents = {};
+      for (const k of Object.keys(v)) contents[k] = v[k].slice();
+      const props = [];
+      const seen = new Set();
+      const remember = (o, keys) => {
+        if (!o || seen.has(o)) return;
+        seen.add(o);
+        const saved = keys.map(k => [k, Object.prototype.hasOwnProperty.call(o, k), o[k]]);
+        props.push(() => {
+          for (const [k, had, val] of saved) { if (had) o[k] = val; else delete o[k]; }
+        });
+      };
+      for (const f of cfiles) remember(f, ['x']);
+      for (const cl of fclusters) {
+        remember(cl, ['x']);
+        for (const n of cl.files) remember(n.f, ['x']);
+      }
+      for (const ch of chips) remember(ch, ['sx', 'cx', 'runUp']);
+      remember(patchThinInfo, ['after', 'refilled']);
+      const chipInfo = chipPlaceInfo, relaxed = chipInfo && chipInfo.relaxed;
+      const relaxedCopy = relaxed ? relaxed.slice() : null;
+      const info = hwPlaceInfo;
+      return () => {
+        platforms = v.platforms; rings = v.rings; corrupts = v.corrupts; pickups = v.pickups;
+        patrollers = v.patrollers; brutes = v.brutes; worms = v.worms; spywares = v.spywares; flyers = v.flyers;
+        hwRams = v.hwRams; hwGpus = v.hwGpus; hwPsus = v.hwPsus;
+        for (const k of Object.keys(v)) {
+          const arr = v[k], copy = contents[k];
+          arr.length = copy.length;
+          for (let i = 0; i < copy.length; i++) arr[i] = copy[i];
+        }
+        for (const restore of props) restore();
+        chipPlaceInfo = chipInfo;
+        if (relaxed) { chipInfo.relaxed = relaxed; relaxed.length = relaxedCopy.length; for (let i = 0; i < relaxedCopy.length; i++) relaxed[i] = relaxedCopy[i]; }
+        hwPlaceInfo = info;
+      };
+    }
+    function hwPlacementCounts() {
+      return [hwRams.length, hwPsus.length, chips.length, cfiles.length, fclusters.length, corrupts.length,
+              terminals.length, zipLines.length, tunnels.length, hills.length, fans.length].join(',');
+    }
+    function placeFolderHardware() {
+      if (!inFolders() || !arenaX) return;
+      // Start with the 0.4.14 layout. Keep it unchanged when its GPU already meets the new rules.
+      const initial = hwPlacementSnapshot();
+      buildFolderHardware(false);
+      if (hwGpus.length && hwGpuProgressOk(hwGpus[0])) {
+        hwPlaceInfo.gpuOmitted = 0;
+        return;
+      }
+      const expected = hwPlacementCounts();
+      const hadRam = hwRams.length > 0, hadPsu = hwPsus.length > 0;
+      const legacy = hwPlacementSnapshot();
+      initial();
+      buildFolderHardware(true);
+      if (hwPlacementCounts() !== expected && ((hwRams.length && !hadRam) || (hwPsus.length && !hadPsu))) {
+        initial();
+        buildFolderHardware(true, { ram: !hadRam, psu: !hadPsu });
+      }
+      if (hwPlacementCounts() !== expected) {
+        // Preserve the previous RAM, PSU and other placed objects; change only the GPU.
+        legacy();
+        hwRemoveGpu();
+        buildFolderHardware(true, { relocate: true, info: hwPlaceInfo, rams: hwRams, psus: hwPsus });
+      }
     }
     function onFixedPsuStrip() {
       if (!inFolders() && !tutorialActive) return false;

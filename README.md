@@ -36,6 +36,9 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.15
+- The GPU target now appears later in each folder, after you've had a chance to collect bits.
+
 ### v0.4.14
 - **Loose RAM.** Jump onto a loose memory stick to make timed power-ups last 50% longer for the rest of the folder. Passing it without fixing it makes them run out sooner.
 - **Glitching GPU.** Shoot the reset target to make its flickering platforms solid and collect up to 30 bits.
