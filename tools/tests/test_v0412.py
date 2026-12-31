@@ -268,8 +268,8 @@ async def main():
               };
             }""")
             print('BULK_100:', json.dumps(bulk), flush=True)
-            check(2, '100 folders: 2 zips/folder, 0 zip step platforms, 0 corrupts or ground viruses in [x0-240, x0+100], exact corrupted floor counts',
-                  bulk['zipCountBad'] == 0 and bulk['zipStepPlats'] == 0
+            check(2, '100 folders: 2 zips/folder, 4 zip step/launch platforms per folder, 0 corrupts or ground viruses in [x0-240, x0+100], exact corrupted floor counts',
+                  bulk['zipCountBad'] == 0 and bulk['zipStepPlats'] == 400
                   and bulk['zipApproachCorrupt'] == 0 and bulk['zipApproachVirus'] == 0
                   and bulk['patchShort'] == 0,
                   bulk)

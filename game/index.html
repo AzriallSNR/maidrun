@@ -4714,7 +4714,7 @@
       }
       settlePickups();
       if (trackFeaturesOn) {                                   // D5: corrupted files once the hazards around them exist
-        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) { placeFolderFans(); settleAfterFans(); } }
+        if (inFolders()) { if (arenaX && !cfilesPlaced) placeFolderFiles(); if (arenaX && !ckptsPlaced) placeFolderCkpts(); if (arenaX && ckptsPlaced && !fansDone) { fixFileClusters(false); placeFolderFans(); settleAfterFans(); } }
         else { placeEndlessFiles(); placeEndlessCkpts(); placeEndlessFans(); }
       }
       sweepExclusionZones();                                   // v0.4.9: safety net, nothing left on a slope after all placement and relocation
@@ -4919,9 +4919,17 @@
     // v0.4.11 Section 7: final file-cluster & standalone-file relocation pass
     // ------------------------------------------------------------------
     let fileFixInfo = null;
+    function clusterHitsFanSpan(c, hx) {
+      if (!inFolders() || !fanReserved.length) return false;
+      const d = c.files.map(f => f.dx);
+      const l = hx + Math.min(-NODE_FOLDER / 2, Math.min(...d) - 20);
+      const r = hx + Math.max(NODE_FOLDER / 2, Math.max(...d) + 20);
+      return fanReserved.some(fn => ckptGap(fn.a, fn.b, l, r) < 40);
+    }
     function clusterOkNow(c) {
       const floorSurf = (qx) => inFolders() ? groundYAt(qx) : world.groundY;
       const surfFn = c.plat ? () => c.plat.top : floorSurf;
+      if (!c.plat && clusterHitsFanSpan(c, c.x)) return false;
       return clusterLayoutClear(c.x, c.files, null, surfFn, c.plat || null);
     }
     function relocateClusterToPlat(c, newPlat, newHx) {
@@ -4973,6 +4981,7 @@
         if (fclusters.some(o => o !== c && Math.abs(o.x - hx) < NODE_CLUSTER_GAP)) return false;
         if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, p.x, p.x + p.w) < CKPT_PLAT_CLEAR)) return false;
         if (p !== c.plat && platGroupInSaveWindow(p)) return false;
+        if (clusterHitsFanSpan(c, hx)) return false;
         if (flyers.some(fl => fl.maxX + fl.width > p.x - 20 && fl.minX < p.x + p.w + 20 && fl.baseY < p.top + PLAT_THICK && fl.baseY + fl.height > p.top - 100)) return false;
         for (const n of c.files) {
           const fx = hx + n.dx;
@@ -4994,6 +5003,7 @@
         if (inFolders() && (inExclusionZone(hx - NODE_FOLDER / 2, hx + NODE_FOLDER / 2) || c.files.some(n => inExclusionZone(hx + n.dx - 20, hx + n.dx + 20)) || zipLines.some(z => hx + 130 > z.x0 && hx - 130 < z.x1 + 40))) return false;
         if (checkpoints.some(kp => ckptGap(kp.x - CKPT_W / 2, kp.x + CKPT_W / 2, sl, sr) < PLAT_CLUSTER_GAP)) return false;
         if (fclusters.some(o => o !== c && Math.abs(o.x - hx) < NODE_CLUSTER_GAP)) return false;
+        if (clusterHitsFanSpan(c, hx)) return false;
         for (const n of c.files) {
           const fx = hx + n.dx;
           if (n.f) {
