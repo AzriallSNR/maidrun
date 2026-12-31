@@ -289,7 +289,7 @@ async def main():
                   const z = zipLines[zi];
                   releaseAllKeys();
                   zip.active = false; zip.idx = -1; zip.cool = 0; zip.lift = null;
-                  player.x = z.x0 - 80; player.y = world.groundY - STAND_H; player.height = STAND_H;
+                  player.x = z.x0 - 40 - player.width / 2; player.y = platTop(2) - STAND_H; player.height = STAND_H;
                   player.velX = RUN_SPEED; player.velY = 0; player.onGround = true; player.facing = 1;
                   keys.right = true;
                   let sawLift = false, liftFrames = 0, sawRide = false, released = false;
@@ -365,11 +365,11 @@ async def main():
 
               return { autoGrabOk, autoGrabTotal, liftFramesOk, leftGrab, stillGrab, jumpGrab, slideGrab, droppedCool, regrabDuringCool, jumpedOff, bounceAirGrab, bounceLandGrab };
             }""")
-            check(2, 'Zip runtime: 10 folders auto-grab & 12f lift, left/still/jump/slide skip, Down drop cool, jump off, bounce-land grab',
+            check(2, 'Zip runtime: 10 folders platform auto-grab & 12f lift, left/still/jump/slide skip, Down drop cool, jump off, floor bounce does not grab',
                   zip_rt['autoGrabOk'] == zip_rt['autoGrabTotal'] and zip_rt['autoGrabTotal'] == 20 and zip_rt['liftFramesOk']
                   and not zip_rt['leftGrab'] and not zip_rt['stillGrab'] and not zip_rt['jumpGrab'] and not zip_rt['slideGrab']
                   and zip_rt['droppedCool'] == 30 and not zip_rt['regrabDuringCool'] and zip_rt['jumpedOff']
-                  and not zip_rt['bounceAirGrab'] and zip_rt['bounceLandGrab'],
+                  and not zip_rt['bounceAirGrab'] and not zip_rt['bounceLandGrab'],
                   zip_rt)
 
             # Screenshots for Part 2: zip_auto_grab.png and zip_auto_lift.png (folderCard = 0 so no intro card covers them)

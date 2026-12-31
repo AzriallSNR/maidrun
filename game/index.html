@@ -3724,10 +3724,13 @@
       if (!player.onGround || player.velX <= 1 || slide.active || bounce.active || recoil.active || wipe || deathState.active) return;
       const cx = player.x + player.width / 2;
       const feet = player.y + player.height;
-      if (Math.abs(feet - groundYAt(cx)) > 2) return;
+      const launchTop = platTop(2);
+      if (Math.abs(feet - launchTop) > 2) return;
       for (let i = 0; i < zipLines.length; i++) {
         const z = zipLines[i];
-        if (cx >= z.x0 - 10 && cx <= z.x0 + 60) {
+        // v0.4.13: grab only on the launch platform, from x0 - 50. Floor grab removed.
+        const onLaunch = platforms.some(pl => pl.zip && pl.step === 2 && Math.abs(pl.top - launchTop) < 1 && player.x + player.width > pl.x && player.x < pl.x + pl.w && Math.abs(pl.x - (z.x0 - 160)) < 2);
+        if (onLaunch && cx >= z.x0 - 50) {
           zip.lift = { idx: i, t: 0, sx: cx, sy: feet };
           player.onGround = false; player.velX = 0; player.velY = 0; player.facing = 1;
           keys.jumpPressed = false; keys.buyPressed = false; keys.attackPressed = false;
@@ -6707,10 +6710,19 @@
         if (explosions[i].timer <= 0) explosions.splice(i, 1);
       }
 
+    function slideKillTouches(e) {
+      if (!slide.active || deathState.active) return false;
+      if (!(player.y < e.y + e.height && player.y + player.height > e.y)) return false;
+      const dir = slide.dir < 0 ? -1 : 1;
+      const left = dir > 0 ? player.x : player.x - 35;
+      const right = dir > 0 ? player.x + 65 : player.x + player.width;
+      return left < e.x + e.width && right > e.x;
+    }
       // --- Patroller collision ---
       for (let i = patrollers.length - 1; i >= 0; i--) {
         const p = patrollers[i];
-        if (player.x < p.x + p.width && player.x + player.width > p.x && player.y < p.y + p.height && player.y + player.height > p.y) {
+        const pTouch = player.x < p.x + p.width && player.x + player.width > p.x && player.y < p.y + p.height && player.y + player.height > p.y;
+        if (pTouch || slideKillTouches(p)) {
           if (slide.active && !deathState.active) { slide.killT = 6;
             explosions.push({ x: p.x + p.width / 2, y: p.y + p.height / 2, timer: 18 });
             killEnemy('ground', p);
@@ -6724,14 +6736,15 @@
       // --- Brute stomp ---
       for (let i = brutes.length - 1; i >= 0; i--) {
         const b = brutes[i];
-        if (player.x < b.x + b.width && player.x + player.width > b.x && player.y < b.y + b.height && player.y + player.height > b.y) {
+        const bTouch = player.x < b.x + b.width && player.x + player.width > b.x && player.y < b.y + b.height && player.y + player.height > b.y;
+        if (bTouch || slideKillTouches(b)) {
           if (slide.active && !deathState.active) { slide.killT = 6;
             explosions.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, timer: 22 });
             killEnemy('brute', b);
             brutes.splice(i, 1);
             score += 100;
             SFX.hit();
-          } else {
+          } else if (bTouch) {
             const playerBottom = player.y + player.height;
             const comingFromAbove = player.velY > 0 && (playerBottom - b.y) < 20;
             if (comingFromAbove) {
@@ -6750,21 +6763,22 @@
       // --- Flyer collision: stomp from above or get hurt ---
       for (let i = flyers.length - 1; i >= 0; i--) {
         const f = flyers[i];
-        if (player.x < f.x + f.width && player.x + player.width > f.x && player.y < f.y + f.height && player.y + player.height > f.y) {
+        const fTouch = player.x < f.x + f.width && player.x + player.width > f.x && player.y < f.y + f.height && player.y + player.height > f.y;
+        if (fTouch || slideKillTouches(f)) {
           if (slide.active && !deathState.active) { slide.killT = 6;
             explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
             killEnemy('flyer', f);
             flyers.splice(i, 1);
             score += 100;
             SFX.hit();
-          } else if (player.velY > 0 && (player.y + player.height - f.y) < 16) {
+          } else if (fTouch && player.velY > 0 && (player.y + player.height - f.y) < 16) {
             player.velY = -8;
             explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
             killEnemy('flyer', f);
             flyers.splice(i, 1);
             score += 100;
             SFX.stomp();
-          } else if (enemyContact('flyer', flyers, i)) break;
+          } else if (fTouch && enemyContact('flyer', flyers, i)) break;
         }
       }
 
@@ -6783,7 +6797,8 @@
           if (w.x <= w.minX) { w.x = w.minX; w.dir = 1; }
           else if (w.x >= w.maxX) { w.x = w.maxX; w.dir = -1; }
         }
-        if (player.x < w.x + w.width && player.x + player.width > w.x && player.y < w.y + w.height && player.y + player.height > w.y) {
+        const wTouch = player.x < w.x + w.width && player.x + player.width > w.x && player.y < w.y + w.height && player.y + player.height > w.y;
+        if (wTouch || slideKillTouches(w)) {
           if (slide.active && !deathState.active) { slide.killT = 6;
             const wk = w.half ? 'wormHalf' : 'worm';
             explosions.push({ x: w.x + w.width / 2, y: w.y + w.height / 2, timer: 18 });
@@ -6791,7 +6806,7 @@
             worms.splice(i, 1);
             score += w.half ? 50 : 100;
             SFX.hit();
-          } else {
+          } else if (wTouch) {
             const comingFromAbove = player.velY > 0 && (player.y + player.height - w.y) < 20;
             if (comingFromAbove) {
               player.velY = -9;
@@ -6824,14 +6839,15 @@
           const pcx = player.x + player.width / 2, scx = s.x + s.width / 2;
           s.dir = pcx >= scx ? 1 : -1;
           s.x = Math.max(s.minX, Math.min(s.maxX, s.x + s.speed * s.dir * vws));
-          if (player.x < s.x + s.width && player.x + player.width > s.x && player.y < s.y + s.height && player.y + player.height > s.y) {
+          const sTouch = player.x < s.x + s.width && player.x + player.width > s.x && player.y < s.y + s.height && player.y + player.height > s.y;
+          if (sTouch || slideKillTouches(s)) {
             if (slide.active && !deathState.active) { slide.killT = 6;
               explosions.push({ x: s.x + s.width / 2, y: s.y + s.height / 2, timer: 18 });
               killEnemy('spyware', s);
               spywares.splice(i, 1);
               score += 100;
               SFX.hit();
-            } else {
+            } else if (sTouch) {
               const comingFromAbove = player.velY > 0 && (player.y + player.height - s.y) < 20;
               if (comingFromAbove) {
                 player.velY = -9;
@@ -7947,20 +7963,19 @@
           ctx.fillStyle = '#c8ffff'; ctx.beginPath(); ctx.arc(px, topY + 8, 2.5, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         };
-        drawPost(z.x0, z.y0 - 8, gy);
+        const launchTop = platTop(2);
+        drawPost(z.x0, z.y0 - 8, inFolders() ? launchTop : gy);
         drawPost(z.x1, z.y1 - 8, gy);
-        // v0.4.12: auto-grab floor markers at x0 - 120 and x0 - 60 + short cyan post light
-        ctx.save();
-        const zPulse = 0.65 + 0.35 * Math.sin(skyMs * 0.008);
-        ctx.fillStyle = 'rgba(56, 217, 255, ' + zPulse.toFixed(2) + ')';
-        ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-        ctx.fillText('>>', z.x0 - 120, gy - 4);
-        ctx.fillText('>>', z.x0 - 60, gy - 4);
-        ctx.fillStyle = 'rgba(0, 220, 255, ' + (0.28 * zPulse).toFixed(2) + ')';
-        ctx.beginPath(); ctx.arc(z.x0, gy - 12, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#7df9ff'; ctx.fillRect(z.x0 - 5, gy - 20, 10, 16);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(z.x0 - 2, gy - 17, 4, 10);
-        ctx.restore();
+        if (inFolders()) {
+          // v0.4.13: >> on the launch platform, floor markers and post light removed
+          ctx.save();
+          const zPulse = 0.65 + 0.35 * Math.sin(skyMs * 0.008);
+          ctx.fillStyle = 'rgba(56, 217, 255, ' + zPulse.toFixed(2) + ')';
+          ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillText('>>', z.x0 - 110, launchTop - 4);
+          ctx.fillText('>>', z.x0 - 60, launchTop - 4);
+          ctx.restore();
+        }
         ctx.save();
         ctx.strokeStyle = 'rgba(0, 220, 255, 0.30)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(z.x0, z.y0); ctx.lineTo(z.x1, z.y1); ctx.stroke();
@@ -10410,7 +10425,7 @@
       { id: 5, from: 7650,  to: 10050, kb: 'Leave a bug behind and corruption goes up. Defeat bugs to bring it down', touch: 'Leave a bug behind and corruption goes up. Defeat bugs to bring it down' },
       { id: 6, from: 10050, to: 11850, kb: 'Jump over the corrupted floor, or it adds 20% corruption', touch: 'Jump over the corrupted floor, or it adds 20% corruption' },
       { id: 7, from: 11850, to: 14250, kb: 'Press \u2193 or S to slide through the tunnel. Sliding into a bug defeats it', touch: 'Press SLIDE to slide through the tunnel. Sliding into a bug defeats it' },
-      { id: 8, from: 14250, to: 16950, kb: 'Run into the zip line to grab it. Jump before it to skip it', touch: 'Run into the zip line to grab it. Jump before it to skip it' },
+      { id: 8, from: 14250, to: 16950, kb: 'Jump up the steps to the zip line platform and run into the zip line. Stay on the floor to skip it', touch: 'Jump up the steps to the zip line platform and run into it. Stay on the floor to skip it' },
       { id: 9, from: 16950, to: 18750, kb: 'Touch the corrupted file to clean it', touch: 'Touch the corrupted file to clean it' },
       { id: 10, from: 18750, to: 20550, kb: 'Press \u2193 or S at the port to buy a power-up for 30 bits', touch: 'Press PORT at the port to buy a power-up for 30 bits' },
       { id: 11, from: 20550, to: 21900, kb: 'Slide over the switch to cool the chip', touch: 'Press SLIDE over the switch to cool the chip' },
@@ -10460,10 +10475,12 @@
         rings.push({ x: bx - RING_SIZE / 2, y: topY - RING_FLOAT - RING_SIZE / 2, size: RING_SIZE, collected: false, bobOff: b * 0.6, glintOff: b * 0.9, tunnel: true });
       }
       patrollers.push({ x: 13070, y: gy - 30, width: 30, height: 30, minX: 13040, maxX: 13100, speed: 1.2, dir: 1, tutId: 'p7' });
-      // Station 8: automatic zip line x0 15150, length 700, no steps
+      // Station 8: zip line x0 15150, length 700, with the +80 step and +160 launch platform
       const zx0 = 15150, zx1 = zx0 + 700;
       const tz = { x0: zx0, x1: zx1, y0: gy - ZIP_Y0, y1: gy - ZIP_Y1, len: 700, spanA: zx0 - 240, spanB: zx1 + ZIP_LAND_CLEAR };
       zipLines.push(tz);
+      platforms.push({ x: zx0 - 240, w: 80, top: platTop(1), step: 1, role: 'single', group: null, rings: [], zip: true });
+      platforms.push({ x: zx0 - 160, w: 160, top: platTop(2), step: 2, role: 'single', group: null, rings: [], zip: true });
       for (let b = 0; b < 8; b++) {
         const bx = zx0 + 50 + (700 - 100) * b / 7;
         const by = zipCableY(tz, bx) + 50 - RING_SIZE / 2;

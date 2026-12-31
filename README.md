@@ -38,6 +38,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ### v0.4.13
 - **A slower, crackling punch.** The punch lasts a little longer so you can see it, and lightning now crackles forward and spreads into a wall that hits anything in front of her, from the floor to head height.
+- **Zip lines on a platform.** Each zip line now starts on a raised platform reached by a step. Jump up and run into the zip line to ride it and collect its bits, or stay on the floor to skip it.
 - **Folder clusters on fan platforms.** The high platforms reached by fans now hold a folder with files to clean, like the clusters on the floor.
 - **Boss side contact.** Touching a boss from the side, or the edge of its head without a proper stomp, now bounces you off and adds 10% corruption instead of killing you. Stomps still damage the boss, and its shots, blasts, shock waves and dashes still kill.
 
@@ -270,7 +271,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 | V | Use the power-up stored in CACHE |
 | 1 / 2 / 3 / 4 / 5 / 6 | In the USB port chooser: pick WI-FI / FIREWALL / OVERCLOCK / PING / CACHE / RAM BOOST (30 bits) directly |
 | ← → or A / D, Z / C, Enter / Space / X / ↑, Esc | In the USB port chooser: move (Z = next, C = previous), confirm, cancel a purchase |
-| Zip line | Run right along the floor into the start of the zip line to grab it automatically. Jump before it to skip it. Press Space, X or ↑ to jump off, or ↓ or S to drop. |
+| Zip line | Jump up the step and onto the zip line platform, then run right into the zip line to grab it automatically. Stay on the floor to skip it. Press Space, X or ↑ to jump off, or ↓ or S to drop. |
 | P or Esc | Pause |
 | M | Mute |
 | R | Restart |

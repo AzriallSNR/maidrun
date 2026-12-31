@@ -157,6 +157,8 @@ async def playthrough(browser, url, check, errors, shots):
         port_before = None
         port_after = None
         last_x = None
+        z8air = 0
+        z8short = 0
 
         async def jump():
             nonlocal jump_hold
@@ -181,6 +183,12 @@ async def playthrough(browser, url, check, errors, shots):
                 if jump_hold == 0:
                     await pg.keyboard.up('Space')
                     p.held.discard('Space')
+            if z8short:
+                z8short -= 1
+                if z8short == 0 and 'z8j2' not in flags:
+                    await pg.keyboard.up('Space')
+                    p.held.discard('Space')
+                    jump_hold = 0
 
             move = 'ArrowRight'
             enemy = {e['id']:e for e in s['enemies']}
@@ -289,6 +297,25 @@ async def playthrough(browser, url, check, errors, shots):
             # 11: slide over chip switch
             if 21100 <= x < 21180 and 's11' not in flags and s['ground']:
                 flags.add('s11'); action='slide'
+
+            # 8: climb the +80 step, release right, jump onto the launch platform, then run into the zip line
+            if 14580 <= x < 15340 and not s['zip'] and not s['lift']:
+                if 'z8j1' not in flags and s['ground'] and x >= 14620:
+                    flags.add('z8j1'); action='jump'
+                    z8short=24
+                if 'z8j1' in flags and 'z8stop' not in flags and s['ground'] and abs(s['feet'] - 260) < 3 and x > 14890:
+                    flags.add('z8stop')
+                if 'z8stop' in flags and 'z8re' not in flags:
+                    move=None
+                if 'z8stop' in flags and 'z8j2' not in flags and s['ground'] and abs(s['feet'] - 260) < 3:
+                    flags.add('z8j2'); action='jump'; z8air=0
+            if 'z8j2' in flags and 'z8re' not in flags:
+                if not s['ground']:
+                    z8air += 1
+                if z8air >= 28:
+                    flags.add('z8re')
+                elif 'z8stop' in flags:
+                    move=None
 
             wanted=[move] if move else []
             if 'Space' in p.held: wanted.append('Space')

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MAIDRUN v0.4.13 checks for parts 2 and 3, plus the zip platforms already placed for part 1.
 Fixed seeds, real key presses, independent clearance checks.
-Part 1 grab, markers, tutorial station 8 and the scripted climb are not claimed here.
+Part 1 platform grab, markers and tutorial station 8 are covered below.
 """
 import asyncio, json, os, subprocess, sys
 from pathlib import Path
@@ -387,6 +387,145 @@ async def main():
             await pg.screenshot(path=str(SHOTS / 'boss_bounce.png'))
             shot_state = await pg.evaluate("() => ({ side: bossSide.active, corr: Math.round(corruption), dead: deathState.active, t: bossSide.t })")
             print('SHOT', shot_state, flush=True)
+
+
+            # --- Part 1 rest: platform auto grab, markers, tutorial station 8 ---
+            zip_cases = await pg.evaluate("""() => {
+              const setup = () => {
+                _seedRng(1001); gameMode='folders'; selectedMaid=0; gameState='playing'; tutorialActive=false;
+                resetWorld(0); setupFolder(0, null);
+                fadeState.active=false; fadeState.alpha=0; folderCard=0;
+                deathState.active=false; player.invulnTimer=9999;
+                zip.active=false; zip.lift=null; zip.cool=0;
+                patrollers=[]; brutes=[]; flyers=[]; worms=[]; spywares=[];
+                return zipLines[0];
+              };
+              const place = (cx, feet) => {
+                player.x = cx - player.width/2;
+                player.y = feet - player.height;
+                player.height = STAND_H;
+                player.velX = 6; player.velY = 0; player.onGround = true; player.facing = 1;
+              };
+              const out = {};
+              let z = setup();
+              place(z.x0 + 10, world.groundY);
+              checkZipAutoGrab();
+              out.floor = { lift: !!zip.lift, zip: zip.active, x0: z.x0, gy: world.groundY };
+
+              z = setup();
+              const launch = platforms.find(pl => pl.zip && pl.step === 2 && Math.abs(pl.x - (z.x0 - 160)) < 2);
+              place(z.x0 - 80, launch.top);
+              checkZipAutoGrab();
+              out.before = { lift: !!zip.lift, cx: player.x + player.width/2, gate: z.x0 - 50, top: launch.top };
+
+              z = setup();
+              place(z.x0 - 40, launch.top);
+              checkZipAutoGrab();
+              out.onPlat = { lift: !!zip.lift, sy: zip.lift && zip.lift.sy, top: launch.top, cx: player.x + player.width/2 };
+
+              z = setup();
+              const step = platforms.find(pl => pl.zip && pl.step === 1 && Math.abs(pl.x - (z.x0 - 240)) < 2);
+              place(step.x + 40, step.top);
+              player.velX = 6;
+              checkZipAutoGrab();
+              out.step = { lift: !!zip.lift, top: step.top };
+
+              startTutorial('offer');
+              fadeState.active=false;
+              const tz = zipLines.find(q => q.x0 === 15150);
+              const tplats = platforms.filter(pl => pl.zip && pl.x >= 15150 - 250 && pl.x < 15150).map(pl => ({x:pl.x, w:pl.w, top:pl.top, step:pl.step}));
+              const st = TUTORIAL_STATIONS.find(q => q.id === 8);
+              out.tut = { plats: tplats, kb: st.kb, touch: st.touch, x0: tz && tz.x0, launchTop: platTop(2), stepTop: platTop(1) };
+              return out;
+            }""")
+            check(1, 'Floor run into the zip start no longer auto-grabs', not zip_cases['floor']['lift'] and not zip_cases['floor']['zip'], zip_cases['floor'])
+            check(1, 'Launch platform before x0-50 does not grab', not zip_cases['before']['lift'], zip_cases['before'])
+            check(1, 'Launch platform from x0-50 auto-grabs and starts the lift from the platform', zip_cases['onPlat']['lift'] and abs(zip_cases['onPlat']['sy'] - zip_cases['onPlat']['top']) < 1, zip_cases['onPlat'])
+            check(1, 'The +80 step does not auto-grab', not zip_cases['step']['lift'], zip_cases['step'])
+            tut = zip_cases['tut']
+            check(1, 'Tutorial station 8 has the step and launch platform and the new prompts',
+                  len(tut['plats']) == 2 and any(p['w']==80 and p['step']==1 for p in tut['plats']) and any(p['w']==160 and p['step']==2 for p in tut['plats'])
+                  and tut['kb'] == 'Jump up the steps to the zip line platform and run into the zip line. Stay on the floor to skip it'
+                  and tut['touch'] == 'Jump up the steps to the zip line platform and run into it. Stay on the floor to skip it', tut)
+
+            marks = await pg.evaluate("""() => {
+              _seedRng(1001); gameMode='folders'; selectedMaid=0; gameState='playing'; tutorialActive=false;
+              resetWorld(0); setupFolder(0, null);
+              fadeState.active=false; folderCard=0;
+              const z = zipLines[0];
+              camera.x = Math.max(0, z.x0 - 420);
+              const calls = [];
+              const orig = ctx.fillText.bind(ctx);
+              ctx.fillText = function(t, x, y) { calls.push({t:String(t), x, y}); return orig(t, x, y); };
+              draw();
+              ctx.fillText = orig;
+              const arrows = calls.filter(c => c.t === '>>');
+              return { arrows, x0: z.x0, gy: world.groundY, launchTop: platTop(2), cam: camera.x };
+            }""")
+            arr = marks['arrows']
+            on_plat = [a for a in arr if abs(a['y'] - (marks['launchTop'] - 4)) < 1.5]
+            on_floor = [a for a in arr if abs(a['y'] - (marks['gy'] - 4)) < 1.5]
+            xs = sorted(round(a['x']) for a in on_plat)
+            check(1, 'Zip markers are >> on the launch platform at x0-110 and x0-60, not on the floor',
+                  len(on_floor) == 0 and any(abs(x - (marks['x0'] - 110)) < 2 for x in xs) and any(abs(x - (marks['x0'] - 60)) < 2 for x in xs),
+                  {'arrows': arr, 'x0': marks['x0'], 'launchTop': marks['launchTop'], 'gy': marks['gy']})
+
+            # --- Slide kill reach to the arrow tip ---
+            slide_reach = await pg.evaluate("""() => {
+              const prep = (facing) => {
+                _seedRng(1001); gameMode='folders'; selectedMaid=0; gameState='playing'; tutorialActive=false;
+                resetWorld(0); setupFolder(0, null);
+                fadeState.active=false; fadeState.alpha=0; folderCard=0;
+                deathState.active=false; player.invulnTimer=0;
+                hills=[]; tunnels=[];
+                brutes=[]; flyers=[]; worms=[]; spywares=[];
+                const proto = patrollers[0];
+                patrollers = [];
+                player.height = STAND_H;
+                player.y = world.groundY - STAND_H;
+                player.x = 2000;
+                player.facing = facing;
+                player.velX = 0; player.velY = 0; player.onGround = true;
+                if (slide.active) endSlide();
+                slide.cool = 0;
+                return proto;
+              };
+              const addPat = (proto, x) => {
+                const p = Object.assign({}, proto);
+                p.x = x; p.y = world.groundY - p.height; p.minX = x - 5; p.maxX = x + 5; p.speed = 0;
+                patrollers.push(p);
+                return p;
+              };
+              const run = (facing, enemyLeft, sliding) => {
+                const proto = prep(facing);
+                const p = addPat(proto, enemyLeft);
+                if (sliding) {
+                  slide.active = true; slide.t = 40; slide.dir = facing; slide.spd = 0; slide.age = 0; slide.killT = 0;
+                  player.height = SLIDE_H; player.y = world.groundY - SLIDE_H;
+                }
+                const before = patrollers.length;
+                const h = player.height;
+                update();
+                return { killed: patrollers.length < before, h, slideH: player.height, dead: deathState.active, width: player.width, corr: corruption };
+              };
+              const px = 2000;
+              const w = 31;
+              // facing right tip at player.x + 65; old body end player.x + 31
+              const rightInside = run(1, px + 60, true);
+              const rightOutside = run(1, px + 68, true);
+              const rightBodyGap = run(1, px + 40, true);
+              const leftInside = run(-1, px - 35 - 30 + 4, true);
+              const leftOutside = run(-1, px - 35 - 30 - 6, true);
+              const stand = run(1, px + 40, false);
+              return { rightInside, rightOutside, rightBodyGap, leftInside, leftOutside, stand, slideH: SLIDE_H };
+            }""")
+            check(6, 'Facing right, slide kills an enemy past the body and inside the arrow tip', slide_reach['rightInside']['killed'] and slide_reach['rightBodyGap']['killed'], slide_reach)
+            check(6, 'Facing right, slide does not kill an enemy beyond the arrow tip', not slide_reach['rightOutside']['killed'], slide_reach['rightOutside'])
+            check(6, 'Facing left, slide kills an enemy past the body and inside the mirrored tip', slide_reach['leftInside']['killed'], slide_reach['leftInside'])
+            check(6, 'Facing left, slide does not kill an enemy beyond the mirrored tip', not slide_reach['leftOutside']['killed'], slide_reach['leftOutside'])
+            check(6, 'Slide kill keeps height 44 and does not widen the standing damage box',
+                  slide_reach['rightInside']['h'] == 44 and slide_reach['stand']['h'] == 73 and not slide_reach['stand']['killed'],
+                  {'slide': slide_reach['rightInside'], 'stand': slide_reach['stand']})
 
             check(0, 'No page errors', not errs and not berrs, {'errs': errs, 'base': berrs})
             await browser.close()
