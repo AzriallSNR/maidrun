@@ -36,6 +36,11 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.13
+- **A slower, crackling punch.** The punch lasts a little longer so you can see it, and lightning now crackles forward and spreads into a wall that hits anything in front of her, from the floor to head height.
+- **Folder clusters on fan platforms.** The high platforms reached by fans now hold a folder with files to clean, like the clusters on the floor.
+- **Boss side contact.** Touching a boss from the side, or the edge of its head without a proper stomp, now bounces you off and adds 10% corruption instead of killing you. Stomps still damage the boss, and its shots, blasts, shock waves and dashes still kill.
+
 ### v0.4.12
 - **X confirms menus.** The X jump key now confirms menus and text dialogs like Space and Enter. In a text dialog, press ↑ first if you want to type a name starting with X.
 - **Automatic zip lines.** Run right along the floor into the start of a zip line to grab it automatically. Jump before it to skip it. The two steps before each zip line are gone.

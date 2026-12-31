@@ -433,8 +433,8 @@
     // Attack
     const ATTACK_RANGE    = 50; // v0.4.8: +12 reach (~1/3 further)
     const ATTACK_HEIGHT   = 28;
-    const ATTACK_DURATION = 10;
-    const ATTACK_COOLDOWN = 18;
+    const ATTACK_DURATION = 18;
+    const ATTACK_COOLDOWN = 24;
 
     // Ring system
     const RING_SIZE       = 14;
@@ -550,7 +550,7 @@
     function playerFrameName() {
       if (player.hurtTimer > 0) return 'hurt';
       if (castState.timer > 0) return castState.timer > CAST_TOTAL - CAST_WINDUP ? 'cast1' : 'cast2';
-      if (attackState.active) return attackState.timer >= 7 ? 'punchWind' : attackState.timer >= 4 ? 'punchHit' : 'punchBack';
+      if (attackState.active) return attackState.timer >= 14 ? 'punchWind' : attackState.timer >= 7 ? 'punchHit' : 'punchBack';
       if (slide.active) return 'slide';                                   // v0.4.7 item 8
       if (!player.onGround) return player.velY > 1 ? 'fall' : 'jump';    // v0.4.7 item 5: falling picture once she is coming down
       if (Math.abs(player.velX) > 0.5) return 'run' + (1 + Math.floor(player.animPhase) % RUN8_N);   // D1: run1..run8
@@ -620,7 +620,10 @@
       optionalSheets.puCache = 'assets/Spritesheets/spritesheet_powerups_cache.png';    // v0.4.8: CACHE icon (128x128)
       optionalSheets.puRam = 'assets/Spritesheets/spritesheet_powerups_ram.png';        // v0.4.8: RAM BOOST icon (128x128)
       optionalSheets.worm = 'assets/Spritesheets/spritesheet_worm.png';                // v0.4.8: WORM 192x128 (64x64 cells)
-      optionalSheets.spyware = 'assets/Spritesheets/spritesheet_spyware.png';          // v0.4.8: SPYWARE 192x64 (64x64 cells)
+      optionalSheets.spyware = 'assets/Spritesheets/spritesheet_spyware.png';
+      optionalSheets.punchLightning = 'assets/Spritesheets/spritesheet_punch_lightning.png';   // v0.4.13: approved 11:33, 4 frames of 96x160, anchor 16,96
+      // v0.4.13 part 6: slide lightning, 4 frames of 96x56. Drawn at slide sprite top-left + (0, 74), bottom row on the floor.
+      optionalSheets.slideLightning = 'assets/Spritesheets/spritesheet_slide_lightning.png';
       sheets.pingRing = 'assets/Spritesheets/spritesheet_ping_ring.png';          // D4: 6 cells of 192x96, ring centre (96,48)
       sheets.pingHud = 'assets/Spritesheets/spritesheet_ping_hud_timer.png';      // D4: 8 cells of 128, full -> nearly empty
       sheets.cfile = 'assets/Spritesheets/spritesheet_corrupted_file.png';        // D5: 8 cells of 128 (3 corrupt, 4 repair, 1 clean)
@@ -2534,7 +2537,7 @@
         patrollers = patrollers.filter(e => !e.boss);
       }
       if (s.corruptSpent) corrupts.forEach((c, i) => { c.spent = !!s.corruptSpent[i]; });
-      resetRecoil();
+      resetRecoil(); resetBossSide();
       const rx = ckptRespawnX(k);
       for (const r of rings) {   // v0.4.10: bits whose original place is at or ahead of the respawn point go back there
         const ox = r.origX === undefined ? r.x : r.origX;
@@ -2711,7 +2714,7 @@
       fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
-      if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0; resetRecoil(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
+      if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0; resetRecoil(); resetBossSide(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
       hills = []; extraExclusionZones = []; tunnels = []; zipLines = []; folderFinishDone = false; patchThinInfo = null; portFixInfo = null; cancelBounce(); zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false; zip.lift = null; camLift = 0;
       fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] }; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
@@ -3086,7 +3089,7 @@
     // ------------------------------------------------------------------
     const SLIDE_FRAMES = 30, SLIDE_COOL = 15, SLIDE_MIN_SPEED = 6, SLIDE_H = 44;
     const RECOIL_DIST = 60, RECOIL_FRAMES = 12, RECOIL_ARC_H = 20, RECOIL_COOL = 30;
-    const slide = { active: false, t: 0, cool: 0, dir: 1, spd: 0, stuck: 0 };
+    const slide = { active: false, t: 0, cool: 0, dir: 1, spd: 0, stuck: 0, age: 0, killT: 0, fxOn: false };
     const bounce = { active: false, dir: 1, speed: 6, startX: 0, dist: 0, t: 0, dur: 1 };
     const recoil = { active: false, dir: 1, startX: 0, dist: RECOIL_DIST, t: 0, dur: RECOIL_FRAMES, cool: 0, coolTunnel: -1, coolSide: 0 };
     function resetRecoil() {
@@ -3145,6 +3148,57 @@
         player.y = gyEnd - player.height;
         player.velY = 0; player.velX = 0; player.onGround = true;
         player.facing = -recoil.dir;
+      }
+    }
+    // v0.4.13: touching a boss from the side (not a stomp, not a dash) bounces her 90 back and adds 10% corruption.
+    const BOSS_SIDE_DIST = 90, BOSS_SIDE_FRAMES = 14, BOSS_SIDE_ARC = 24, BOSS_SIDE_COOL = 45;
+    const bossSide = { active: false, dir: 1, startX: 0, t: 0, cool: 0, baseY: 0 };
+    function resetBossSide() { bossSide.active = false; bossSide.dir = 1; bossSide.startX = 0; bossSide.t = 0; bossSide.cool = 0; bossSide.baseY = 0; }
+    function bossSideBounce(b) {
+      if (slide.active) endSlide();
+      const away = maidCX() < b.x + b.width / 2 ? -1 : 1;
+      bossSide.active = true; bossSide.dir = away; bossSide.startX = player.x; bossSide.t = 0;
+      bossSide.baseY = player.y + player.height;
+      player.facing = -away;
+      player.velX = 0; player.velY = 0; player.onGround = false;
+      addCorruption(10);
+      scorePopups.push({ x: player.x + player.width / 2, y: player.y - 30, text: '+10%', timer: 50, dy: -1.1, color: '#ff2bd6' });
+    }
+    function stepBossSide() {
+      keys.jumpPressed = false;
+      bossSide.t += 1;
+      const u = Math.min(1, bossSide.t / BOSS_SIDE_FRAMES);
+      const want = bossSide.startX + bossSide.dir * BOSS_SIDE_DIST * u;
+      let nx = want < 0 ? 0 : want;
+      let blocked = nx !== want;
+      if (arenaLocked) {
+        const lo = arenaX + 6, hi = arenaX + ARENA_W - player.width - 6;
+        if (nx < lo) { nx = lo; blocked = true; }
+        if (nx > hi) { nx = hi; blocked = true; }
+      }
+      player.x = nx;
+      const feet = bossSide.baseY - 4 * BOSS_SIDE_ARC * u * (1 - u);
+      player.y = feet - player.height;
+      player.velX = bossSide.dir * (BOSS_SIDE_DIST / BOSS_SIDE_FRAMES);
+      player.velY = 0;
+      player.onGround = false;
+      player.facing = -bossSide.dir;
+      if (blocked || u >= 1) {
+        bossSide.active = false;
+        bossSide.cool = BOSS_SIDE_COOL;
+        if (blocked && boss) {
+          // cut short by a wall: stand on the open side of the boss
+          const open = bossSide.dir;
+          player.x = open < 0 ? boss.x + boss.width + 1 : boss.x - player.width - 1;
+          if (arenaLocked) {
+            const lo = arenaX + 6, hi = arenaX + ARENA_W - player.width - 6;
+            player.x = Math.max(lo, Math.min(hi, player.x));
+          }
+        }
+        const gyEnd = groundYAt(player.x + player.width / 2);
+        player.y = gyEnd - player.height;
+        player.velY = 0; player.velX = 0; player.onGround = true;
+        player.facing = -bossSide.dir;
       }
     }
     function cancelBounce() { bounce.active = false; }
@@ -3208,7 +3262,7 @@
     function slideLow() { return slide.active; }
     function startSlide() {
       if (slide.active || slide.cool > 0 || !player.onGround || deathState.active || wipe) return false;
-      slide.active = true; slide.t = SLIDE_FRAMES; slide.dir = player.facing < 0 ? -1 : 1;
+      slide.active = true; slide.t = SLIDE_FRAMES; slide.dir = player.facing < 0 ? -1 : 1; slide.age = 0; slide.killT = 0; slide.fxOn = true;
       slide.spd = Math.max(SLIDE_MIN_SPEED, Math.abs(player.velX)); slide.stuck = 0;
       player.height = SLIDE_H; player.y = player.y + STAND_H - SLIDE_H;
       player.velX = slide.dir * slide.spd;
@@ -3495,7 +3549,7 @@
         }
         if (head < bot && feet > top) {
           if (feet >= world.groundY - 4) {
-            if (!slide.active) { slide.active = true; slide.t = SLIDE_FRAMES; slide.dir = player.facing < 0 ? -1 : 1; slide.spd = TUNNEL_MIN_SPEED; player.height = SLIDE_H; player.y = world.groundY - SLIDE_H; }
+            if (!slide.active) { slide.active = true; slide.t = SLIDE_FRAMES; slide.dir = player.facing < 0 ? -1 : 1; slide.age = 0; slide.killT = 0; slide.fxOn = true; slide.spd = TUNNEL_MIN_SPEED; player.height = SLIDE_H; player.y = world.groundY - SLIDE_H; }
             else slide.spd = Math.max(slide.spd, TUNNEL_MIN_SPEED);
           } else {
             player.x = (player.x + player.width / 2 < t.x + t.w / 2) ? (t.x - player.width) : (t.x + t.w);
@@ -3577,6 +3631,9 @@
         const x1 = x0 + zLen, y0 = gy - ZIP_Y0, y1 = gy - ZIP_Y1;
         const z = { x0, x1, y0, y1, len: zLen, spanA: x0 - preW, spanB: x1 + ZIP_LAND_CLEAR };
         zipLines.push(z);
+        // v0.4.13: +80 step and +160 launch platform inside the reserved approach
+        platforms.push({ x: x0 - 240, w: 80, top: platTop(1), step: 1, role: 'single', group: null, rings: [], zip: true });
+        platforms.push({ x: x0 - 160, w: 160, top: platTop(2), step: 2, role: 'single', group: null, rings: [], zip: true });
         for (let b = 0; b < 8; b++) {
           const bx = x0 + 50 + (zLen - 100) * b / 7;
           const by = zipCableY(z, bx) + 50 - RING_SIZE / 2;
@@ -3843,6 +3900,71 @@
       const cost = groups.reduce((s, grp) => s + grp.steps.length, 0);
       return { c, groups, cost };
     }
+    let fanClusterInfo = { fallbacks: 0 };
+    function fanLayoutPairs(L, flip) {
+      const slots = L.map(([dx, up]) => ({ dx: Math.round(flip * dx), up }));
+      const floors = slots.filter(sl => !sl.up);
+      const pairs = [];
+      for (let i = 0; i < floors.length; i++) for (let j = i + 1; j < floors.length; j++) {
+        if (Math.abs(floors[i].dx - floors[j].dx) >= NODE_BAD_GAP) pairs.push([floors[i], floors[j]]);
+      }
+      return { slots, pairs };
+    }
+    function makeFanCluster(p, c) {
+      const hx = p.x + 290;
+      const flip = fanHash(c, 48) < 0.5 ? -1 : 1;
+      const li = Math.floor(fanHash(c, 49) * NODE_LAYOUTS6.length);
+      let chosen = fanLayoutPairs(NODE_LAYOUTS6[li], flip);
+      let fallback = false;
+      if (!chosen.pairs.length) chosen = fanLayoutPairs(NODE_LAYOUTS6[li], -flip);
+      let badSlots = [];
+      let slots = chosen.slots;
+      if (chosen.pairs.length) {
+        const pair = chosen.pairs[Math.floor(fanHash(c, 50) * chosen.pairs.length)];
+        badSlots = pair;
+      } else {
+        fallback = true;
+        fanClusterInfo.fallbacks++;
+        const L = NODE_PLAT_LAYOUTS[Math.floor(fanHash(c, 51) * NODE_PLAT_LAYOUTS.length)];
+        slots = L.map(([dx, up]) => ({ dx: Math.round(flip * dx), up }));
+        const floor = slots.filter(sl => !sl.up);
+        badSlots = floor.length ? [floor[Math.floor(fanHash(c, 52) * floor.length)]] : [];
+      }
+      const cluster = { x: hx, by: p.top, plat: p, icon: 1 + Math.max(0, Math.min(folderIdx, FOLDERS.length - 1)), files: [], fan: true, fallback };
+      for (const sl of slots) {
+        if (badSlots.includes(sl)) {
+          const f = addCfile(hx + sl.dx, p);
+          f.cl = cluster; f.fanExtra = true;
+          cluster.files.push({ dx: sl.dx, up: 0, f });
+        } else cluster.files.push({ dx: sl.dx, up: sl.up, f: null });
+      }
+      p.cluster = true;
+      fclusters.push(cluster);
+      // Move bits whose centre is within 24 of the hub or a file.
+      const pieces = [{ x: hx, half: NODE_FOLDER / 2 }];
+      for (const n of cluster.files) pieces.push({ x: hx + n.dx, half: (n.f ? CFILE_DRAW : NODE_FILE) / 2 });
+      const clearOf = (cx, margin) => pieces.every(pc => Math.abs(cx - pc.x) >= pc.half + margin);
+      for (const r of p.rings.slice()) {
+        const cx = r.x + r.size / 2;
+        const overlapsPiece = pieces.some(pc => Math.abs(cx - pc.x) < pc.half + r.size / 2);
+        if (pieces.every(pc => Math.abs(cx - pc.x) >= 24) && !overlapsPiece) continue;
+        let best = null, bestD = Infinity;
+        for (let x = p.x + 16; x <= p.x + p.w - 16; x += 4) {
+          if (!clearOf(x, 30)) continue;
+          if (pieces.some(pc => Math.abs(x - pc.x) < pc.half + r.size / 2)) continue;
+          if (p.rings.some(o => o !== r && Math.abs((o.x + o.size / 2) - x) < 18)) continue;
+          const d = Math.abs(x - cx);
+          if (d < bestD) { bestD = d; best = x; }
+        }
+        if (best == null) {
+          rings = rings.filter(o => o !== r);
+          p.rings = p.rings.filter(o => o !== r);
+        } else {
+          r.x = best - r.size / 2;
+        }
+      }
+      return cluster;
+    }
     function addFan(c) {
       const gy = world.groundY;
       const a = c - FAN_PLAT_PRE, b = c + FAN_PLAT_POST;
@@ -3859,14 +3981,18 @@
                     bobOff: fanHash(c, i + 1) * Math.PI * 2, glintOff: fanHash(c, i + 17) * Math.PI * 2, fan: true };
         rings.push(r); p.rings.push(r);
       }
-      // 50% extra corrupted file (does not count toward folder's 3-5) / 50% floppy
-      const itemX = c + 230;
-      if (fanHash(c, 45) < 0.5) {
-        const cf = addCfile(itemX, p);
-        cf.fanExtra = true;
+      // v0.4.13: folders get a folder cluster (2 corrupted + 4 normal). Endless keeps the single file or floppy.
+      if (inFolders()) {
+        makeFanCluster(p, c);
       } else {
-        const ptype = POWERUP_TYPES[Math.floor(fanHash(c, 46) * POWERUP_TYPES.length)];
-        pickups.push({ kind: 'floppy', x: itemX, y: p.top - 18, w: 22, h: 22, pending: false, type: ptype, bob: fanHash(c, 47) * 6.28, plat: p, fan: true });
+        const itemX = c + 230;
+        if (fanHash(c, 45) < 0.5) {
+          const cf = addCfile(itemX, p);
+          cf.fanExtra = true;
+        } else {
+          const ptype = POWERUP_TYPES[Math.floor(fanHash(c, 46) * POWERUP_TYPES.length)];
+          pickups.push({ kind: 'floppy', x: itemX, y: p.top - 18, w: 22, h: 22, pending: false, type: ptype, bob: fanHash(c, 47) * 6.28, plat: p, fan: true });
+        }
       }
       // Move any existing viruses out of [c - 300, b + 300] to floor outside it
       fanRelocateViruses(spanA, spanB);
@@ -5997,8 +6123,18 @@
     // ============================================================
     // UPDATE
     // ============================================================
+
     function update() {
       if (gameState !== 'playing') return;
+      // v0.4.13 part 6: visual slide-lightning clock. Counted before a new slide can start, so the first drawn frame is age 0.
+      if (slide.active) {
+        if (!slide.fxOn) { slide.fxOn = true; slide.age = 0; slide.killT = 0; }
+        else {
+          slide.age++;
+          if (slide.killT > 0) slide.killT--;
+        }
+      } else { slide.fxOn = false; slide.age = 0; slide.killT = 0; }
+
       if (portChoice) { updatePortChoice(); return; }   // round 17: USB port chooser freezes the game
       if (gamePaused) return;
       updateShotFx();
@@ -6068,10 +6204,13 @@
       // --- Zip line ride vs normal movement ---
       let standSeg = null;
       if (!recoil.active && recoil.cool > 0) recoil.cool--;
+      if (!bossSide.active && bossSide.cool > 0) bossSide.cool--;
       if (zip.lift) {
         updateZipLift();
       } else if (zip.active) {
         updateZipRide();
+      } else if (bossSide.active) {
+        stepBossSide();
       } else if (recoil.active) {
         stepRecoil();
       } else if (bounce.active) {
@@ -6445,6 +6584,7 @@
       if (player.hurtTimer > 0) player.hurtTimer--;
       if (player.invulnTimer > 0) player.invulnTimer--;
 
+
       // --- Attack ---
       if (keys.attackPressed) {
         if (slide.active) keys.attackPressed = false;      // v0.4.7: no punching mid-slide
@@ -6465,12 +6605,13 @@
       }
 
       // --- Attack hit check ---
-      if (attackState.active) {
+      if (attackState.active && attackState.timer >= 7) {
         const punchX = player.facing === 1 ? player.x + player.width : player.x - ATTACK_RANGE;
-        const punchY = player.y + (player.height - ATTACK_HEIGHT) / 2;
+        const punchY = player.y;   // v0.4.13: one box, her own hitbox height
+        const punchH = player.height;
         for (let i = patrollers.length - 1; i >= 0; i--) {
           const p = patrollers[i];
-          if (punchX < p.x + p.width && punchX + ATTACK_RANGE > p.x && punchY < p.y + p.height && punchY + ATTACK_HEIGHT > p.y) {
+          if (punchX < p.x + p.width && punchX + ATTACK_RANGE > p.x && punchY < p.y + p.height && punchY + punchH > p.y) {
             attackState.hitFlash = 6;
             explosions.push({ x: p.x + p.width / 2, y: p.y + p.height / 2, timer: 18 });
             killEnemy('ground', p);
@@ -6479,10 +6620,23 @@
             SFX.hit();
           }
         }
+
+        // v0.4.13: the same wall hits brutes
+        for (let i = brutes.length - 1; i >= 0; i--) {
+          const b = brutes[i];
+          if (punchX < b.x + b.width && punchX + ATTACK_RANGE > b.x && punchY < b.y + b.height && punchY + punchH > b.y) {
+            attackState.hitFlash = 6;
+            explosions.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, timer: 22 });
+            killEnemy('brute', b);
+            brutes.splice(i, 1);
+            score += 100;
+            SFX.hit();
+          }
+        }
         // Punch also swats flyers
         for (let i = flyers.length - 1; i >= 0; i--) {
           const f = flyers[i];
-          if (punchX < f.x + f.width && punchX + ATTACK_RANGE > f.x && punchY < f.y + f.height && punchY + ATTACK_HEIGHT > f.y) {
+          if (punchX < f.x + f.width && punchX + ATTACK_RANGE > f.x && punchY < f.y + f.height && punchY + punchH > f.y) {
             attackState.hitFlash = 6;
             explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
             killEnemy('flyer', f);
@@ -6492,11 +6646,10 @@
           }
         }
         // v0.4.8: low punch box (runs down to her feet) for WORM, halves, and risen SPYWARE
-        const lowPunchY = punchY, lowPunchH = (player.y + player.height) - lowPunchY;
         for (let i = worms.length - 1; i >= 0; i--) {
           const w = worms[i];
           if (w.half && w.splitSwing) continue;
-          if (punchX < w.x + w.width && punchX + ATTACK_RANGE > w.x && lowPunchY < w.y + w.height && lowPunchY + lowPunchH > w.y) {
+          if (punchX < w.x + w.width && punchX + ATTACK_RANGE > w.x && punchY < w.y + w.height && punchY + punchH > w.y) {
             attackState.hitFlash = 6;
             if (!w.half) {
               const cx = w.x + w.width / 2;
@@ -6527,7 +6680,7 @@
         for (let i = spywares.length - 1; i >= 0; i--) {
           const s = spywares[i];
           if (s.state !== 'risen') continue;
-          if (punchX < s.x + s.width && punchX + ATTACK_RANGE > s.x && lowPunchY < s.y + s.height && lowPunchY + lowPunchH > s.y) {
+          if (punchX < s.x + s.width && punchX + ATTACK_RANGE > s.x && punchY < s.y + s.height && punchY + punchH > s.y) {
             attackState.hitFlash = 6;
             explosions.push({ x: s.x + s.width / 2, y: s.y + s.height / 2, timer: 18 });
             killEnemy('spyware', s);
@@ -6548,7 +6701,7 @@
       for (let i = patrollers.length - 1; i >= 0; i--) {
         const p = patrollers[i];
         if (player.x < p.x + p.width && player.x + player.width > p.x && player.y < p.y + p.height && player.y + player.height > p.y) {
-          if (slide.active && !deathState.active) {
+          if (slide.active && !deathState.active) { slide.killT = 6;
             explosions.push({ x: p.x + p.width / 2, y: p.y + p.height / 2, timer: 18 });
             killEnemy('ground', p);
             patrollers.splice(i, 1);
@@ -6562,7 +6715,7 @@
       for (let i = brutes.length - 1; i >= 0; i--) {
         const b = brutes[i];
         if (player.x < b.x + b.width && player.x + player.width > b.x && player.y < b.y + b.height && player.y + player.height > b.y) {
-          if (slide.active && !deathState.active) {
+          if (slide.active && !deathState.active) { slide.killT = 6;
             explosions.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, timer: 22 });
             killEnemy('brute', b);
             brutes.splice(i, 1);
@@ -6588,7 +6741,7 @@
       for (let i = flyers.length - 1; i >= 0; i--) {
         const f = flyers[i];
         if (player.x < f.x + f.width && player.x + player.width > f.x && player.y < f.y + f.height && player.y + player.height > f.y) {
-          if (slide.active && !deathState.active) {
+          if (slide.active && !deathState.active) { slide.killT = 6;
             explosions.push({ x: f.x + f.width / 2, y: f.y + f.height / 2, timer: 18 });
             killEnemy('flyer', f);
             flyers.splice(i, 1);
@@ -6621,7 +6774,7 @@
           else if (w.x >= w.maxX) { w.x = w.maxX; w.dir = -1; }
         }
         if (player.x < w.x + w.width && player.x + player.width > w.x && player.y < w.y + w.height && player.y + player.height > w.y) {
-          if (slide.active && !deathState.active) {
+          if (slide.active && !deathState.active) { slide.killT = 6;
             const wk = w.half ? 'wormHalf' : 'worm';
             explosions.push({ x: w.x + w.width / 2, y: w.y + w.height / 2, timer: 18 });
             killEnemy(wk, w);
@@ -6662,7 +6815,7 @@
           s.dir = pcx >= scx ? 1 : -1;
           s.x = Math.max(s.minX, Math.min(s.maxX, s.x + s.speed * s.dir * vws));
           if (player.x < s.x + s.width && player.x + player.width > s.x && player.y < s.y + s.height && player.y + player.height > s.y) {
-            if (slide.active && !deathState.active) {
+            if (slide.active && !deathState.active) { slide.killT = 6;
               explosions.push({ x: s.x + s.width / 2, y: s.y + s.height / 2, timer: 18 });
               killEnemy('spyware', s);
               spywares.splice(i, 1);
@@ -6995,7 +7148,7 @@
     function setupFolder(i, carry) {
       folderIdx = i; arenaLocked = false; exitOpen = false; boss = null; arenaX = 0;
       cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = []; worms = []; spywares = [];
-      resetRecoil(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
+      resetRecoil(); resetBossSide(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
       fans = []; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] };   // v0.4.8 CPU cooler fans
       if (carry) {
         score = carry.score; ringCount = carry.ringCount; bitsTotal = carry.bitsTotal; bitEra = carry.bitEra;
@@ -7230,12 +7383,16 @@
             damageBoss(BOSS_FIREWALL_DMG, 'firewall', maidCX(), player.y + 30);
             player.velX = away * 9; player.velY = -6; player.onGround = false;
             player.x = away < 0 ? b.x - player.width - 1 : b.x + b.width + 1;
-          } else bossHurtMaid();
+          } else if (b.state === 'dash') {
+            bossHurtMaid();
+          } else if (bossSide.active || bossSide.cool > 0) {
+            // grace after a side bounce: body contact does nothing
+          } else bossSideBounce(b);
         }
         // punch: one hit per swing
         if (attackState.active && !b.lastAtk) b.punchUsed = false;
-        if (attackState.active && !b.punchUsed) {
-          const reach = { x: player.facing > 0 ? player.x + player.width - 4 : player.x - ATTACK_RANGE + 4, y: player.y, w: ATTACK_RANGE, h: player.height };
+        if (attackState.active && attackState.timer >= 7 && !b.punchUsed) {
+          const reach = { x: player.facing > 0 ? player.x + player.width : player.x - ATTACK_RANGE, y: player.y, w: ATTACK_RANGE, h: player.height };
           if (rectHit(reach, bb)) { b.punchUsed = true; attackState.hitFlash = 6; damageBoss(BOSS_PUNCH_DMG, 'punch', player.facing > 0 ? b.x : b.x + b.width, player.y + player.height * 0.4); }
         }
       }
@@ -8749,7 +8906,7 @@
           if (shieldActive > 0) drawFirewallBubble(true);                           // D8: faint front pass of the bubble
         }
         // v0.4.8: punch fist lightning (hit & pull-back pictures, + 6-frame flash on hit)
-        if ((frame === 'punchHit' || frame === 'punchBack' || attackState.hitFlash > 0) && !wipe) {
+        if ((attackState.active || attackState.hitFlash > 0) && !wipe) {
           // fist point in cell pixels, keyed by character. Punch-sheet values; the other characters get their own when their sheets arrive.
           const fistMapPunch = {
             mara:   { punchWind: [16.5, 189.5], punchHit: [117, 162.5], punchBack: [95, 166] },
@@ -8785,19 +8942,53 @@
           const ly = sy + (fy / 256) * MAID_H;
           const flick = Math.floor(attackState.timer / 2);
           ctx.save();
-          if (frame === 'punchHit' || frame === 'punchBack') {
-            for (let a = 0; a < 3; a++) {
-              const ang0 = (a * 2.094) + flick * 1.15;
-              const rad = 12 + ((a + flick) % 3) * 2;
-              ctx.beginPath();
-              for (let s = 0; s <= 4; s++) {
-                const ang = ang0 + (s / 4) * 1.6;
-                const jit = (s === 0 || s === 4) ? 0 : (((s + a + flick) % 2 ? 3.5 : -3.5));
-                const px = lx + Math.cos(ang) * (rad + jit), py = ly + Math.sin(ang) * (rad + jit);
-                if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          if (attackState.active) {
+            const tm = attackState.timer;
+            const lf = tm >= 14 ? 0 : tm >= 11 ? 1 : tm >= 7 ? 2 : 3;
+            // Approved wall sheet (Master 11:33): 4 frames of 96x160, anchor (16, 96) on the fist.
+            const sheet = IMG.punchLightning;
+            const dx = player.facing > 0 ? lx - 16 : lx - (96 - 16);
+            const dy = ly - 96;
+            if (sheet && sheet.complete && sheet.naturalWidth >= 384 && sheet.naturalHeight >= 160) {
+              ctx.save();
+              if (player.facing < 0) { ctx.translate(dx + 96, dy); ctx.scale(-1, 1); ctx.drawImage(sheet, lf * 96, 0, 96, 160, 0, 0, 96, 160); }
+              else ctx.drawImage(sheet, lf * 96, 0, 96, 160, dx, dy, 96, 160);
+              ctx.restore();
+            } else {
+              // Placeholder wall sized to her hitbox height, from player.y to her feet, out to the hit-area edge.
+              const feet = player.y + player.height;
+              const top = player.y;
+              const dir = player.facing > 0 ? 1 : -1;
+              const front = player.facing > 0 ? player.x + player.width : player.x;
+              const far = front + dir * ATTACK_RANGE;
+              const grow = lf === 0 ? 0.25 : lf === 1 ? 0.6 : lf === 2 ? 1 : 0.7;
+              ctx.save();
+              ctx.globalAlpha = lf === 3 ? 0.55 : 0.9;
+              ctx.strokeStyle = '#efe6ff';
+              ctx.lineWidth = lf === 2 ? 2.4 : 1.6;
+              const cols = lf === 0 ? 1 : 3;
+              for (let c = 0; c < cols; c++) {
+                const x = front + dir * (ATTACK_RANGE * grow) * ((c + 1) / cols);
+                ctx.beginPath();
+                const spanTop = top + (1 - grow) * 20;
+                const spanBot = feet - (1 - grow) * 16;
+                ctx.moveTo(x, spanTop);
+                const segs = 6;
+                for (let k = 1; k <= segs; k++) {
+                  const y = spanTop + (spanBot - spanTop) * (k / segs);
+                  const jag = (k % 2 === 0 ? 4 : -4) * (lf === 3 ? 0.6 : 1);
+                  ctx.lineTo(x + jag, y);
+                }
+                ctx.stroke();
               }
-              ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = 3.2; ctx.stroke();
-              ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(far, top);
+              ctx.lineTo(far, feet);
+              ctx.globalAlpha = 0.35;
+              ctx.stroke();
+              ctx.restore();
             }
           }
           if (attackState.hitFlash > 0) {
@@ -8806,6 +8997,26 @@
             ctx.beginPath(); ctx.arc(lx, ly, 10 + (6 - attackState.hitFlash) * 1.5, 0, Math.PI * 2); ctx.fill();
           }
           ctx.restore();
+        }
+        // v0.4.13 part 6: slide lightning arrow, visual only. On top of the slide sprite.
+        if (slide.active && !deathState.active && !wipe) {
+          const SLIDE_FX_W = 96, SLIDE_FX_H = 56, SLIDE_FX_OY = 74;
+          let sf = 0;
+          if (slide.killT > 0) sf = 3;
+          else if (slide.age < 4) sf = 0;
+          else sf = (Math.floor((slide.age - 4) / 3) % 2 === 0) ? 1 : 2;
+          const ssx = player.x + player.width / 2 - MAID_W / 2;
+          const ssy = player.y + player.height - MAID_H;
+          const fx = player.facing < 0 ? ssx + MAID_W - SLIDE_FX_W : ssx;
+          const fy = ssy + SLIDE_FX_OY;
+          const sheet = IMG.slideLightning;
+          ctx.save();
+          if (sheet && sheet.complete && sheet.naturalWidth >= 384 && sheet.naturalHeight >= 56) {
+            if (player.facing < 0) { ctx.translate(fx + SLIDE_FX_W, fy); ctx.scale(-1, 1); ctx.drawImage(sheet, sf * SLIDE_FX_W, 0, SLIDE_FX_W, SLIDE_FX_H, 0, 0, SLIDE_FX_W, SLIDE_FX_H); }
+            else ctx.drawImage(sheet, sf * SLIDE_FX_W, 0, SLIDE_FX_W, SLIDE_FX_H, fx, fy, SLIDE_FX_W, SLIDE_FX_H);
+          }
+          ctx.restore();
+          slide.fxFrame = sf;
         }
         // v0.4.8: RAM BOOST square pixel burst at feet
         if (ramBursts.length) {
