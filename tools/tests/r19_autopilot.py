@@ -65,8 +65,34 @@ AP_JS = r'''
     const front = player.x + player.width;
     return patrollers.some(e => e.x + e.width > player.x && e.x - front < 180 && e.x > player.x && Math.abs((e.y + e.height) - (player.y + player.height)) < 36);
   }
+  function ramAhead() {
+    if (typeof hwRams === 'undefined' || !hwRams.length) return false;
+    const cx = player.x + player.width / 2;
+    return player.y + player.height >= world.groundY - 12 && hwRams.some(r => r.state !== 'fixed' && r.x - cx >= 20 && r.x - cx <= 160);
+  }
+  function psuBreakerAhead() {
+    if (typeof hwPsus === 'undefined' || !hwPsus.length) return false;
+    const front = player.x + player.width;
+    return player.y + player.height >= world.groundY - 12 && hwPsus.some(u => u.state !== 'fixed' && u.x - front >= -30 && u.x - front <= 50);
+  }
+  function psuSparksAhead() {
+    if (typeof hwPsus === 'undefined' || !hwPsus.length) return false;
+    const front = player.x + player.width;
+    return player.y + player.height >= world.groundY - 12 && hwPsus.some(u => u.state !== 'fixed' && u.x + HW_PSU_STRIP_OFF + HW_PSU_STRIP_W > player.x + 4 && u.x + HW_PSU_STRIP_OFF - front < 85);
+  }
+  function gpuAhead() {
+    if (typeof hwGpus === 'undefined' || !hwGpus.length || window.__apNoShoot || homingRings.length > 0) return false;
+    const cost = typeof perk === 'function' ? perk('shotCost', SHOT_COST) : SHOT_COST;
+    if (ringCount < cost) return false;
+    const cx = player.x + player.width / 2;
+    return hwGpus.some(g => g.state !== 'fixed' && g.x - cx >= 40 && g.x - cx <= 420);
+  }
   function groundCands() {
     if (ductAhead() && !slide.active) return [SLD(), JMP(24, 1), RUN(1), JMP(16, 1), JMP(24, 1, 0, 14), RUN(0), RUN(-1)];
+    if (gpuAhead()) return [SHOOT(1), RUN(1), JMP(16, 1), JMP(8, 1), RUN(0), RUN(-1)];
+    if (psuBreakerAhead()) return [RUN(1, 6, 1), RUN(1), JMP(16, 1), JMP(24, 1), RUN(0), RUN(-1)];
+    if (psuSparksAhead()) return [JMP(24, 1), JMP(16, 1), JMP(8, 1), RUN(1), JMP(24, 0), RUN(0), RUN(-1)];
+    if (ramAhead()) return [JMP(8, 1), JMP(12, 1), JMP(16, 1), RUN(1), JMP(24, 1), RUN(0), RUN(-1)];
     if (foeAhead()) return [SLD(), JMP(16, 1), JMP(24, 1), RUN(1), JMP(8, 1), JMP(24, 1, 0, 14), RUN(0), RUN(-1)];
     if (corruptAhead()) return [JMP(16, 1), JMP(24, 1), JMP(8, 1), JMP(16, 1, 0, 10), JMP(24, 1, 0, 14), RUN(1), JMP(3, 1), JMP(24, 0), RUN(0), RUN(-1), JMP(16, -1)];
     return [RUN(1), JMP(16, 1), JMP(8, 1), JMP(24, 1), JMP(3, 1), JMP(16, 1, 0, 10), JMP(24, 1, 0, 14), JMP(24, 0), JMP(10, 0), RUN(0), RUN(-1), JMP(16, -1), JMP(24, 1, -1, 18)];

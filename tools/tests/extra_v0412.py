@@ -170,7 +170,7 @@ async def playthrough(browser, url, check, errors, shots):
             if await pg.evaluate("() => player.facing < 0"):
                 await p.tap('ArrowRight')
 
-        for step in range(6000):
+        for step in range(8000):
             s = await p.state()
             if not s['tut']:
                 raise AssertionError('left tutorial before finish')
@@ -298,6 +298,22 @@ async def playthrough(browser, url, check, errors, shots):
             if 21100 <= x < 21180 and 's11' not in flags and s['ground']:
                 flags.add('s11'); action='slide'
 
+            # 12: jump onto loose RAM stick at 22650
+            if 22260 <= x < 22320 and 's12' not in flags and s['ground']:
+                flags.add('s12'); action='jump'
+
+            # 13: punch PSU breaker at 24350
+            if 24280 <= x < 24360 and 's13' not in flags:
+                flags.add('s13'); action='punch'
+
+            # 14: shoot GPU target at 25950
+            if 25620 <= x < 25880 and 's14' not in flags:
+                flags.add('s14')
+                await pg.keyboard.down('c')
+                await p.tick(1)
+                await pg.keyboard.up('c')
+                continue
+
             # 8: climb the +80 step, release right, jump onto the launch platform, then run into the zip line
             if 14580 <= x < 15340 and not s['zip'] and not s['lift']:
                 if 'z8j1' not in flags and s['ground'] and x >= 14620:
@@ -342,6 +358,7 @@ async def playthrough(browser, url, check, errors, shots):
           landed:tutorialSt.landedPlat2, corrupt:corrupts[0].spent,
           skipA:__initial.p5a.skipped, aliveA:patrollers.includes(__initial.p5a),
           file:cfiles[0].st, chip:chips[0].state, zipDone:tutorialSt.zip8Done,
+          ram:hwRams[0]?.state, psu:hwPsus[0]?.state, gpu:hwGpus[0]?.state,
           save:{active:checkpoints[0].active,snap:!!checkpoints[0].snap,last:ckptLast},
           timer:tutorialDoneTimer,frames:__frames,prompt:tutorialSt.activePrompt,
           expected:TUTORIAL_STATIONS.map(s=>s.kb),state:gameState
@@ -359,10 +376,13 @@ async def playthrough(browser, url, check, errors, shots):
           9:data['file']=='clean' and ev.get('repair'),
           10:port_before is not None and port_after is not None and bool(port_after['granted']) and port_after['used'] and port_after['via']=='bits' and port_before['bits']-port_after['bits']==30,
           11:data['chip']=='cooled' and 'chip' in ev and ev['chip']['after']>=ev['chip']['before']+40,
-          12:data['save']['active'] and data['save']['snap'] and data['save']['last']==0,
+          12:data['ram']=='fixed',
+          13:data['psu']=='fixed',
+          14:data['gpu']=='fixed',
+          15:data['save']['active'] and data['save']['snap'] and data['save']['last']==0,
         }
-        ends=[2250,4050,5850,7650,10050,11850,14250,16950,18750,20550,21900,22800]
-        for i in range(1,13):
+        ends=[2250,4050,5850,7650,10050,11850,14250,16950,18750,20550,21900,23700,25500,27300,28200]
+        for i in range(1,16):
             k=str(i)
             shown=data['log']['shown'].get(k)
             cleared=data['log']['cleared'].get(k)
@@ -439,7 +459,7 @@ async def menu_checks(browser, url, check, errors):
               and s['total']==0 and s['score']==0 and s['corr']==0 and not s['tutorialEnemies']
               and not s['power'] and not s['usb'] and not s['zip'])
             if mode=='folders':
-                return base and s['arena']>0 and s['hills']>=7 and s['goal']!=22800
+                return base and s['arena']>0 and s['hills']>=7 and s['goal']!=28200
             return base and s['arena']==0 and s['lastGenX']<1e11
 
         results=[]
@@ -476,7 +496,7 @@ async def menu_checks(browser, url, check, errors):
             b=await info()
             await pg.evaluate("""() => {
               ringCount=47; bitsTotal=47; score=500; corruption=25;
-              player.x=22810; camera.x=22200;
+              player.x=28210; camera.x=27600;
             }""")
             await p.tick(1)
             card=await info()
@@ -498,7 +518,7 @@ async def menu_checks(browser, url, check, errors):
             world=await pg.evaluate("""() => ({chips:chips.map(c=>c.state),bits:rings.filter(r=>r.collected).length,
               done:tutorialSt?Object.keys(tutorialSt.done).length:-1,top:tutorialSt?[tutorialSt.topped4,tutorialSt.topped10]:null})""")
             return (s['state']=='playing' and s['tut'] and s['origin']==origin and s['mode']=='folders'
-              and s['goal']==22800 and s['arena']==0 and abs(s['x']-await pg.evaluate("() => SPAWN_X"))<2
+              and s['goal']==28200 and s['arena']==0 and abs(s['x']-await pg.evaluate("() => SPAWN_X"))<2
               and s['bits']==0 and s['score']==0 and s['corr']==0 and not s['paused'] and not s['pauseOpen']
               and world=={'chips':['hot'],'bits':0,'done':0,'top':[False,False]})
 
@@ -547,7 +567,7 @@ async def menu_checks(browser, url, check, errors):
             await pg.evaluate("""() => {
               const t=terminals[0]; t.used=true; t.via='bits'; grantPort(t,'magnet');
               zip.active=true; zip.idx=0;
-              player.x=22810;
+              player.x=28210;
             }""")
             await p.tick(1)
             await press('Enter')

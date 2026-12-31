@@ -624,6 +624,9 @@
       optionalSheets.punchLightning = 'assets/Spritesheets/spritesheet_punch_lightning.png';   // v0.4.13: approved 11:33, 4 frames of 96x160, anchor 16,96
       // v0.4.13 part 6: slide lightning, 4 frames of 96x56. Drawn at slide sprite top-left + (0, 74), bottom row on the floor.
       optionalSheets.slideLightning = 'assets/Spritesheets/spritesheet_slide_lightning.png';
+      optionalSheets.hwRam = 'assets/Spritesheets/spritesheet_loose_ram.png';
+      optionalSheets.hwGpu = 'assets/Spritesheets/spritesheet_gpu.png';
+      optionalSheets.hwPsu = 'assets/Spritesheets/spritesheet_psu.png';
       sheets.pingRing = 'assets/Spritesheets/spritesheet_ping_ring.png';          // D4: 6 cells of 192x96, ring centre (96,48)
       sheets.pingHud = 'assets/Spritesheets/spritesheet_ping_hud_timer.png';      // D4: 8 cells of 128, full -> nearly empty
       sheets.cfile = 'assets/Spritesheets/spritesheet_corrupted_file.png';        // D5: 8 cells of 128 (3 corrupt, 4 repair, 1 clean)
@@ -2368,7 +2371,12 @@
       return { x: player.x, ringCount, bitsTotal, bitEra, milestoneLog: milestoneLog.slice(), score, corruption, corruptDrain,
                magnetTimer, speedBoostTimer, pingTimer, pingJumpUsed, cacheState, ramTimer, shieldActive, usbCount, usbFound, usbRampStartX, folderIdx, maid: curMaid().id, mode: gameMode,
                corruptSpent: corrupts.map(c => !!c.spent),
-               chipStates: chips.map(c => c.state) };
+               chipStates: chips.map(c => c.state),
+               hwRams: hwRams.map(r => ({ state: r.state, popped: r.popped || null })),
+               hwPsus: hwPsus.map(u => ({ state: u.state, damaged: !!u.damaged })),
+               hwGpus: hwGpus.map(g => ({ state: g.state, phase: g.phase, bitsSpawned: !!g.bitsSpawned,
+                 collected: rings.filter(r => r.gpuId === g.id).map(r => !!r.collected) })),
+               ramRate, ramAcc: { magnet: ramAcc.magnet, ping: ramAcc.ping, speed: ramAcc.speed, ram: ramAcc.ram } };
     }
     function activateCkpt(k) {
       k.active = true; k.spin = CKPT_SPIN_FRAMES; k.snap = ckptSnapshot(); k.order = ++ckptSeq;
@@ -2528,6 +2536,12 @@
       runRetries++;                                      // counts like Retry folder
       ringCount = 0; bitsTotal = s.bitsTotal; bitEra = s.bitEra; milestoneLog = s.milestoneLog.slice(); score = 0;   // v0.4.6 Pass 2: 0 bits death penalty + score 0 on retry
       if (s.chipStates) chips.forEach((c, i) => { c.state = s.chipStates[i] || 'hot'; c.flipT = 0; });
+      if (s.hwRams) hwRams.forEach((r, i) => { const sr = s.hwRams[i]; if (sr) { r.state = sr.state; r.popped = sr.popped; r.anim = 0; } });
+      if (s.hwPsus) hwPsus.forEach((u, i) => { const su = s.hwPsus[i]; if (su) { u.state = su.state; u.damaged = !!su.damaged; u.anim = 0; } });
+      if (s.ramRate !== undefined) ramRate = s.ramRate; else syncRamRate();
+      if (s.ramAcc) { ramAcc.magnet = s.ramAcc.magnet || 0; ramAcc.ping = s.ramAcc.ping || 0; ramAcc.speed = s.ramAcc.speed || 0; ramAcc.ram = s.ramAcc.ram || 0; }
+      else { ramAcc.magnet = ramAcc.ping = ramAcc.speed = ramAcc.ram = 0; }
+      psuBoostActive = false;
       corruption = Math.max(lockedCorruptionFloor(), s.corruption); corruptDrain = s.corruptDrain;
       magnetTimer = s.magnetTimer; speedBoostTimer = s.speedBoostTimer; pingTimer = s.pingTimer; pingJumpUsed = s.pingJumpUsed; cacheState = s.cacheState || 'none'; ramTimer = s.ramTimer || 0; ramJumpActive = false; ramBursts = []; fanFlight = false; shieldActive = s.shieldActive;
       usbCount = s.usbCount; usbFound = s.usbFound; usbRampStartX = s.usbRampStartX || 0;
@@ -2539,6 +2553,15 @@
       if (s.corruptSpent) corrupts.forEach((c, i) => { c.spent = !!s.corruptSpent[i]; });
       resetRecoil(); resetBossSide();
       const rx = ckptRespawnX(k);
+      if (s.hwGpus) {
+        rings = rings.filter(r => r.gpuId === undefined);
+        hwGpus.forEach((g, i) => {
+          const sg = s.hwGpus[i];
+          if (!sg) return;
+          g.state = sg.state; g.phase = sg.phase || 0; g.bitsSpawned = !!sg.bitsSpawned; g.anim = 0;
+          if (g.state === 'fixed') { spawnGpuBits(g, sg.collected || null); }
+        });
+      }
       for (const r of rings) {   // v0.4.10: bits whose original place is at or ahead of the respawn point go back there
         const ox = r.origX === undefined ? r.x : r.origX;
         if (ox >= rx) { r.x = ox; if (r.origY !== undefined) r.y = r.origY; r.collected = false; }
@@ -2714,7 +2737,7 @@
       fclusters = []; wipe = null;                                                                // v0.4.2 A2 / A3
       platforms = []; gapOwed = 0; platLastEnd = -1e12; platShadowEnd = -1e12; platStats = { slots: 0, groups: 0, stairs: 0, stairs3: 0, up: 0, updown: 0, drop: 0 };   // v0.4.2 B3 / v0.4.4 stairs
       checkpoints = []; ckptLast = -1; ckptSeq = 0; ckptsPlaced = false; ckptNextX = CKPT_ENDLESS_EVERY;   // v0.4.4 HDD save points
-      if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0; resetRecoil(); resetBossSide(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
+      if (slide.active) endSlide(); slide.active = false; slide.cool = 0; slide.t = 0; resetRecoil(); resetBossSide(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null; resetHardware();
       hills = []; extraExclusionZones = []; tunnels = []; zipLines = []; folderFinishDone = false; patchThinInfo = null; portFixInfo = null; cancelBounce(); zip.active = false; zip.idx = -1; zip.cool = 0; zip.justGrabbed = false; zip.lift = null; camLift = 0;
       fans = []; fanSlotNext = FAN_ENDLESS_EVERY; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] }; fanStats = { placed: 0, clean: 0, rem1: 0, rem2: 0, skipped: 0, groupsBefore: 0, platsBefore: 0, groupsAfter: 0, platsAfter: 0 };   // v0.4.8 CPU cooler fans
       corrupts = []; pickups = []; terminals = []; usbCount = 0; usbFound = false; usbRampStartX = 0; portChoice = null; featCooldown = 0; lastTerminalX = 0; nearTerminal = null; bridgeBlock = 0;
@@ -3045,6 +3068,12 @@
       const gy = world.groundY;
       for (const p of platforms) {
         if (p.x > camera.x + VIEW_W + 40 || p.x + p.w < camera.x - 40) continue;
+        if (p.gpu) {
+          if (!gpuPlatSolid(p.gpu)) continue;
+          ctx.save(); ctx.globalAlpha = gpuPlatWarning(p.gpu) ? 0.55 : 0.85;
+          drawSupportBoard(p, gy);
+          ctx.restore(); continue;
+        }
         drawSupportBoard(p, gy);
       }
     }
@@ -3055,6 +3084,7 @@
       };
       for (const p of platforms) {
         if (p.x > camera.x + VIEW_W + 40 || p.x + p.w < camera.x - 40) continue;
+        if (p.gpu) { drawGpuPlatformOverlay(p, p.gpu); continue; }
         const rk = pcbRedAt(p.x + p.w / 2);
         const mask = pcbMix(PCB_PAL.green.mask, PCB_PAL.red.mask, rk);
         const mask2 = pcbMix(PCB_PAL.green.mask2, PCB_PAL.red.mask2, rk);
@@ -4522,6 +4552,7 @@
           if (inZipHazard(a, b, topY, botY)) { flyers.splice(flyers.indexOf(f), 1); sweepStats.flyerRemoved++; }
         }
       }
+
     }
 
     function generateWorld() {
@@ -4730,6 +4761,7 @@
         ensureFolderPort();
         fixFileClusters(false);
         placeFolderChips();
+        placeFolderHardware();
       } else if (!inFolders()) {
         fixFileClusters(true);
       }
@@ -4863,10 +4895,12 @@
         if (inHillSpan(a, b, 60)) return false;
         if (inTunnelSpan(a, b, 0)) return false;
         if (inZipSpan(a, b, 0)) return false;
+        if (inPlacedHwSpan(a, b, 0)) return false;
         if (inReservedFanSpan(a, b)) return false;
         if (fans.some(fn => a < fn.platB + FAN_FLOOR_PAD && b > fn.cx - FAN_FLOOR_PAD)) return false;
         if (terminals.some(t => ckptGap(a, b, t.x, t.x + t.w) < 100)) return false;
         if (checkpoints.some(k => ckptGap(a, b, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < 160)) return false;
+        if (chips.some(c => ckptGap(a, b, c.sx, c.sx + CHIP_TOTAL_W) < 60 || (c.runUp > 0 && a < c.sx && b > c.sx - c.runUp))) return false;
         if (corrupts.some(c => ckptGap(a, b, c.x, c.x + c.w) < 160)) return false;
         return true;
       };
@@ -5341,6 +5375,594 @@
       ctx.restore();
     }
 
+
+    // ------------------------------------------------------------------
+    // v0.4.14: Loose RAM, Glitching GPU, Surging PSU (folders + tutorial only)
+    // ------------------------------------------------------------------
+    const HW_APPROACH = 360;
+    const HW_RAM_W = 140, HW_RAM_H = 40, HW_RAM_EXIT = 120;
+    const HW_RAM_CELL_W = 176, HW_RAM_CELL_H = 80, HW_RAM_AX = 16, HW_RAM_AY = 46;
+    const HW_PSU_BRK_W = 44, HW_PSU_BRK_H = 58, HW_PSU_CARD_OFF = 64, HW_PSU_CARD_W = 130, HW_PSU_CARD_H = 80;
+    const HW_PSU_STRIP_OFF = 214, HW_PSU_STRIP_W = 300, HW_PSU_SPARK_H = 28, HW_PSU_EXIT = 360;
+    const HW_PSU_CELL_W = 136, HW_PSU_CELL_H = 88, HW_PSU_BRK_AX = 46, HW_PSU_BRK_AY = 88;
+    const HW_PSU_BOX_AX = 3, HW_PSU_BOX_AY = 4, HW_PSU_BOX_FLOOR_OFF = 22;
+    const HW_PSU_TILE_X = 38, HW_PSU_TILE_Y = 30, HW_PSU_TILE_W = 60, HW_PSU_TILE_H = 44, HW_PSU_TILE_FLOOR_Y = 60;
+    const HW_GPU_TARGET_Y = 110, HW_GPU_TARGET_HIT = 72, HW_GPU_CARD_OFF = 40, HW_GPU_CARD_W = 220, HW_GPU_CARD_H = 90;
+    const HW_GPU_P1_OFF = 280, HW_GPU_P2_OFF = 730, HW_GPU_PLAT_W = 450, HW_GPU_EXIT = 120;
+    const HW_GPU_CYCLE = 180, HW_GPU_SOLID = 90, HW_GPU_WARN = 20;
+    const HW_GPU_CELL_W = 240, HW_GPU_CELL_H = 96, HW_GPU_TGT_CX = 120, HW_GPU_TGT_CY = 48;
+    const HW_GPU_CARD_AX = 10, HW_GPU_CARD_AY = 3, HW_GPU_CARD_FLOOR_OFF = 14;
+    const HW_GPU_TILE_X = 8, HW_GPU_TILE_Y = 8, HW_GPU_TILE_W = 48, HW_GPU_TILE_H = 20, HW_GPU_TILE_TOP_Y = 12;
+
+    let hwRams = [], hwGpus = [], hwPsus = [], hwReserved = [], hwPlaceInfo = null;
+    let ramRate = 1, ramAcc = { magnet: 0, ping: 0, speed: 0, ram: 0 };
+    let psuBoostActive = false;
+
+    function resetHardware() {
+      hwRams = []; hwGpus = []; hwPsus = []; hwReserved = []; hwPlaceInfo = null;
+      ramRate = 1; ramAcc.magnet = 0; ramAcc.ping = 0; ramAcc.speed = 0; ramAcc.ram = 0;
+      psuBoostActive = false;
+    }
+    function inHwSpan(a, b, pad) {
+      const m = pad || 0;
+      for (let i = 0; i < hwReserved.length; i++) {
+        const r = hwReserved[i];
+        if (a < r.b + m && b > r.a - m) return true;
+      }
+      return false;
+    }
+    function reserveFolderHardware(stage) {
+      if (!inFolders()) return;
+      const len = curFolder().len;
+      const lo = 600, hi = len - 600;
+      if (hi <= lo) return;
+      const ckptAvoid = [Math.round(len / 3), Math.round((2 * len) / 3)];
+      const spotClear = (sa, sb, ckptPad) => {
+        if (sa < lo || sb > hi) return false;
+        if (inReservedFanSpan(sa, sb)) return false;
+        if (inTunnelSpan(sa, sb, 0)) return false;
+        if (inZipSpan(sa, sb, 0)) return false;
+        if (inHillSpan(sa, sb, 0)) return false;
+        if (ckptAvoid.some(t => sa < t + ckptPad && sb > t - ckptPad)) return false;
+        if (hwReserved.some(r => sa < r.b && sb > r.a)) return false;
+        return true;
+      };
+      const reserveOne = (kind, bands, salt) => {
+        if (hwReserved.some(r => r.kind === kind)) return hwReserved.find(r => r.kind === kind);
+        for (const [a0, b0, ckptPad] of bands) {
+          const out = [];
+          const xStart = Math.ceil(Math.max(a0, lo + HW_APPROACH) / 20) * 20;
+          const xEnd = Math.floor(Math.min(b0, hi) / 20) * 20;
+          for (let x = xStart; x <= xEnd; x += 20) {
+            const [sa, sb] = hwTotalSpan(kind, x);
+            if (spotClear(sa, sb, ckptPad)) out.push(x);
+          }
+          if (out.length) {
+            const x = out[Math.floor(fanHash(fanSeed ^ salt, salt + 17) * out.length)];
+            const [sa, sb] = hwTotalSpan(kind, x);
+            const rec = { kind, x, a: sa, b: sb };
+            hwReserved.push(rec);
+            return rec;
+          }
+        }
+        return null;
+      };
+      const span = hi - lo;
+      if (!stage || stage === 'gpu') {
+        reserveOne('gpu', [
+          [lo + span * 0.54, hi, 200],
+          [lo + span * 0.35, hi, 200],
+          [lo + HW_APPROACH, hi, 200],
+          [lo + HW_APPROACH, hi, 160],
+          [lo + HW_APPROACH, hi, 0]
+        ], 613);
+      }
+      if (!stage || stage === 'rest') {
+        const gpuR = hwReserved.find(r => r.kind === 'gpu');
+        const psuMax = gpuR ? gpuR.a : hi;
+        const psuR = reserveOne('psu', [
+          [lo + span * 0.28, Math.min(psuMax, lo + span * 0.74), 200],
+          [lo + HW_APPROACH, psuMax, 200],
+          [lo + HW_APPROACH, hi, 200],
+          [lo + HW_APPROACH, hi, 160],
+          [lo + HW_APPROACH, hi, 0]
+        ], 607);
+        const ramMax = psuR ? psuR.a : (gpuR ? gpuR.a : hi);
+        reserveOne('ram', [
+          [lo + span * 0.08, Math.min(ramMax, lo + span * 0.46), 200],
+          [lo + HW_APPROACH, ramMax, 200],
+          [lo + HW_APPROACH, hi, 200],
+          [lo + HW_APPROACH, hi, 160],
+          [lo + HW_APPROACH, hi, 0]
+        ], 601);
+      }
+    }
+    function syncRamRate() {
+      if (hwRams.some(r => r.state === 'fixed')) ramRate = 2 / 3;
+      else if (hwRams.some(r => r.state === 'missed')) ramRate = 1.5;
+      else ramRate = 1;
+    }
+    function tickPowerupTimer(cur, key) {
+      if (cur <= 0) { ramAcc[key] = 0; return 0; }
+      ramAcc[key] += ramRate;
+      const dec = Math.floor(ramAcc[key] + 1e-9);
+      ramAcc[key] -= dec;
+      return Math.max(0, cur - dec);
+    }
+    function gpuPlatSolid(g) {
+      return g.state === 'fixed' || (g.phase % HW_GPU_CYCLE) < HW_GPU_SOLID;
+    }
+    function gpuPlatWarning(g) {
+      if (g.state === 'fixed') return false;
+      const ph = g.phase % HW_GPU_CYCLE;
+      return ph >= HW_GPU_SOLID - HW_GPU_WARN && ph < HW_GPU_SOLID;
+    }
+    function addGpuObject(x) {
+      const id = hwGpus.length;
+      const g = { id, x, state: 'broken', phase: 0, anim: 0, bitsSpawned: false, plat1: null, plat2: null };
+      const p1 = { x: x + HW_GPU_P1_OFF, w: HW_GPU_PLAT_W, top: platTop(1), step: 1, role: 'single', group: null, rings: [], gpu: g };
+      const p2 = { x: x + HW_GPU_P2_OFF, w: HW_GPU_PLAT_W, top: platTop(2), step: 2, role: 'single', group: null, rings: [], gpu: g };
+      g.plat1 = p1; g.plat2 = p2;
+      platforms.push(p1, p2);
+      hwGpus.push(g);
+      return g;
+    }
+    function spawnGpuBits(g, collectedFlags) {
+      const plats = [g.plat1, g.plat2];
+      let idx = 0;
+      for (const pl of plats) {
+        if (!pl) continue;
+        const mid = pl.x + pl.w / 2;
+        for (let k = 0; k < 15; k++) {
+          const bx = mid + (k - 7) * 28 - RING_SIZE / 2;
+          const by = pl.top - RING_FLOAT - RING_SIZE / 2;
+          const col = collectedFlags ? !!collectedFlags[idx] : false;
+          rings.push({ x: bx, y: by, origX: bx, origY: by, size: RING_SIZE, collected: col, bobOff: idx * 0.35, glintOff: idx * 0.6, gpuId: g.id });
+          idx++;
+        }
+      }
+      g.bitsSpawned = true;
+    }
+    function resetGpu(g) {
+      if (g.state === 'fixed') return;
+      g.state = 'fixed';
+      g.anim = 6;
+      if (!g.bitsSpawned) spawnGpuBits(g, null);
+      SFX.powerup();
+      scorePopups.push({ x: g.x, y: world.groundY - HW_GPU_TARGET_Y - 34, text: 'GPU RESET +30 BITS', timer: 55, dy: -1, color: '#5cf2ff' });
+    }
+    function hwTotalSpan(kind, x) {
+      if (kind === 'ram') return [x - HW_APPROACH, x + HW_RAM_W + HW_RAM_EXIT];
+      if (kind === 'psu') return [x - HW_APPROACH, x + HW_PSU_STRIP_OFF + HW_PSU_STRIP_W + HW_PSU_EXIT];
+      return [x - HW_APPROACH, x + HW_GPU_P2_OFF + HW_GPU_PLAT_W + HW_GPU_EXIT];
+    }
+    function inPlacedHwSpan(a, b, pad) {
+      const m = pad || 0;
+      for (const r of hwRams) { const [la, lb] = hwTotalSpan('ram', r.x); if (a < lb + m && b > la - m) return true; }
+      for (const u of hwPsus) { const [la, lb] = hwTotalSpan('psu', u.x); if (a < lb + m && b > la - m) return true; }
+      for (const g of hwGpus) { const [la, lb] = hwTotalSpan('gpu', g.x); if (a < lb + m && b > la - m) return true; }
+      return false;
+    }
+    function hwImmovOk(kind, x) {
+      const [a, b] = hwTotalSpan(kind, x);
+      const bodyB = kind === 'ram' ? x + HW_RAM_W : kind === 'psu' ? x + HW_PSU_STRIP_OFF + HW_PSU_STRIP_W : x + HW_GPU_P2_OFF + HW_GPU_PLAT_W;
+      if (x < 600 || bodyB > arenaX - 600 || a < 120 || b > arenaX - 120) return false;
+      if (!plainFloorOk(a, b)) return false;
+      if (inHillSpan(a, b, 0)) return false;
+      if (inTunnelSpan(a, b, 0)) return false;
+      if (inZipSpan(x, bodyB, 0)) return false;
+      if (zipLines.some(z => a < z.x1 + 120 && b > z.x0 - 240)) return false;
+      if (fans.some(fn => x < fn.platB + FAN_FLOOR_PAD && bodyB > fn.cx - FAN_FLOOR_PAD)) return false;
+      if (fans.some(fn => a < fn.platB + 40 && b > fn.cx - 80)) return false;
+      if (terminals.some(t => a < t.x + t.w && b > t.x)) return false;
+      if (checkpoints.some(k => ckptGap(x, bodyB, k.x - CKPT_W / 2, k.x + CKPT_W / 2) < 160)) return false;
+      if (fclusters.some(c => c.plat && (() => { const [l, r] = clusterBlock(c); return a < r && b > l; })())) return false;
+      if (platforms.some(p => (p.fan || p.zip || p.tunnel || p.hilltop || p.cluster || p.gpu) && a < p.x + p.w && b > p.x)) return false;
+      if (inPlacedHwSpan(a, b, 0)) return false;
+      return true;
+    }
+    function hwSpotOk(kind, x) {
+      if (!hwImmovOk(kind, x)) return false;
+      const [a, b] = hwTotalSpan(kind, x);
+      if (corrupts.some(c => a < c.x + c.w && b > c.x)) return false;
+      if (platforms.some(p => a < p.x + p.w && b > p.x)) return false;
+      if (chips.some(c => a < c.sx + CHIP_TOTAL_W && b > c.sx - 50)) return false;
+      if (pickups.some(q => a < q.x + q.w && b > q.x)) return false;
+      for (const arr of [patrollers, brutes, worms, spywares]) {
+        if (arr.some(e => { const lo = e.minX !== undefined ? e.minX : e.x; const hi = e.maxX !== undefined ? e.maxX + e.width : e.x + e.width; return a < hi && b > lo; })) return false;
+      }
+      if (flyers.some(f => { const lo = Math.min(f.x, f.baseX !== undefined ? f.baseX - 80 : f.x); const hi = Math.max(f.x + f.width, f.baseX !== undefined ? f.baseX + 80 : f.x + f.width); return a < hi && b > lo; })) return false;
+      return true;
+    }
+    function hwClearSpan(a, b) {
+      // Remove ordinary (non-feature) platforms overlapping [a, b] and their platform bits
+      for (let i = platforms.length - 1; i >= 0; i--) {
+        const p = platforms[i];
+        if (!p.fan && !p.zip && !p.tunnel && !p.hilltop && !p.cluster && !p.gpu && a < p.x + p.w && b > p.x) {
+          if (p.rings && p.rings.length) {
+            const set = new Set(p.rings);
+            for (let j = rings.length - 1; j >= 0; j--) if (set.has(rings[j])) rings.splice(j, 1);
+          }
+          platforms.splice(i, 1);
+        }
+      }
+      // Remove overlapping corrupts (refillCorruptedFloors() restores exact PATCH_TARGETS count afterwards)
+      let removedCorrupt = 0;
+      for (let i = corrupts.length - 1; i >= 0; i--) {
+        const c = corrupts[i];
+        if (a < c.x + c.w && b > c.x) { corrupts.splice(i, 1); removedCorrupt++; }
+      }
+      // Clear stray viruses, flyers, and floor pickups inside [a, b]
+      for (const [k, arr] of [['pat', patrollers], ['bru', brutes], ['worm', worms], ['spy', spywares]]) {
+        for (let i = arr.length - 1; i >= 0; i--) {
+          const [lo, hi] = groundVirusRange(k, arr[i]);
+          if (a < hi && b > lo) arr.splice(i, 1);
+        }
+      }
+      for (let i = flyers.length - 1; i >= 0; i--) {
+        const f = flyers[i];
+        const lo = Math.min(f.x, f.baseX !== undefined ? f.baseX - 80 : f.x);
+        const hi = Math.max(f.x + f.width, f.baseX !== undefined ? f.baseX + 80 : f.x + f.width);
+        if (a < hi && b > lo) flyers.splice(i, 1);
+      }
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const q = pickups[i];
+        if (a < q.x + q.w && b > q.x) pickups.splice(i, 1);
+      }
+      return removedCorrupt;
+    }
+    function hwRelocateFilesIn(a, b) {
+      const hitCl = fclusters.filter(c => !c.plat && (() => { const [l, r] = clusterBlock(c); return a < r && b > l; })());
+      const hitLoose = cfiles.filter(f => !f.plat && !f.cl && a < f.x + CFILE_DRAW / 2 && b > f.x - CFILE_DRAW / 2);
+      if (!hitCl.length && !hitLoose.length) return true;
+      if (hitLoose.length) return false;
+      const hz = hazardSpans(), lo = LV().pickupStart, hi = arenaX - 600 - CFILE_CLEAR;
+      const moved = [];
+      for (const cl of hitCl) {
+        const origX = cl.x, origFx = cl.files.map(n => n.f ? n.f.x : null);
+        let found = -1, bestD = Infinity;
+        const [bl0, br0] = clusterBlock(cl);
+        const halfL = origX - bl0, halfR = br0 - origX;
+        for (let nx = Math.ceil(lo / 40) * 40; nx <= hi; nx += 40) {
+          if (a < nx + halfR && b > nx - halfL) continue;
+          if (inPlacedHwSpan(nx - halfL, nx + halfR, 0)) continue;
+          if (!plainFloorOk(nx - halfL, nx + halfR)) continue;
+          if (inHillSpan(nx - halfL, nx + halfR, 20) || inTunnelSpan(nx - halfL, nx + halfR, 20) || inZipSpan(nx - halfL, nx + halfR, 20)) continue;
+          if (hz.some(([ha, hb]) => nx - halfL < hb + 20 && nx + halfR > ha - 20)) continue;
+          if (chips.some(ch => nx - halfL < ch.sx + CHIP_TOTAL_W + 40 && nx + halfR > ch.sx - 60)) continue;
+          if (fclusters.some(o => o !== cl && (() => { const [ol, orr] = clusterBlock(o); return nx - halfL < orr + 60 && nx + halfR > ol - 60; })())) continue;
+          const d = Math.abs(nx - origX);
+          if (d < bestD) { bestD = d; found = nx; }
+        }
+        if (found < 0) {
+          for (const m of moved) { m.cl.x = m.origX; m.cl.files.forEach((n, idx) => { if (n.f) n.f.x = m.origFx[idx]; }); }
+          return false;
+        }
+        moved.push({ cl, origX, origFx });
+        const dx = found - origX;
+        cl.x = found;
+        for (const n of cl.files) if (n.f) n.f.x += dx;
+      }
+      return true;
+    }
+    function hwRelocateChipsIn(a, b) {
+      const hit = chips.filter(c => a < c.sx + CHIP_TOTAL_W && b > c.sx - 50);
+      if (!hit.length) return true;
+      const lo = Math.max(1800, Math.ceil(ckptSafeEnd() / 20) * 20);
+      const hi = arenaX - 600 - CHIP_TOTAL_W;
+      const moved = [];
+      for (const ch of hit) {
+        const origSx = ch.sx, origCx = ch.cx, origRu = ch.runUp;
+        ch.sx = -1e9; ch.cx = -1e9;
+        let found = -1, foundRu = 360;
+        for (const ru of [360, 240, 0]) {
+          let bestD = Infinity;
+          for (let x = lo; x <= hi; x += 20) {
+            if (a < x + CHIP_TOTAL_W && b > x - 50) continue;
+            if (inPlacedHwSpan(x - 50, x + CHIP_TOTAL_W, 0)) continue;
+            if (!chipSpotOk(x, ru)) continue;
+            const d = Math.abs(x - origSx);
+            if (d < bestD) { bestD = d; found = x; foundRu = ru; }
+          }
+          if (found >= 0) break;
+        }
+        if (found < 0) {
+          ch.sx = origSx; ch.cx = origCx; ch.runUp = origRu;
+          for (const m of moved) { m.ch.sx = m.sx; m.ch.cx = m.cx; m.ch.runUp = m.ru; }
+          return false;
+        }
+        moved.push({ ch, sx: origSx, cx: origCx, ru: origRu });
+        ch.sx = found; ch.cx = found + CHIP_SWITCH_W + CHIP_GAP; ch.runUp = foundRu;
+        if (foundRu < 360 && chipPlaceInfo && chipPlaceInfo.relaxed) chipPlaceInfo.relaxed.push({ sx: found, runUp: foundRu });
+      }
+      return true;
+    }
+    function placeFolderHardware() {
+      if (!inFolders() || !arenaX) return;
+      hwRams = []; hwGpus = []; hwPsus = [];
+      ramRate = 1; ramAcc.magnet = ramAcc.ping = ramAcc.speed = ramAcc.ram = 0; psuBoostActive = false;
+      const lo = 600;
+      const hi = arenaX - 600;
+      hwPlaceInfo = { folder: folderIdx, ram: null, psu: null, gpu: null, omitted: [] };
+      let needRefillCorrupts = 0;
+
+      const pickAndPlace = (kind, bands, salt, commitFn) => {
+        const res = hwReserved.find(r => r.kind === kind);
+        const scoreSpot = (x) => {
+          const [a, b] = hwTotalSpan(kind, x);
+          let sc = 0;
+          for (const cl of fclusters) { const [l, r] = clusterBlock(cl); if (a < r && b > l) sc += 200; }
+          for (const c of chips) if (a < c.sx + CHIP_TOTAL_W && b > c.sx - 50) sc += 100;
+          for (const c of corrupts) if (a < c.x + c.w && b > c.x) sc += 10;
+          for (const p of platforms) if (a < p.x + p.w && b > p.x) sc += 3;
+          return sc;
+        };
+        const tryX = (x) => {
+          if (!hwImmovOk(kind, x)) return false;
+          const [a, b] = hwTotalSpan(kind, x);
+          if (!hwRelocateFilesIn(a, b)) return false;
+          if (!hwRelocateChipsIn(a, b)) return false;
+          needRefillCorrupts += hwClearSpan(a, b);
+          commitFn(x);
+          return true;
+        };
+        if (res && tryX(res.x)) return res.x;
+        for (const [minX, maxX] of bands) {
+          const cands = [];
+          const start = Math.ceil(Math.max(lo, minX) / 20) * 20;
+          const end = Math.floor(Math.min(hi, maxX) / 20) * 20;
+          for (let x = start; x <= end; x += 20) {
+            if (hwImmovOk(kind, x)) cands.push({ x, sc: scoreSpot(x) });
+          }
+          if (!cands.length) continue;
+          cands.sort((p, q) => p.sc - q.sc);
+          const bestSc = cands[0].sc;
+          const pool = cands.filter(c => c.sc <= bestSc + 6);
+          const h = fanHash(fanSeed ^ Math.imul(folderIdx + 1, 0x45d9f3b) ^ salt, 73);
+          const startIdx = Math.floor(h * pool.length);
+          for (let k = 0; k < pool.length; k++) {
+            const x = pool[(startIdx + k) % pool.length].x;
+            if (tryX(x)) return x;
+          }
+        }
+        return -1;
+      };
+
+      const span = Math.max(1000, hi - lo);
+      // Place widest first (GPU -> PSU -> RAM) while preferring RAM < PSU < GPU order
+      const gx = pickAndPlace('gpu', [[lo + span * 0.54, hi], [lo + span * 0.35, hi], [lo, hi]], 301, (x) => { addGpuObject(x); hwPlaceInfo.gpu = x; });
+      if (gx < 0) hwPlaceInfo.omitted.push('gpu');
+
+      const psuMax = gx >= 0 ? gx - 40 : hi;
+      const ux = pickAndPlace('psu', [[lo + span * 0.28, Math.min(psuMax, lo + span * 0.76)], [lo, psuMax], [lo, hi]], 201, (x) => { hwPsus.push({ x, state: 'broken', damaged: false, anim: 0, sparkT: 0 }); hwPlaceInfo.psu = x; });
+      if (ux < 0) hwPlaceInfo.omitted.push('psu');
+
+      const ramMax = ux >= 0 ? ux - 40 : (gx >= 0 ? gx - 40 : hi);
+      const rx = pickAndPlace('ram', [[lo, Math.min(ramMax, lo + span * 0.48)], [lo, ramMax], [lo, hi]], 101, (x) => { hwRams.push({ x, state: 'broken', anim: 0, popped: null }); hwPlaceInfo.ram = x; });
+      if (rx < 0) hwPlaceInfo.omitted.push('ram');
+
+      if (needRefillCorrupts > 0) refillCorruptedFloors();
+    }
+    function onFixedPsuStrip() {
+      if (!inFolders() && !tutorialActive) return false;
+      if (!hwPsus.length || !player.onGround || slide.active || deathState.active) return false;
+      const gy = world.groundY;
+      if (Math.abs((player.y + player.height) - gy) > 2) return false;
+      const cx = player.x + player.width / 2;
+      for (let i = 0; i < hwPsus.length; i++) {
+        const u = hwPsus[i];
+        if (u.state === 'fixed' && cx >= u.x + HW_PSU_STRIP_OFF && cx <= u.x + HW_PSU_STRIP_OFF + HW_PSU_STRIP_W) return true;
+      }
+      return false;
+    }
+    function updateHardware(prevFeet, prevAir, stepVelY) {
+      if ((!inFolders() && !tutorialActive) || (!hwRams.length && !hwGpus.length && !hwPsus.length)) return;
+      const gy = world.groundY;
+      const cx = player.x + player.width / 2;
+      const feet = player.y + player.height;
+      // 1. Loose RAM
+      for (let i = 0; i < hwRams.length; i++) {
+        const r = hwRams[i];
+        if (r.anim > 0) r.anim--;
+        if (r.state === 'fixed') continue;
+        const inSpan = cx >= r.x - 8 && cx <= r.x + HW_RAM_W + 8;
+        const movingDown = stepVelY >= 0;
+        const crossedTop = prevAir && movingDown && prevFeet < gy - HW_RAM_H && feet >= gy - HW_RAM_H;
+        const landedInSpan = prevAir && player.onGround && Math.abs(feet - gy) <= 2;
+        if (inSpan && (crossedTop || landedInSpan) && !deathState.active && !zip.active && !zip.lift) {
+          r.state = 'fixed'; r.anim = 9;
+          syncRamRate();
+          SFX.powerup();
+          if (r.popped !== 'fixed') {
+            r.popped = 'fixed';
+            scorePopups.push({ x: r.x + HW_RAM_W / 2, y: gy - 68, text: 'RAM SEATED - LONGER POWER-UPS', timer: 65, dy: -0.9, color: '#5cf2ff' });
+          }
+        } else if (r.state === 'broken' && cx > r.x + HW_RAM_W + 8) {
+          r.state = 'missed';
+          syncRamRate();
+          if (r.popped !== 'missed') {
+            r.popped = 'missed';
+            scorePopups.push({ x: r.x + HW_RAM_W / 2, y: gy - 68, text: 'RAM LOOSE - SHORTER POWER-UPS', timer: 65, dy: -0.9, color: '#ff9436' });
+          }
+        }
+      }
+      // 2. Glitching GPU
+      for (let i = 0; i < hwGpus.length; i++) {
+        const g = hwGpus[i];
+        if (g.anim > 0) g.anim--;
+        if (g.state === 'broken') g.phase = (g.phase + 1) % HW_GPU_CYCLE;
+      }
+      // 3. Surging PSU
+      for (let i = 0; i < hwPsus.length; i++) {
+        const u = hwPsus[i];
+        if (u.anim > 0) u.anim--;
+        u.sparkT++;
+        if (u.state === 'broken' && !u.damaged && !deathState.active && !zip.active && !zip.lift) {
+          const sx = u.x + HW_PSU_STRIP_OFF, ex = sx + HW_PSU_STRIP_W;
+          if (player.x + player.width > sx && player.x < ex && feet > gy - HW_PSU_SPARK_H && player.y < gy) {
+            u.damaged = true;
+            const before = corruption;
+            addCorruption(10);
+            const gained = Math.round(corruption - before);
+            SFX.damage();
+            const txt = gained > 0 ? '+' + gained + '% CORRUPTION' : 'CORRUPTION MAX';
+            scorePopups.push({ x: Math.max(sx + 40, Math.min(ex - 40, cx)), y: gy - 48, text: txt, timer: 55, dy: -1, color: '#ff9436' });
+          }
+        }
+      }
+    }
+    function drawHwLabel(cx, baseY, text, col) {
+      ctx.save();
+      const tNow = skyMs * 0.006;
+      const bob = Math.sin(tNow) * 3;
+      const y = baseY + bob;
+      ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      const tw = Math.max(54, ctx.measureText(text).width + 14);
+      ctx.fillStyle = 'rgba(13,17,23,0.85)';
+      ctx.fillRect(cx - tw / 2, y - 22, tw, 18);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+      ctx.strokeRect(cx - tw / 2 + 0.5, y - 21.5, tw - 1, 17);
+      ctx.fillStyle = col;
+      ctx.fillText(text, cx, y - 6);
+      ctx.globalAlpha = 0.72 + 0.28 * Math.sin(tNow * 1.4);
+      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - 11, y + 2); ctx.lineTo(cx, y + 13); ctx.lineTo(cx + 11, y + 2); ctx.stroke();
+      ctx.restore();
+    }
+    function drawGpuPlatformOverlay(p, g) {
+      const im = IMG.hwGpu;
+      const ready = im && im.complete && im.naturalWidth > 0;
+      const solid = gpuPlatSolid(g), warn = gpuPlatWarning(g);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (!solid) {
+        ctx.strokeStyle = 'rgba(255, 176, 59, 0.35)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+        ctx.strokeRect(p.x + 1, p.top + 1, p.w - 2, PLAT_THICK - 2);
+        ctx.setLineDash([]); ctx.restore(); return;
+      }
+      if (warn) ctx.globalAlpha = 0.72;
+      if (ready) {
+        const cell = g.state === 'fixed' ? 9 : (6 + (Math.floor(worldClockMs / 150) % 3));
+        const sx = cell * HW_GPU_CELL_W + HW_GPU_TILE_X;
+        const sy = HW_GPU_TILE_Y;
+        const dy = p.top - (HW_GPU_TILE_TOP_Y - HW_GPU_TILE_Y);
+        for (let ox = 0; ox < p.w; ox += HW_GPU_TILE_W) {
+          const w = Math.min(HW_GPU_TILE_W, p.w - ox);
+          ctx.drawImage(im, sx, sy, w, HW_GPU_TILE_H, p.x + ox, dy, w, HW_GPU_TILE_H);
+        }
+      } else {
+        const colBody = g.state === 'fixed' ? '#124a58' : '#5e3c14';
+        const colRail = g.state === 'fixed' ? '#5cf2ff' : '#ffb84d';
+        ctx.fillStyle = colBody; ctx.fillRect(p.x, p.top, p.w, PLAT_THICK);
+        ctx.fillStyle = colRail; ctx.fillRect(p.x + 3, p.top, p.w - 6, 3);
+      }
+      if (warn) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#ff9436'; ctx.lineWidth = 2.5; ctx.setLineDash([12, 8]);
+        ctx.strokeRect(p.x - 1, p.top - 1, p.w + 2, PLAT_THICK + 2);
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+    function drawHardware() {
+      if (!inFolders() && !tutorialActive) return;
+      const gy = world.groundY;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      // --- Loose RAM ---
+      const ramIm = IMG.hwRam, ramReady = ramIm && ramIm.complete && ramIm.naturalWidth > 0;
+      for (let i = 0; i < hwRams.length; i++) {
+        const r = hwRams[i];
+        if (r.x + HW_RAM_W < camera.x - 160 || r.x > camera.x + VIEW_W + 160) continue;
+        const fixed = r.state === 'fixed';
+        if (ramReady) {
+          let cell = 5;
+          if (!fixed) cell = Math.floor(worldClockMs / 240) % 2;
+          else if (r.anim > 0) cell = Math.min(4, 2 + Math.floor((9 - r.anim) / 3));
+          ctx.drawImage(ramIm, cell * HW_RAM_CELL_W, 0, HW_RAM_CELL_W, HW_RAM_CELL_H, r.x - HW_RAM_AX, gy - HW_RAM_AY, HW_RAM_CELL_W, HW_RAM_CELL_H);
+        } else {
+          ctx.fillStyle = fixed ? '#0e3c4c' : '#4a2b0d';
+          ctx.fillRect(r.x, gy - (fixed ? 12 : HW_RAM_H), HW_RAM_W, fixed ? 12 : HW_RAM_H);
+        }
+        if (!fixed) {
+          drawHwLabel(r.x + HW_RAM_W / 2, gy - 96, 'LOOSE RAM', '#ffb84d');
+          ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillStyle = '#ffd84d';
+          ctx.fillText('JUMP', r.x + HW_RAM_W / 2, gy - 54);
+        }
+      }
+      // --- Glitching GPU ---
+      const gpuIm = IMG.hwGpu, gpuReady = gpuIm && gpuIm.complete && gpuIm.naturalWidth > 0;
+      for (let i = 0; i < hwGpus.length; i++) {
+        const g = hwGpus[i];
+        if (g.x + HW_GPU_P2_OFF + HW_GPU_PLAT_W < camera.x - 160 || g.x - 160 > camera.x + VIEW_W + 160) continue;
+        const fixed = g.state === 'fixed';
+        const tx = g.x, ty = gy - HW_GPU_TARGET_Y;
+        const cardX = g.x + HW_GPU_CARD_OFF, cardY = gy + HW_GPU_CARD_FLOOR_OFF;
+        // Target stem in code (connects target down to floor and card)
+        ctx.save();
+        ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(tx, ty + 18); ctx.lineTo(tx, cardY + 24); ctx.lineTo(cardX, cardY + 24); ctx.stroke();
+        ctx.strokeStyle = fixed ? '#5cf2ff' : '#ff9436'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(tx, ty + 18); ctx.lineTo(tx, cardY + 24); ctx.lineTo(cardX, cardY + 24); ctx.stroke();
+        ctx.restore();
+        if (gpuReady) {
+          const cardCell = fixed ? 5 : (3 + (Math.floor(worldClockMs / 180) % 2));
+          ctx.drawImage(gpuIm, cardCell * HW_GPU_CELL_W, 0, HW_GPU_CELL_W, HW_GPU_CELL_H, cardX - HW_GPU_CARD_AX, cardY - HW_GPU_CARD_AY, HW_GPU_CELL_W, HW_GPU_CELL_H);
+          const tgtCell = !fixed ? 0 : (g.anim > 0 ? 1 : 2);
+          ctx.drawImage(gpuIm, tgtCell * HW_GPU_CELL_W, 0, HW_GPU_CELL_W, HW_GPU_CELL_H, tx - HW_GPU_TGT_CX, ty - HW_GPU_TGT_CY, HW_GPU_CELL_W, HW_GPU_CELL_H);
+        } else {
+          ctx.fillStyle = fixed ? '#0e3c4c' : '#4a290b';
+          ctx.fillRect(cardX, cardY, HW_GPU_CARD_W, HW_GPU_CARD_H);
+          ctx.beginPath(); ctx.arc(tx, ty, 20, 0, Math.PI * 2); ctx.fill();
+        }
+        if (!fixed) drawHwLabel(tx, ty - 34, 'SHOOT', '#ffd84d');
+      }
+      // --- Surging PSU ---
+      const psuIm = IMG.hwPsu, psuReady = psuIm && psuIm.complete && psuIm.naturalWidth > 0;
+      for (let i = 0; i < hwPsus.length; i++) {
+        const u = hwPsus[i];
+        if (u.x + HW_PSU_STRIP_OFF + HW_PSU_STRIP_W < camera.x - 160 || u.x > camera.x + VIEW_W + 160) continue;
+        const fixed = u.state === 'fixed';
+        const bx = u.x, by = gy - HW_PSU_BRK_H;
+        const px = u.x + HW_PSU_CARD_OFF, py = gy + HW_PSU_BOX_FLOOR_OFF;
+        const sx = u.x + HW_PSU_STRIP_OFF;
+        // Breaker-to-PSU cables in code
+        ctx.save();
+        ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(bx + HW_PSU_BRK_W / 2, gy); ctx.lineTo(bx + HW_PSU_BRK_W / 2, py + 26); ctx.lineTo(px, py + 26); ctx.stroke();
+        ctx.strokeStyle = fixed ? '#5cf2ff' : '#ff9436'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(bx + HW_PSU_BRK_W / 2, gy); ctx.lineTo(bx + HW_PSU_BRK_W / 2, py + 26); ctx.lineTo(px, py + 26); ctx.stroke();
+        ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(px + HW_PSU_CARD_W, py + 26); ctx.lineTo(sx + 10, py + 26); ctx.lineTo(sx + 10, gy); ctx.stroke();
+        ctx.strokeStyle = fixed ? '#5cf2ff' : '#ff9436'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(px + HW_PSU_CARD_W, py + 26); ctx.lineTo(sx + 10, py + 26); ctx.lineTo(sx + 10, gy); ctx.stroke();
+        ctx.restore();
+        if (psuReady) {
+          let brkCell = 4;
+          if (!fixed) brkCell = 0;
+          else if (u.anim > 0) brkCell = Math.min(3, 1 + Math.floor((9 - u.anim) / 3));
+          ctx.drawImage(psuIm, brkCell * HW_PSU_CELL_W, 0, HW_PSU_CELL_W, HW_PSU_CELL_H, bx - HW_PSU_BRK_AX, gy - HW_PSU_BRK_AY, HW_PSU_CELL_W, HW_PSU_CELL_H);
+          const boxCell = fixed ? 6 : 5;
+          ctx.drawImage(psuIm, boxCell * HW_PSU_CELL_W, 0, HW_PSU_CELL_W, HW_PSU_CELL_H, px - HW_PSU_BOX_AX, py - HW_PSU_BOX_AY, HW_PSU_CELL_W, HW_PSU_CELL_H);
+          const stripCell = fixed ? (10 + (Math.floor(worldClockMs / 120) % 3)) : (7 + (Math.floor(worldClockMs / 110) % 3));
+          const tileSrcX = stripCell * HW_PSU_CELL_W + HW_PSU_TILE_X;
+          const tileDstY = gy - (HW_PSU_TILE_FLOOR_Y - HW_PSU_TILE_Y);
+          for (let ox = 0; ox < HW_PSU_STRIP_W; ox += HW_PSU_TILE_W) {
+            const w = Math.min(HW_PSU_TILE_W, HW_PSU_STRIP_W - ox);
+            ctx.drawImage(psuIm, tileSrcX, HW_PSU_TILE_Y, w, HW_PSU_TILE_H, sx + ox, tileDstY, w, HW_PSU_TILE_H);
+          }
+        } else {
+          ctx.fillStyle = fixed ? '#124a58' : '#5e3c14';
+          ctx.fillRect(bx, by, HW_PSU_BRK_W, HW_PSU_BRK_H);
+          ctx.fillRect(px, py, HW_PSU_CARD_W, HW_PSU_CARD_H);
+          ctx.fillRect(sx, gy - HW_PSU_SPARK_H, HW_PSU_STRIP_W, HW_PSU_SPARK_H);
+        }
+        if (!fixed) drawHwLabel(bx + HW_PSU_BRK_W / 2, by - 20, 'PUNCH', '#ffd84d');
+      }
+      ctx.restore();
+    }
+
     function cleanupWorld() {
       // v0.4.2 B3: nothing of the current folder / Endless run is deleted behind the camera any more (was camera.x - 600), so going back
       //   finds the ground, platforms, bits, bugs, files, drops and ports that were there. Collected bits are dropped from the list (they
@@ -5568,8 +6190,19 @@
       return { x: player.x + player.width / 2 + f * Math.round(23 * MAID_SCALE), y: player.y + player.height - Math.round(36 * MAID_SCALE), f };
     }
     function nearestTarget() {
-      let nearest = null, nearDist = 560 * 560;
       const cx = player.x + player.width / 2, cy = player.y + player.height / 2;
+      const dir = player.facing < 0 ? -1 : 1;
+      if (hwGpus.length) {
+        let bestGpu = null, bestDx = 481;
+        for (let i = 0; i < hwGpus.length; i++) {
+          const g = hwGpus[i];
+          if (g.state !== 'broken') continue;
+          const dx = (g.x - cx) * dir;
+          if (dx >= 0 && dx <= 480 && dx < bestDx) { bestDx = dx; bestGpu = g; }
+        }
+        if (bestGpu) return { x: bestGpu.x, y: world.groundY - HW_GPU_TARGET_Y, type: 'gpu', ref: bestGpu };
+      }
+      let nearest = null, nearDist = 560 * 560;
       const consider = (e, type) => {
         const dx = e.x + e.width / 2 - cx, dy = e.y + e.height / 2 - cy;
         if (dx * (player.facing < 0 ? -1 : 1) < -30) return;      // only things in front (or right on top of her)
@@ -5614,8 +6247,8 @@
       if (target) {
         // C6: range from the maid's centre to the target at release decides the accuracy (see aimSpread)
         aimDist = Math.hypot(target.x - (player.x + player.width / 2), target.y - (player.y + player.height / 2));
-        const sp = aimSpread(aimDist, aimDist > AIM_SURE ? Math.random() : 0.5);
-        steer = sp.steer; aimOff = sp.off;
+        if (target.type === 'gpu') { steer = HOMING_STEER; aimOff = 0; }
+        else { const sp = aimSpread(aimDist, aimDist > AIM_SURE ? Math.random() : 0.5); steer = sp.steer; aimOff = sp.off; }
         const ty = target.y + aimOff;
         const d = Math.hypot(target.x - h.x, ty - h.y) || 1;
         vx = (target.x - h.x) / d * HOMING_SPEED; vy = (ty - h.y) / d * HOMING_SPEED;
@@ -6218,6 +6851,7 @@
       let standSeg = null;
       if (!recoil.active && recoil.cool > 0) recoil.cool--;
       if (!bossSide.active && bossSide.cool > 0) bossSide.cool--;
+      let prevFeet0414 = player.y + player.height, prevAir0414 = !player.onGround, stepVelY0414 = 0;
       if (zip.lift) {
         updateZipLift();
       } else if (zip.active) {
@@ -6239,8 +6873,11 @@
         if (player.velX < -runCap) player.velX = -runCap;
         player.facing = -1;
       } else if (keys.right && !keys.left) {
+        const baseCap = perk('runSpeed', RUN_SPEED);
+        const onStrip = onFixedPsuStrip();
+        const runCap = onStrip ? baseCap * 1.5 : baseCap;
+        if (onStrip) psuBoostActive = true;
         player.velX += ACCEL;
-        const runCap = perk('runSpeed', RUN_SPEED);
         if (player.velX > runCap) player.velX = runCap;
         player.facing = 1;
       } else {
@@ -6251,6 +6888,8 @@
       const prevX047 = player.x;
       const prevCX049 = player.x + player.width / 2;
       const prevFeet049 = player.y + player.height;
+      prevFeet0414 = prevFeet049;
+      prevAir0414 = !player.onGround;
       const wasOnTerrain049 = player.onGround && prevFeet049 >= groundYAt(prevCX049) - 6;
       let slopeMul = 1;
       if (wasOnTerrain049 && player.velX !== 0 && hills.length) {
@@ -6309,6 +6948,7 @@
         if (player.y < minFanY) { player.y = minFanY; player.velY = 0; }
       }
 
+      stepVelY0414 = player.velY;
       // --- Ground collision (supports ramps & raised hills) ---
       let onSegment = false;
       const centerX = player.x + player.width / 2;
@@ -6338,6 +6978,7 @@
       if (!onSegment && player.velY >= 0) {                         // v0.4.2 B3: one-way platforms, landed on only when falling onto the top
         const cx = player.x + player.width / 2, feet = player.y + player.height;
         for (const p of platforms) {
+          if (p.gpu && !gpuPlatSolid(p.gpu)) continue;
           if (cx > p.x && cx < p.x + p.w && feet >= p.top && feet - player.velY < p.top + 5) { player.y = p.top - player.height; player.velY = 0; onSegment = true; break; }
         }
       }
@@ -6358,8 +6999,14 @@
           }
         }
       }
+      if (psuBoostActive && (!onFixedPsuStrip() || !player.onGround || !(keys.right && !keys.left))) {
+        const baseCap = perk('runSpeed', RUN_SPEED);
+        if (!slide.active && player.velX > baseCap) player.velX = baseCap;
+        psuBoostActive = false;
+      }
       updateTrackFeatures(standSeg);
       updateChips();
+      updateHardware(prevFeet0414, prevAir0414, stepVelY0414);
       if (tutorialActive) updateTutorial();
 
       // --- Streak: reset on landing ---
@@ -6515,7 +7162,9 @@
         // Steer toward target (follow it while it is still alive)
         if (h.target && h.target.ref) {
           const t = h.target.ref;
-          if (patrollers.includes(t) || brutes.includes(t) || flyers.includes(t) || (t === boss && bossAlive())) {
+          if (h.target.type === 'gpu') {
+            h.target.x = t.x; h.target.y = world.groundY - HW_GPU_TARGET_Y;
+          } else if (patrollers.includes(t) || brutes.includes(t) || flyers.includes(t) || (t === boss && bossAlive())) {
             h.target.x = t.x + t.width / 2; h.target.y = t.y + t.height / 2;
           }
         }
@@ -6535,6 +7184,19 @@
         h.x += h.vx || 5;
         h.y += h.vy || 0;
         h.alpha = Math.min(1, h.life / 15);
+        if (hwGpus.length) {
+          let hitGpu = false;
+          const gy = world.groundY;
+          for (let gi = 0; gi < hwGpus.length; gi++) {
+            const g = hwGpus[gi];
+            const half = HW_GPU_TARGET_HIT / 2;
+            if (segHitsRect(hx0, hy0, h.x, h.y, g.x - half, gy - HW_GPU_TARGET_Y - half, HW_GPU_TARGET_HIT, HW_GPU_TARGET_HIT)) {
+              if (g.state === 'broken') resetGpu(g);
+              homingRings.splice(i, 1); hitGpu = true; break;
+            }
+          }
+          if (hitGpu) continue;
+        }
         if (bossAlive() && segHitsRect(hx0, hy0, h.x, h.y, boss.x, boss.y, boss.width, boss.height)) {   // round 19: shots hurt the boss
           damageBoss(BOSS_SHOT_DMG, 'shot', h.x, h.y); homingRings.splice(i, 1); continue;
         }
@@ -6622,6 +7284,20 @@
         const punchX = player.facing === 1 ? player.x + player.width : player.x - ATTACK_RANGE;
         const punchY = player.y;   // v0.4.13: one box, her own hitbox height
         const punchH = player.height;
+        if (hwPsus.length) {
+          const gy = world.groundY;
+          for (let i = 0; i < hwPsus.length; i++) {
+            const u = hwPsus[i];
+            if (u.state !== 'broken') continue;
+            const bx = u.x, by = gy - HW_PSU_BRK_H;
+            if (punchX < bx + HW_PSU_BRK_W && punchX + ATTACK_RANGE > bx && punchY < by + HW_PSU_BRK_H && punchY + punchH > by) {
+              u.state = 'fixed'; u.anim = 9;
+              attackState.hitFlash = 6;
+              SFX.powerup();
+              scorePopups.push({ x: bx + HW_PSU_BRK_W / 2, y: by - 16, text: 'PSU BOOST READY', timer: 50, dy: -1, color: '#5cf2ff' });
+            }
+          }
+        }
         for (let i = patrollers.length - 1; i >= 0; i--) {
           const p = patrollers[i];
           if (punchX < p.x + p.width && punchX + ATTACK_RANGE > p.x && punchY < p.y + p.height && punchY + punchH > p.y) {
@@ -6875,14 +7551,16 @@
       if (streakPopTimer > 0) streakPopTimer--;
       if (streakHighFlash > 0) streakHighFlash--;
 
-      // --- Power-up timers ---
-      if (magnetTimer > 0) magnetTimer--;
-      if (pingTimer > 0) pingTimer--;                                              // D4
-      if (ramTimer > 0) ramTimer--;                                                // v0.4.8
+      // --- Power-up timers (v0.4.14: scaled by Loose RAM rate) ---
+      magnetTimer = tickPowerupTimer(magnetTimer, 'magnet');
+      pingTimer = tickPowerupTimer(pingTimer, 'ping');                             // D4
+      ramTimer = tickPowerupTimer(ramTimer, 'ram');                                // v0.4.8
       for (let i = ramBursts.length - 1; i >= 0; i--) { const b = ramBursts[i]; b.x += b.vx; b.y += b.vy; b.vy += 0.2; if (--b.life <= 0) ramBursts.splice(i, 1); }
       for (const r of pingRings) r.t++;
       pingRings = pingRings.filter(r => r.t < PING_RING_FRAMES);
-      if (speedBoostTimer > 0 && --speedBoostTimer === 0) SFX.overclockEnd();   // world speeds back up
+      const prevSpeed0414 = speedBoostTimer;
+      speedBoostTimer = tickPowerupTimer(speedBoostTimer, 'speed');
+      if (prevSpeed0414 > 0 && speedBoostTimer === 0) SFX.overclockEnd();          // world speeds back up
       // FIREWALL (shieldActive) has no countdown: it stays until die() consumes it
 
       // --- Attract rings with magnet ---
@@ -6968,7 +7646,7 @@
         SFX.powerup(); return;
       }
       if (pu.type === 'ram') {
-        ramTimer = RAM_FRAMES; // v0.4.8: 8 s of boosted jump (never cached)
+        ramTimer = RAM_FRAMES; ramAcc.ram = 0; // v0.4.8: 8 s of boosted jump (never cached)
         SFX.powerup(); return;
       }
       if (!fromCache && cacheState === 'empty') {
@@ -6978,16 +7656,16 @@
       }
       switch (pu.type) {
         case 'magnet':
-          magnetTimer = WIFI_FRAMES; // WI-FI: 10 seconds (picking up another refreshes it, no stacking)
+          magnetTimer = WIFI_FRAMES; ramAcc.magnet = 0; // WI-FI: 10 seconds (picking up another refreshes it, no stacking)
           break;
         case 'shield':
           if (shieldActive <= 0) shieldActive = 1; // FIREWALL: armed until it blocks one hit; a second pickup adds nothing
           break;
         case 'ping':
-          pingTimer = perk('pingFrames', PING_FRAMES); // v0.4.3 N8: Vess 720. D4 PING: 10 s of double jump; a re-pickup tops it back up to 10 s
+          pingTimer = perk('pingFrames', PING_FRAMES); ramAcc.ping = 0; // v0.4.3 N8: Vess 720. D4 PING: 10 s of double jump; a re-pickup tops it back up to 10 s
           break;
         case 'speed':
-          speedBoostTimer = OVERCLOCK_FRAMES; // OVERCLOCK: world at half speed for 8 seconds (refreshes, no stacking)
+          speedBoostTimer = OVERCLOCK_FRAMES; ramAcc.speed = 0; // OVERCLOCK: world at half speed for 8 seconds (refreshes, no stacking)
           break;
       }
       if (pu.type === 'speed') SFX.overclock(); else SFX.powerup();
@@ -7173,7 +7851,7 @@
     }
     function setupFolder(i, carry) {
       folderIdx = i; arenaLocked = false; exitOpen = false; boss = null; arenaX = 0;
-      cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = []; worms = []; spywares = [];
+      cacheState = 'none'; ramTimer = 0; ramJumpActive = false; ramBursts = []; worms = []; spywares = []; resetHardware();
       resetRecoil(); resetBossSide(); chips = []; chipsDone = false; chipPlaceInfo = null; fileFixInfo = null;
       fans = []; fansDone = false; fanFlight = false; fanReserved = []; fanReserveNext = FAN_ENDLESS_EVERY; fanSeed = 0; fanDebt = { feats: [], pat: 0, bru: 0, plat: 0, platSlots: 0, stairs: [] };   // v0.4.8 CPU cooler fans
       if (carry) {
@@ -7567,7 +8245,7 @@
     }
     const pcbR = pcbRng(0x5eed21);
     function pcbSmooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
-    function folderGoalX() { return tutorialActive ? 22800 : (arenaX > 0 ? arenaX + VIEW_W * 0.30 : curFolder().len); }
+    function folderGoalX() { return tutorialActive ? 28200 : (arenaX > 0 ? arenaX + VIEW_W * 0.30 : curFolder().len); }
     function folderProgAt(x) { return Math.max(0, Math.min(1, Math.round((x - SPAWN_X) / (folderGoalX() - SPAWN_X) * 1e9) / 1e9)); }   // v0.4.2: rounded to 1e-9 so a float error at exactly 45 % cannot tint the board (seen as 3e-32 red)
     // 0 = green board, 1 = red board, for the floor at world x. Endless stays green; the boss arena is fully red.
     function pcbRedAt(x) {
@@ -8631,6 +9309,7 @@
 
       drawFolderFloor();                                  // round 19: folder floor tint + accent
       drawChips();
+      drawHardware();
       drawCorrupts();
       drawFans();                                         // v0.4.8 CPU cooler fans
       drawTerminals();
@@ -10429,11 +11108,14 @@
       { id: 9, from: 16950, to: 18750, kb: 'Touch the corrupted file to clean it', touch: 'Touch the corrupted file to clean it' },
       { id: 10, from: 18750, to: 20550, kb: 'Press \u2193 or S at the port to buy a power-up for 30 bits', touch: 'Press PORT at the port to buy a power-up for 30 bits' },
       { id: 11, from: 20550, to: 21900, kb: 'Slide over the switch to cool the chip', touch: 'Press SLIDE over the switch to cool the chip' },
-      { id: 12, from: 21900, to: 22800, kb: 'Touch the save point to save your progress', touch: 'Touch the save point to save your progress' }
+      { id: 12, from: 21900, to: 23700, kb: 'LOOSE RAM: jump onto it to make power-ups last longer', touch: 'LOOSE RAM: jump onto it to make power-ups last longer' },
+      { id: 13, from: 23700, to: 25500, kb: 'PSU: press Z to punch the breaker and turn the sparks into a speed boost', touch: 'PSU: press PUNCH on the breaker and turn the sparks into a speed boost' },
+      { id: 14, from: 25500, to: 27300, kb: 'GPU: press C to shoot the reset target for 30 bits. Costs {COST} bits', touch: 'GPU: press ★ to shoot the reset target for 30 bits. Costs {COST} bits' },
+      { id: 15, from: 27300, to: 28200, kb: 'Touch the save point to save your progress', touch: 'Touch the save point to save your progress' }
     ];
     function buildTutorial() {
       const gy = world.groundY;
-      groundSegments = [{ x: 0, width: 24000 }];
+      groundSegments = [{ x: 0, width: 29400 }];
       lastGenX = 1e12;
       arenaX = 0; arenaLocked = false; exitOpen = false; boss = null;
       folderCard = 0;
@@ -10493,8 +11175,15 @@
       terminals.push({ x: 19950, w: 40, h: 64, used: false, plug: 0, flash: 0, deny: 0, granted: null, via: null });
       // Station 11: chip switch x 21150-21250, chip x 21370-21490
       chips.push({ sx: 21150, cx: 21370, state: 'hot', flipT: 0, runUp: 600 });
-      // Station 12: save point at x 22350
-      checkpoints.push({ x: 22350, target: 22350, active: false, spin: 0, snap: null, order: 0 });
+      // Station 12 (21900..23700): Loose RAM with WI-FI pickup 300 before stick
+      powerups.push({ x: 22350, y: gy - POWERUP_SIZE, width: POWERUP_SIZE, height: POWERUP_SIZE, type: 'magnet', velY: 0, bobOff: 0, timer: 999999, grounded: true });
+      hwRams.push({ x: 22650, state: 'broken', anim: 0, popped: null });
+      // Station 13 (23700..25500): Surging PSU
+      hwPsus.push({ x: 24350, state: 'broken', damaged: false, anim: 0, sparkT: 0 });
+      // Station 14 (25500..27300): Glitching GPU
+      addGpuObject(25950);
+      // Station 15 (27300..28200): save point at x 27750
+      checkpoints.push({ x: 27750, target: 27750, active: false, spin: 0, snap: null, order: 0 });
 
       tutorialSt = {
         done: {},
@@ -10502,6 +11191,7 @@
         landedPlat2: false,
         topped4: false,
         topped10: false,
+        topped14: false,
         wasOnZip8: false,
         zip8Done: false,
         activePrompt: null
@@ -10509,7 +11199,7 @@
     }
     function tutorialPromptText(st) {
       const raw = Intro.touch ? st.touch : st.kb;
-      if (st.id === 4) {
+      if (st.id === 4 || st.id === 14) {
         const cost = perk('shotCost', SHOT_COST);
         return raw.replace('{COST}', String(cost));
       }
@@ -10523,7 +11213,7 @@
         if (tutorialDoneTimer >= 150) exitTutorial();
         return;
       }
-      if (cx >= 22800) {
+      if (cx >= 28200) {
         tutorialDoneTimer = 1;
         SFX.milestone(1);
         return;
@@ -10536,6 +11226,10 @@
       if (cx >= 18750 && !tutorialSt.topped10) {
         tutorialSt.topped10 = true;
         if (ringCount < 30) ringCount = 30;
+      }
+      if (cx >= 25500 && !tutorialSt.topped14) {
+        tutorialSt.topped14 = true;
+        if (ringCount < 15) ringCount = 15;
       }
       // Track completion per station
       const s1Collected = rings.slice(0, 20).filter(r => r.collected).length;
@@ -10555,7 +11249,10 @@
       if ((cfiles[0] && cfiles[0].st === 'clean') || cx > 18750) tutorialSt.done[9] = true;
       if ((terminals[0] && terminals[0].used) || cx > 20550) tutorialSt.done[10] = true;
       if ((chips[0] && chips[0].state === 'cooled') || cx > 21900) tutorialSt.done[11] = true;
-      if ((checkpoints[0] && checkpoints[0].active) || cx > 22800) tutorialSt.done[12] = true;
+      if ((hwRams[0] && hwRams[0].state === 'fixed') || cx > 23700) tutorialSt.done[12] = true;
+      if ((hwPsus[0] && hwPsus[0].state === 'fixed') || cx > 25500) tutorialSt.done[13] = true;
+      if ((hwGpus[0] && hwGpus[0].state === 'fixed') || cx > 27300) tutorialSt.done[14] = true;
+      if ((checkpoints[0] && checkpoints[0].active) || cx > 28200) tutorialSt.done[15] = true;
 
       let active = null;
       for (const st of TUTORIAL_STATIONS) {

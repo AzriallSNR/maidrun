@@ -531,7 +531,7 @@ async def main():
             tut_started = await pg3.evaluate("() => ({ state: gameState, tut: tutorialActive, maid: curMaid().id, goal: folderGoalX() })")
             check(3, 'Title TUTORIAL button goes to maid select and starts tutorial with chosen maid (Hera)',
                   tut_sel == {'state': 'select', 'pending': True}
-                  and tut_started == {'state': 'playing', 'tut': True, 'maid': 'hera', 'goal': 22800},
+                  and tut_started == {'state': 'playing', 'tut': True, 'maid': 'hera', 'goal': 28200},
                   {'sel': tut_sel, 'started': tut_started})
 
             # 3.4 Verify all 12 stations exist at spec x, prompts appear & clear, Hera shows 12 bits, no death on virus touch, finish card -> returns to title
@@ -549,7 +549,10 @@ async def main():
                 s9_file: cfiles[0]?.x,
                 s10_port: terminals[0]?.x,
                 s11_chip: chips[0] ? [chips[0].sx, chips[0].cx] : null,
-                s12_ckpt: checkpoints[0]?.x
+                s12_ram: hwRams[0]?.x,
+                s13_psu: hwPsus[0]?.x,
+                s14_gpu: hwGpus[0]?.x,
+                s15_ckpt: checkpoints[0]?.x
               };
               const prompts = [];
               for (const st of TUTORIAL_STATIONS) {
@@ -576,7 +579,10 @@ async def main():
                   and stations_info['objs']['s9_file'] == 17850
                   and stations_info['objs']['s10_port'] == 19950
                   and stations_info['objs']['s11_chip'] == [21150, 21370]
-                  and stations_info['objs']['s12_ckpt'] == 22350
+                  and stations_info['objs']['s12_ram'] == 22650
+                  and stations_info['objs']['s13_psu'] == 24350
+                  and stations_info['objs']['s14_gpu'] == 25950
+                  and stations_info['objs']['s15_ckpt'] == 27750
                   and all(p['text'] for p in stations_info['prompts'])
                   and '12 bits' in stations_info['prompts'][3]['text']
                   and stations_info['touchRes'] == {'died': False, 'deathActive': False, 'invuln': 60, 'bits': 25},
@@ -600,7 +606,7 @@ async def main():
             # 3.5 Finish card at x >= 22800 -> confirm exits to title (since started from title); Pause -> Skip tutorial from offer exits into chosen mode; no leaderboard written & maidrunMode unchanged
             await pg3.evaluate("""() => {
               startTutorial('title'); fadeState.active = false; fadeState.alpha = 0;
-              player.x = 22850;
+              player.x = 28250;
               updateTutorial();
             }""")
             done_timer = await pg3.evaluate("() => tutorialDoneTimer")

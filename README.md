@@ -36,6 +36,11 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.14
+- **Loose RAM.** Jump onto a loose memory stick to make timed power-ups last 50% longer for the rest of the folder. Passing it without fixing it makes them run out sooner.
+- **Glitching GPU.** Shoot the reset target to make its flickering platforms solid and collect up to 30 bits.
+- **Surging PSU.** Punch the breaker to turn floor sparks into a short speed boost, or jump over the sparks to skip it.
+
 ### v0.4.13
 - **A slower, crackling punch.** The punch lasts a little longer so you can see it, and lightning now crackles forward and spreads into a wall that hits anything in front of her within her height.
 - **Flyers overhead.** The punch does not hit flyers above her head from the ground. Jump, then punch while in the air to hit them.
