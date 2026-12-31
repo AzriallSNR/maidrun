@@ -60,8 +60,14 @@ AP_JS = r'''
   const SLD = () => ({ t: 'slide' });
   function ductAhead() { return slide.cool === 0 && (typeof tunnels !== 'undefined' && tunnels.some(t => t.x + t.w > player.x && t.x - (player.x + player.width) < 140 && player.y + player.height >= world.groundY - 12)); }
   function corruptAhead() { return typeof inFolders === 'function' && inFolders() && player.y + player.height >= world.groundY - 12 && corrupts.some(c => !c.spent && c.x + c.w > player.x + 4 && c.x - (player.x + player.width) < 85); }
+  function foeAhead() {
+    if (slide.cool !== 0 || slide.active || shieldActive > 0) return false;
+    const front = player.x + player.width;
+    return patrollers.some(e => e.x + e.width > player.x && e.x - front < 180 && e.x > player.x && Math.abs((e.y + e.height) - (player.y + player.height)) < 36);
+  }
   function groundCands() {
     if (ductAhead() && !slide.active) return [SLD(), JMP(24, 1), RUN(1), JMP(16, 1), JMP(24, 1, 0, 14), RUN(0), RUN(-1)];
+    if (foeAhead()) return [SLD(), JMP(16, 1), JMP(24, 1), RUN(1), JMP(8, 1), JMP(24, 1, 0, 14), RUN(0), RUN(-1)];
     if (corruptAhead()) return [JMP(16, 1), JMP(24, 1), JMP(8, 1), JMP(16, 1, 0, 10), JMP(24, 1, 0, 14), RUN(1), JMP(3, 1), JMP(24, 0), RUN(0), RUN(-1), JMP(16, -1)];
     return [RUN(1), JMP(16, 1), JMP(8, 1), JMP(24, 1), JMP(3, 1), JMP(16, 1, 0, 10), JMP(24, 1, 0, 14), JMP(24, 0), JMP(10, 0), RUN(0), RUN(-1), JMP(16, -1), JMP(24, 1, -1, 18)];
   }
