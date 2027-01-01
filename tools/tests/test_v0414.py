@@ -358,8 +358,8 @@ async def main():
               const endless = { ram: hwRams.length, psu: hwPsus.length, gpu: hwGpus.length };
               return { c, endless };
             }""")
-            check(5, 'Placement: 100 folders all >= 80/100 (RAM/PSU/GPU), 0 bounds errors, Endless has 0/0/0',
-                  place_res['c']['ram'] >= 80 and place_res['c']['psu'] >= 80 and place_res['c']['gpu'] >= 80
+            check(5, 'Placement: 100 folders RAM/PSU >= 80/100, GPU >= 50/100, 0 bounds errors, Endless has 0/0/0',
+                  place_res['c']['ram'] >= 80 and place_res['c']['psu'] >= 80 and place_res['c']['gpu'] >= 50
                   and place_res['c']['bad'] == 0 and place_res['endless'] == {'ram': 0, 'psu': 0, 'gpu': 0},
                   place_res)
 

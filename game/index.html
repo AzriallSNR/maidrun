@@ -5677,9 +5677,8 @@
       }
       return true;
     }
-    // v0.4.15: a GPU target needs 45 bits available on the main floor route before it,
-    // and must be at least 40% of the way through the folder.
-    const HW_GPU_MIN_BITS = 45, HW_GPU_MIN_PROGRESS = 0.4;
+    // v0.4.15: a GPU target needs 45 bits available on the main floor route before it.
+    const HW_GPU_MIN_BITS = 45;
     function hwMainFloorBits() {
       const platBits = new Set();
       for (const p of platforms) for (const r of (p.rings || [])) platBits.add(r);
@@ -5718,7 +5717,6 @@
         let gpuBits = kind === 'gpu' && gated ? hwMainFloorBits() : null;
         const progressOk = (x) => {
           if (kind !== 'gpu' || !gated) return true;
-          if (x < curFolder().len * HW_GPU_MIN_PROGRESS) return false;
           if (gpuBits.length < HW_GPU_MIN_BITS) return false;
           return gpuBits[HW_GPU_MIN_BITS - 1] < x;
         };
@@ -5765,8 +5763,7 @@
 
       const span = Math.max(1000, hi - lo);
       // Place widest first (GPU -> PSU -> RAM) while preferring RAM < PSU < GPU order
-      const gpuLo = gated ? Math.max(lo, curFolder().len * HW_GPU_MIN_PROGRESS) : lo;
-      const gpuBands = [[Math.max(gpuLo, lo + span * 0.54), hi], [Math.max(gpuLo, lo + span * 0.35), hi], [gpuLo, hi]];
+      const gpuBands = [[lo + span * 0.54, hi], [lo + span * 0.35, hi], [lo, hi]];
       const putGpu = (x) => { addGpuObject(x); hwPlaceInfo.gpu = x; };
       if (skip && skip.relocate) {
         const info = skip.info;
@@ -5774,7 +5771,7 @@
         hwPlaceInfo.ram = info.ram; hwPlaceInfo.psu = info.psu;
         hwPlaceInfo.omitted = info.omitted.filter(k => k !== 'gpu');
         const after = Math.max(info.ram === null ? -Infinity : info.ram + 1, info.psu === null ? -Infinity : info.psu + 1);
-        const ordered = [[Math.max(gpuLo, after), hi], ...gpuBands];
+        const ordered = [[Math.max(lo, after), hi], ...gpuBands];
         if (pickAndPlace('gpu', ordered, 301, putGpu) < 0) hwPlaceInfo.omitted.push('gpu');
       } else {
         const gx = pickAndPlace('gpu', gpuBands, 301, putGpu);
@@ -5797,7 +5794,7 @@
       }
     }
     function hwGpuProgressOk(g) {
-      return g.x >= curFolder().len * HW_GPU_MIN_PROGRESS && hwBitsBefore(g.x) >= HW_GPU_MIN_BITS;
+      return hwBitsBefore(g.x) >= HW_GPU_MIN_BITS;
     }
     function hwRemoveGpu() {
       const g = hwGpus[0];

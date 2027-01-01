@@ -226,31 +226,37 @@ def main():
                 assert len(late["gpus"]) == 1 and late["gpus"][0]["x"] > late["len"] * 0.62 and late["gpus"][0]["bits"] == 45, late
                 return f"{len(gpus)} GPUs, minimum {min(g['bits'] for g in gpus)} bits before; 44 bits rejected, 45 accepted"
 
-            def progress_rule():
-                bad = [f for f in folders if any(g["frac"] < 0.4 or not g["bounds"] or not g["ramps"] for g in f["gpus"])]
+            def existing_rules():
+                bad = [f for f in folders if any(not g["bounds"] or not g["ramps"] for g in f["gpus"])]
                 assert gpus and not bad, bad[:3]
                 r = pg.evaluate("""() => {
-                  const run = (positions) => {
-                    const len = stage([[0, 30000]]);
-                    for (let i = 0; i < 45; i++) bit(1000 + i * 35);
-                    // Isolate the chosen GPU spots with floor segments.
-                    const lateStart = Math.ceil(len * 0.4 / 20) * 20;
-                    const spots = positions.map(p => p === 'early' ? 4000 : lateStart + p);
-                    groundSegments = [{ x: 0, width: 3000 }];
-                    for (const x of spots) {
-                      const [a, b] = hwTotalSpan('gpu', x);
-                      groundSegments.push({ x: a, width: b - a });
-                    }
+                  const run = (mode) => {
+                    stage([[0, 30000]]);
+                    for (let i = 0; i < 44; i++) bit(800 + i * 30);
+                    bit(mode === 'before45' ? 6000 : 2120);
+                    let x = 3200;
+                    if (mode === 'boss') x = Math.ceil((arenaX - 600 - HW_GPU_P2_OFF - HW_GPU_PLAT_W + 20) / 20) * 20;
+                    const [a, b] = hwTotalSpan('gpu', x);
+                    groundSegments = [{ x: 0, width: 2400 }, { x: mode === 'gap' ? a + 100 : a, width: mode === 'gap' ? b - a - 100 : b - a }];
+                    if (mode === 'hill') hills = [{ x: x + 100, x1: x + 150, x2: x + 250, x3: x + 300, h: 80 }];
+                    if (mode === 'tunnel') tunnels = [{ spanA: x - 100, spanB: x - 50 }];
+                    if (mode === 'checkpoint') checkpoints = [{ x: x + 100 }];
                     placeFolderHardware();
-                    return { len, lateStart, spots, gpus: hwGpus.map(g => g.x), omitted: hwPlaceInfo.gpuOmitted };
+                    return { x, frac: x / curFolder().len, gpus: hwGpus.map(g => g.x),
+                             clear: hwGpus.every(g => {
+                               const [l, h] = hwTotalSpan('gpu', g.x);
+                               return !platforms.some(p => !p.gpu && l < p.x + p.w && h > p.x) &&
+                                      !corrupts.some(c => l < c.x + c.w && h > c.x);
+                             }) };
                   };
-                  return [run(['early']), run(['early', -20]), run(['early', 0])];
+                  const out = {};
+                  for (const mode of ['open', 'before45', 'gap', 'hill', 'tunnel', 'checkpoint', 'boss']) out[mode] = run(mode);
+                  return out;
                 }""")
-                early, before, at = r
-                assert not early["gpus"] and early["omitted"] == 1, early
-                assert not before["gpus"] and before["omitted"] == 1, before
-                assert at["gpus"] == [at["lateStart"]], at
-                return f"100 folders, minimum progress {min(g['frac'] for g in gpus):.4f}; spots before 40% rejected"
+                assert r["open"]["gpus"] == [3200] and r["open"]["frac"] < 0.4 and r["open"]["clear"], r
+                for mode in ["before45", "gap", "hill", "tunnel", "checkpoint", "boss"]:
+                    assert not r[mode]["gpus"], (mode, r)
+                return "GPU allowed at 3200 after 45 bits; lacks bits, gap, hill, tunnel, checkpoint and boss-area spots rejected"
 
             def no_valid_spot():
                 omitted = [f for f in folders if not f["gpus"]]
@@ -261,9 +267,12 @@ def main():
                 r = pg.evaluate("""() => {
                   const out = {};
                   for (const mode of ['none', 'early_floor']) {
-                    const len = stage([[0, arenaX]]);
+                    stage([[0, arenaX]]);
                     if (mode !== 'none') for (let i = 0; i < 60; i++) bit(1500 + i * 35);
-                    if (mode === 'early_floor') groundSegments = [{ x: 0, width: Math.floor(len * 0.4) - 1 }];
+                    if (mode === 'early_floor') {
+                      // Enough bits exist, but every spot after them is blocked by a hill.
+                      hills = [{ x: 3600, x1: 3700, x2: arenaX - 100, x3: arenaX, h: 80 }];
+                    }
                     placeFolderHardware();
                     out[mode] = { gpus: hwGpus.length, gpuPlatforms: platforms.filter(p => p.gpu).length,
                                   info: hwPlaceInfo, ram: hwRams.length, psu: hwPsus.length };
@@ -301,7 +310,7 @@ def main():
                 return "Endless has no GPUs"
 
             check("GPU requires at least 45 earlier main-floor bits", bits_rule)
-            check("GPU is at least 40% through the folder", progress_rule)
+            check("GPU keeps existing placement rules and may appear early after 45 bits", existing_rules)
             check("Folder with no valid spot gets no GPU", no_valid_spot)
             check("Other objects' placement counts are unchanged", other_counts)
             check("Endless still has no GPUs", endless)
