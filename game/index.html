@@ -693,7 +693,7 @@
     const SPAWN_X = 60;
 
     let patrollers = [];
-    let worms = [];      // v0.4.8: WORM (whole 40x26 & halves 20x20)
+    let worms = [];      // v0.4.16: WORM (whole 60x39 & halves 30x30)
     let spywares = [];   // v0.4.8: SPYWARE (hidden -> warn -> rising -> risen 32x34)
     let brutes = [];
     let flyers = [];          // flying viruses
@@ -2085,8 +2085,9 @@
         usbCount++; if (wasZero) usbRampStartX = Math.max(player.x, lastTerminalX); SFX.menuBlip();
         scorePopups.push({ x: p.x, y: p.y - 14, text: 'USB ' + usbCount + '/' + USB_MAX, timer: 40, dy: -1.2, color: '#9fe8ff' });
       } else {
-        score += 50; SFX.menuBlip();
-        scorePopups.push({ x: p.x, y: p.y - 14, text: 'USB FULL +50', timer: 40, dy: -1.2, color: '#8899aa' });
+        ringCount += 10; bitsTotal += 10; ringPopTimer = Math.max(ringPopTimer, 6); SFX.menuBlip();
+        scorePopups.push({ x: p.x, y: p.y - 14, text: '+10 BITS', timer: 40, dy: -1.2, color: '#00ff88' });
+        checkBitMilestone();
       }
     }
     function updateTrackFeatures(standSeg) {
@@ -2103,7 +2104,7 @@
       // corrupted data: in folders, +20 corruption once per patch (ignores FIREWALL/grace/perks); in Endless, fatal hit
       const feet = player.y + player.height;
       for (const c of corrupts) {
-        if (!zip.lift && feet >= gy - CORRUPT_H && feet <= gy + 4 && player.x + player.width > c.x + 4 && player.x < c.x + c.w - 4) {
+        if (!poweredSlide() && !zip.lift && feet >= gy - CORRUPT_H && feet <= gy + 4 && player.x + player.width > c.x + 4 && player.x < c.x + c.w - 4) {
           if (inFolders()) {
             if (!c.spent) {
               c.spent = true;
@@ -2416,7 +2417,7 @@
                hwPsus: hwPsus.map(u => ({ state: u.state, damaged: !!u.damaged })),
                hwGpus: hwGpus.map(g => ({ state: g.state, phase: g.phase, bitsSpawned: !!g.bitsSpawned,
                  collected: rings.filter(r => r.gpuId === g.id).map(r => !!r.collected) })),
-               ramRate, ramAcc: { magnet: ramAcc.magnet, ping: ramAcc.ping, speed: ramAcc.speed, ram: ramAcc.ram } };
+               ramSeatTimer, cachedRamBoost };
     }
     function activateCkpt(k) {
       k.active = true; k.spin = CKPT_SPIN_FRAMES; k.snap = ckptSnapshot(); k.order = ++ckptSeq;
@@ -2578,10 +2579,9 @@
       if (s.chipStates) chips.forEach((c, i) => { c.state = s.chipStates[i] || 'hot'; c.flipT = 0; });
       if (s.hwRams) hwRams.forEach((r, i) => { const sr = s.hwRams[i]; if (sr) { r.state = sr.state; r.popped = sr.popped; r.anim = 0; } });
       if (s.hwPsus) hwPsus.forEach((u, i) => { const su = s.hwPsus[i]; if (su) { u.state = su.state; u.damaged = !!su.damaged; u.anim = 0; } });
-      if (s.ramRate !== undefined) ramRate = s.ramRate; else syncRamRate();
-      if (s.ramAcc) { ramAcc.magnet = s.ramAcc.magnet || 0; ramAcc.ping = s.ramAcc.ping || 0; ramAcc.speed = s.ramAcc.speed || 0; ramAcc.ram = s.ramAcc.ram || 0; }
-      else { ramAcc.magnet = ramAcc.ping = ramAcc.speed = ramAcc.ram = 0; }
-      psuBoostActive = false;
+      ramSeatTimer = s.ramSeatTimer || 0; cachedRamBoost = !!s.cachedRamBoost;
+      psuBoostActive = false; poweredFinishPending = false;
+      hwPsus.forEach(u => { u.boostUsed = false; });
       corruption = Math.max(lockedCorruptionFloor(), s.corruption); corruptDrain = s.corruptDrain;
       magnetTimer = s.magnetTimer; speedBoostTimer = s.speedBoostTimer; pingTimer = s.pingTimer; pingJumpUsed = s.pingJumpUsed; cacheState = s.cacheState || 'none'; ramTimer = s.ramTimer || 0; ramJumpActive = false; ramBursts = []; fanFlight = false; shieldActive = s.shieldActive;
       usbCount = s.usbCount; usbFound = s.usbFound; usbRampStartX = s.usbRampStartX || 0;
@@ -3163,7 +3163,7 @@
     // ------------------------------------------------------------------
     const SLIDE_FRAMES = 30, SLIDE_COOL = 15, SLIDE_MIN_SPEED = 6, SLIDE_H = 44;
     const RECOIL_DIST = 60, RECOIL_FRAMES = 12, RECOIL_ARC_H = 20, RECOIL_COOL = 30;
-    const slide = { active: false, t: 0, cool: 0, dir: 1, spd: 0, stuck: 0, age: 0, killT: 0, fxOn: false };
+    const slide = { active: false, t: 0, cool: 0, dir: 1, spd: 0, stuck: 0, age: 0, killT: 0, fxOn: false, powered: false, endX: 0 };
     const bounce = { active: false, dir: 1, speed: 6, startX: 0, dist: 0, t: 0, dur: 1 };
     const recoil = { active: false, dir: 1, startX: 0, dist: RECOIL_DIST, t: 0, dur: RECOIL_FRAMES, cool: 0, coolTunnel: -1, coolSide: 0 };
     function resetRecoil() {
@@ -3229,6 +3229,7 @@
     const bossSide = { active: false, dir: 1, startX: 0, t: 0, cool: 0, baseY: 0 };
     function resetBossSide() { bossSide.active = false; bossSide.dir = 1; bossSide.startX = 0; bossSide.t = 0; bossSide.cool = 0; bossSide.baseY = 0; }
     function bossSideBounce(b) {
+      if (poweredSlide()) return;
       if (slide.active) endSlide();
       const away = maidCX() < b.x + b.width / 2 ? -1 : 1;
       bossSide.active = true; bossSide.dir = away; bossSide.startX = player.x; bossSide.t = 0;
@@ -3334,8 +3335,43 @@
     }
     const STAND_H = Math.round(56 * MAID_SCALE);
     function slideLow() { return slide.active; }
+    function poweredSlide() { return slide.active && slide.powered && !deathState.active; }
+    function startPoweredSlide() {
+      if (poweredSlide() || (!inFolders() && !tutorialActive) || !hwPsus.length) return false;
+      if (!player.onGround || deathState.active || wipe || zip.active || zip.lift || recoil.active || bounce.active || bossSide.active) return false;
+      if (Math.abs(player.y + player.height - world.groundY) > 2) return false;
+      const cx = player.x + player.width / 2;
+      for (const u of hwPsus) {
+        const a = u.x + HW_PSU_STRIP_OFF, b = a + HW_PSU_STRIP_W;
+        if (u.state !== 'fixed' || u.boostUsed || cx < a || cx > b) continue;
+        const dir = slide.active ? slide.dir : (player.facing < 0 ? -1 : 1);
+        if (!slide.active) {
+          player.height = SLIDE_H; player.y += STAND_H - SLIDE_H;
+          slide.age = 0; slide.killT = 0;
+        }
+        slide.active = true; slide.powered = true; slide.t = SLIDE_FRAMES; slide.dir = dir;
+        slide.fxOn = true; slide.stuck = 0;
+        slide.endX = dir > 0 ? b + 120 : a - 120;
+        slide.spd = perk('runSpeed', RUN_SPEED) * 1.8;
+        player.facing = dir; player.velX = dir * slide.spd;
+        u.boostUsed = true; psuBoostActive = true;
+        return true;
+      }
+      return false;
+    }
+    function stopPoweredSlide(jumped) {
+      psuBoostActive = false; slide.powered = false;
+      const cap = perk('runSpeed', RUN_SPEED);
+      if (!jumped && tunnelOverhead()) {
+        slide.t = 1; slide.spd = TUNNEL_MIN_SPEED; player.velX = slide.dir * slide.spd;
+        return;
+      }
+      endSlide();
+      if (Math.abs(player.velX) > cap) player.velX = Math.sign(player.velX) * cap;
+    }
     function startSlide() {
       if (slide.active || slide.cool > 0 || !player.onGround || deathState.active || wipe) return false;
+      slide.powered = false;
       slide.active = true; slide.t = SLIDE_FRAMES; slide.dir = player.facing < 0 ? -1 : 1; slide.age = 0; slide.killT = 0; slide.fxOn = true;
       slide.spd = Math.max(SLIDE_MIN_SPEED, Math.abs(player.velX)); slide.stuck = 0;
       player.height = SLIDE_H; player.y = player.y + STAND_H - SLIDE_H;
@@ -3343,14 +3379,24 @@
       return true;
     }
     function endSlide() {
+      const wasActive = slide.active;
+      if (slide.powered) psuBoostActive = false;
+      slide.powered = false;
       slide.active = false; slide.cool = SLIDE_COOL;
       player.y = player.y + player.height - STAND_H; player.height = STAND_H;
+      if (wasActive) {
+        if (keys.left && !keys.right) player.facing = -1;
+        else if (keys.right && !keys.left) player.facing = 1;
+      }
     }
     function updateSlide() {
+      startPoweredSlide();
       if (slide.active) {
+        player.facing = slide.dir;
         const inTun = tunnelOverhead();
         if (inTun && slide.spd < TUNNEL_MIN_SPEED) slide.spd = TUNNEL_MIN_SPEED;   // v0.4.9: inside a tunnel, slide keeps going at >= 8 until out
         player.velX = slide.dir * slide.spd;
+        if (slide.powered) return;
         if (slide.t > 0) slide.t--;
         if (slide.t <= 0) {
           // Tutorial station 7: one slide through the tunnel also reaches the bug just after its exit.
@@ -4735,7 +4781,14 @@
               speed: (1.2 + platHash(segX, 32) * 1.2) * L.spd, dir: pdir,
               half: false, splitTimer: 0, splitDir: pdir, safeTimer: 0, splitSwing: false
             };
-            if (clampVirusToTerrain(wObj, false)) worms.push(wObj);
+            if (clampVirusToTerrain(wObj, false)) {
+              // v0.4.16: enlarge worms while keeping their bottom on the floor and staying inside the original patrol span.
+              const right = wObj.maxX + wObj.width, bottom = wObj.y + wObj.height;
+              wObj.width = 60; wObj.height = 39; wObj.y = bottom - wObj.height;
+              wObj.maxX = Math.max(wObj.minX, right - wObj.width);
+              wObj.x = Math.max(wObj.minX, Math.min(wObj.maxX, wObj.x - 10));
+              if (wObj.x + wObj.width <= right) worms.push(wObj);
+            }
           } else if (roll < 0.27 && !checkpoints.some(k => ckptGap(k.x - 42, k.x + 42, px, px + 32) < 200)) {
             const sx = Math.max(segX + 20, Math.min(px, segX + segW - 52));
             const sObj = {
@@ -5466,9 +5519,12 @@
 
     let hwRams = [], hwGpus = [], hwPsus = [], hwReserved = [], hwPlaceInfo = null;
     let ramRate = 1, ramAcc = { magnet: 0, ping: 0, speed: 0, ram: 0 };
+    const RAM_SEAT_FRAMES = 60 * 60;
+    let ramSeatTimer = 0, cachedRamBoost = false, poweredFinishPending = false;
     let psuBoostActive = false;
 
     function resetHardware() {
+      ramSeatTimer = 0; cachedRamBoost = false; poweredFinishPending = false;
       hwRams = []; hwGpus = []; hwPsus = []; hwReserved = []; hwPlaceInfo = null;
       ramRate = 1; ramAcc.magnet = 0; ramAcc.ping = 0; ramAcc.speed = 0; ramAcc.ram = 0;
       psuBoostActive = false;
@@ -5576,17 +5632,14 @@
         ], 601);
       }
     }
-    function syncRamRate() {
-      if (hwRams.some(r => r.state === 'fixed')) ramRate = 2 / 3;
-      else if (hwRams.some(r => r.state === 'missed')) ramRate = 1.5;
-      else ramRate = 1;
-    }
     function tickPowerupTimer(cur, key) {
-      if (cur <= 0) { ramAcc[key] = 0; return 0; }
-      ramAcc[key] += ramRate;
-      const dec = Math.floor(ramAcc[key] + 1e-9);
-      ramAcc[key] -= dec;
-      return Math.max(0, cur - dec);
+      ramAcc[key] = 0;
+      return Math.max(0, cur - 1);
+    }
+    function ramPowerDuration(frames, fromCache) {
+      const boosted = fromCache ? cachedRamBoost : ramSeatTimer > 0;
+      if (fromCache) cachedRamBoost = false;
+      return Math.round(frames * (boosted ? 1.5 : 1));
     }
     function gpuPlatSolid(g) {
       return g.state === 'fixed' || (g.phase % HW_GPU_CYCLE) < HW_GPU_SOLID;
@@ -5987,18 +6040,6 @@
         buildFolderHardware(true, { relocate: true, info: hwPlaceInfo, rams: hwRams, psus: hwPsus });
       }
     }
-    function onFixedPsuStrip() {
-      if (!inFolders() && !tutorialActive) return false;
-      if (!hwPsus.length || !player.onGround || slide.active || deathState.active) return false;
-      const gy = world.groundY;
-      if (Math.abs((player.y + player.height) - gy) > 2) return false;
-      const cx = player.x + player.width / 2;
-      for (let i = 0; i < hwPsus.length; i++) {
-        const u = hwPsus[i];
-        if (u.state === 'fixed' && cx >= u.x + HW_PSU_STRIP_OFF && cx <= u.x + HW_PSU_STRIP_OFF + HW_PSU_STRIP_W) return true;
-      }
-      return false;
-    }
     function updateHardware(prevFeet, prevAir, stepVelY) {
       if ((!inFolders() && !tutorialActive) || (!hwRams.length && !hwGpus.length && !hwPsus.length)) return;
       const gy = world.groundY;
@@ -6015,18 +6056,11 @@
         const landedInSpan = prevAir && player.onGround && Math.abs(feet - gy) <= 2;
         if (inSpan && (crossedTop || landedInSpan) && !deathState.active && !zip.active && !zip.lift) {
           r.state = 'fixed'; r.anim = 9;
-          syncRamRate();
+          ramSeatTimer = RAM_SEAT_FRAMES;
           SFX.powerup();
           if (r.popped !== 'fixed') {
             r.popped = 'fixed';
-            scorePopups.push({ x: r.x + HW_RAM_W / 2, y: gy - 68, text: 'RAM SEATED - LONGER POWER-UPS', timer: 65, dy: -0.9, color: '#5cf2ff' });
-          }
-        } else if (r.state === 'broken' && cx > r.x + HW_RAM_W + 8) {
-          r.state = 'missed';
-          syncRamRate();
-          if (r.popped !== 'missed') {
-            r.popped = 'missed';
-            scorePopups.push({ x: r.x + HW_RAM_W / 2, y: gy - 68, text: 'RAM LOOSE - SHORTER POWER-UPS', timer: 65, dy: -0.9, color: '#ff9436' });
+            scorePopups.push({ x: r.x + HW_RAM_W / 2, y: gy - 68, text: 'RAM SEATED - 60s LONGER POWER-UPS', timer: 65, dy: -0.9, color: '#5cf2ff' });
           }
         }
       }
@@ -6041,7 +6075,8 @@
         const u = hwPsus[i];
         if (u.anim > 0) u.anim--;
         u.sparkT++;
-        if (u.state === 'broken' && !u.damaged && !deathState.active && !zip.active && !zip.lift) {
+        if (u.boostUsed && (cx < u.x + HW_PSU_STRIP_OFF - player.width / 2 || cx > u.x + HW_PSU_STRIP_OFF + HW_PSU_STRIP_W + player.width / 2)) u.boostUsed = false;
+        if (u.state === 'broken' && !u.damaged && !deathState.active && !zip.active && !zip.lift && !poweredSlide()) {
           const sx = u.x + HW_PSU_STRIP_OFF, ex = sx + HW_PSU_STRIP_W;
           if (player.x + player.width > sx && player.x < ex && feet > gy - HW_PSU_SPARK_H && player.y < gy) {
             u.damaged = true;
@@ -6054,6 +6089,7 @@
           }
         }
       }
+      startPoweredSlide();
     }
     function drawHwLabel(cx, baseY, text, col) {
       ctx.save();
@@ -6765,7 +6801,7 @@
     // The one place an enemy touching the maid is resolved (side or top, any virus type). Returns true if she died.
     // Grace window: contact is ignored. FIREWALL up: the enemy is destroyed with its normal kill effects and the shield breaks.
     function enemyContact(kind, arr, i) {
-      if (deathState.active || player.invulnTimer > 0 || zip.lift) return false;
+      if (deathState.active || player.invulnTimer > 0 || zip.lift || poweredSlide()) return false;
       if (shieldActive > 0) {
         const e = arr[i];
         shatterEnemy(e, kind, PU_INFO.shield.col);                       // sparks, shards, +100 popup, impact sound
@@ -6785,11 +6821,12 @@
       zip.lift = null;
       if (deathState.active) return;
       if (cause !== 'pit') {
-        if (player.invulnTimer > 0) return;
+        if (player.invulnTimer > 0 || poweredSlide()) return;
         if (shieldActive > 0) { breakFirewall(); return; }
       }
       if (tutorialActive) { player.invulnTimer = 60; SFX.hit(); return; }
       SFX.death();
+      ramSeatTimer = 0; cachedRamBoost = false;
       cancelBounce();
       endWipe();                                                                    // v0.4.2 A3: a fatal hit ends Mara-Jade's wipe (the repair itself carries on)
       magnetTimer = 0; speedBoostTimer = 0; pingTimer = 0; pingJumpUsed = false; cacheState = 'none'; ramTimer = 0; ramJumpActive = false; fanFlight = false;   // v0.4.8: CACHE, RAM BOOST & fan flight end on death
@@ -7115,21 +7152,19 @@
         player.velX -= ACCEL;
         const runCap = perk('runSpeed', RUN_SPEED);     // v0.4.3 N8: Iris 10.3
         if (player.velX < -runCap) player.velX = -runCap;
-        player.facing = -1;
+        player.facing = slide.active ? slide.dir : -1;
       } else if (keys.right && !keys.left) {
-        const baseCap = perk('runSpeed', RUN_SPEED);
-        const onStrip = onFixedPsuStrip();
-        const runCap = onStrip ? baseCap * 1.5 : baseCap;
-        if (onStrip) psuBoostActive = true;
+        const runCap = perk('runSpeed', RUN_SPEED);
         player.velX += ACCEL;
         if (player.velX > runCap) player.velX = runCap;
-        player.facing = 1;
+        player.facing = slide.active ? slide.dir : 1;
       } else {
         if (Math.abs(player.velX) < FRICTION) player.velX = 0;
         else player.velX -= Math.sign(player.velX) * FRICTION;
       }
       updateSlide();                                      // v0.4.7 item 8: slide speed / timer
       const prevX047 = player.x;
+      slide.prevX = prevX047;
       const prevCX049 = player.x + player.width / 2;
       const prevFeet049 = player.y + player.height;
       prevFeet0414 = prevFeet049;
@@ -7143,11 +7178,16 @@
           slopeMul = uphill ? 0.90 : 1.10;
         }
       }
-      player.x += player.velX * slopeMul;
+      player.x += player.velX * (poweredSlide() ? 1 : slopeMul);
       if (player.x < 0) player.x = 0;
+      if (poweredSlide() && (player.x + player.width / 2 - slide.endX) * slide.dir >= 0) {
+        player.x = Math.max(0, slide.endX - player.width / 2);
+        poweredFinishPending = true;
+      }
 
       // --- Jump ---
-      if (slide.active) keys.jumpPressed = false;          // v0.4.7: no jumping mid-slide
+      if (poweredSlide() && keys.jumpPressed && player.onGround && !tunnelOverhead()) stopPoweredSlide(true);
+      else if (slide.active) keys.jumpPressed = false;     // v0.4.7: normal slides cannot be cancelled by jumping
       if (player.onGround) pingJumpUsed = false;                    // D4: landing gives the PING jump back
       let jumpedThisFrame = false;
       if (keys.jumpPressed) {
@@ -7242,11 +7282,6 @@
             break;
           }
         }
-      }
-      if (psuBoostActive && (!onFixedPsuStrip() || !player.onGround || !(keys.right && !keys.left))) {
-        const baseCap = perk('runSpeed', RUN_SPEED);
-        if (!slide.active && player.velX > baseCap) player.velX = baseCap;
-        psuBoostActive = false;
       }
       updateTrackFeatures(standSeg);
       updateChips();
@@ -7473,6 +7508,12 @@
                   hitOne = true; h.dead = true;
                   break;
                 }
+                if (kind === 'worm' && !e.half) {
+                  splitWorm(k);
+                  homingRings.splice(i, 1);
+                  hitOne = true; h.dead = true;
+                  break;
+                }
                 const k2 = (kind === 'worm' && e.half) ? 'wormHalf' : kind;
                 shatterEnemy(e, k2, h.col || maidTheme());
                 killEnemy(k2, e);
@@ -7585,23 +7626,7 @@
           if (punchX < w.x + w.width && punchX + ATTACK_RANGE > w.x && punchY < w.y + w.height && punchY + punchH > w.y) {
             attackState.hitFlash = 6;
             if (!w.half) {
-              const cx = w.x + w.width / 2;
-              const mkHalf = (side) => {
-                let hx = cx + side * 22 - 10;
-                if (hx < player.x + player.width && hx + 20 > player.x) {
-                  hx = player.facing > 0 ? player.x + player.width + 6 : player.x - 26;
-                }
-                hx = Math.max(w.minX, Math.min(w.maxX + 20, hx));
-                return {
-                  x: hx, y: world.groundY - 20, width: 20, height: 20,
-                  minX: w.minX, maxX: w.maxX + 20, speed: w.speed, dir: side,
-                  half: true, splitTimer: 20, splitDir: side, safeTimer: 24, splitSwing: true
-                };
-              };
-              worms.splice(i, 1, mkHalf(-1), mkHalf(1));
-              explosions.push({ x: cx, y: w.y + w.height / 2, timer: 14 });
-              SFX.hit();
-            } else {
+              splitWorm(i);            } else {
               explosions.push({ x: w.x + w.width / 2, y: w.y + w.height / 2, timer: 16 });
               killEnemy('wormHalf', w);
               worms.splice(i, 1);
@@ -7630,8 +7655,35 @@
         if (explosions[i].timer <= 0) explosions.splice(i, 1);
       }
 
+    function splitWorm(i) {
+      const w = worms[i], cx = w.x + w.width / 2, floor = w.y + w.height;
+      const right = Math.max(w.maxX, w.x) + w.width;
+      const maxX = Math.max(w.minX, right - 30);
+      const mkHalf = (side) => {
+        let hx = cx + side * 33 - 15;
+        if (hx < player.x + player.width && hx + 30 > player.x) {
+          hx = player.facing > 0 ? player.x + player.width + 6 : player.x - 36;
+        }
+        hx = Math.max(w.minX, Math.min(maxX, hx));
+        return {
+          x: hx, y: floor - 30, width: 30, height: 30,
+          minX: w.minX, maxX, speed: w.speed, dir: side,
+          half: true, splitTimer: 20, splitDir: side, safeTimer: 24, splitSwing: true
+        };
+      };
+      worms.splice(i, 1, mkHalf(-1), mkHalf(1));
+      explosions.push({ x: cx, y: w.y + w.height / 2, timer: 14 });
+      SFX.hit();
+    }
     function slideKillTouches(e) {
       if (!slide.active || deathState.active) return false;
+      if (slide.powered) {
+        const prev = slide.prevX === undefined ? player.x : slide.prevX;
+        const a = Math.min(prev, player.x), b = Math.max(prev, player.x) + player.width;
+        const l = slide.dir < 0 ? a - 35 : a, r = slide.dir < 0 ? b : b + 35;
+        if (!(player.y < e.y + e.height && player.y + player.height + 13 > e.y)) return false;
+        return l < e.x + e.width && r > e.x;
+      }
       if (!(player.y < e.y + e.height && player.y + player.height > e.y)) return false;
       const dir = slide.dir < 0 ? -1 : 1;
       const left = dir > 0 ? player.x : player.x - 35;
@@ -7783,6 +7835,11 @@
         }
       }
 
+      if (poweredFinishPending) {
+        poweredFinishPending = false;
+        if (poweredSlide()) stopPoweredSlide(false);
+      }
+
       // --- Fell off world ---
       if (player.y > WORLD_H + 50) { die('pit'); }
 
@@ -7795,7 +7852,8 @@
       if (streakPopTimer > 0) streakPopTimer--;
       if (streakHighFlash > 0) streakHighFlash--;
 
-      // --- Power-up timers (v0.4.14: scaled by Loose RAM rate) ---
+      // --- Power-up timers ---
+      if (ramSeatTimer > 0) ramSeatTimer--;
       magnetTimer = tickPowerupTimer(magnetTimer, 'magnet');
       pingTimer = tickPowerupTimer(pingTimer, 'ping');                             // D4
       ramTimer = tickPowerupTimer(ramTimer, 'ram');                                // v0.4.8
@@ -7890,26 +7948,26 @@
         SFX.powerup(); return;
       }
       if (pu.type === 'ram') {
-        ramTimer = RAM_FRAMES; ramAcc.ram = 0; // v0.4.8: 8 s of boosted jump (never cached)
+        ramTimer = ramPowerDuration(RAM_FRAMES, false); ramAcc.ram = 0; // v0.4.8: 8 s of boosted jump (never cached)
         SFX.powerup(); return;
       }
       if (!fromCache && cacheState === 'empty') {
-        cacheState = pu.type;
+        cacheState = pu.type; cachedRamBoost = ramSeatTimer > 0;
         scorePopups.push({ x: player.x + player.width / 2, y: player.y - 18, text: 'CACHED ' + PU_INFO[pu.type].label, timer: 44, dy: -1.1, color: PU_INFO.cache.col });
         SFX.powerup(); return;
       }
       switch (pu.type) {
         case 'magnet':
-          magnetTimer = WIFI_FRAMES; ramAcc.magnet = 0; // WI-FI: 10 seconds (picking up another refreshes it, no stacking)
+          magnetTimer = ramPowerDuration(WIFI_FRAMES, fromCache); ramAcc.magnet = 0; // WI-FI: 10 seconds (picking up another refreshes it, no stacking)
           break;
         case 'shield':
           if (shieldActive <= 0) shieldActive = 1; // FIREWALL: armed until it blocks one hit; a second pickup adds nothing
           break;
         case 'ping':
-          pingTimer = perk('pingFrames', PING_FRAMES); ramAcc.ping = 0; // v0.4.3 N8: Vess 720. D4 PING: 10 s of double jump; a re-pickup tops it back up to 10 s
+          pingTimer = ramPowerDuration(perk('pingFrames', PING_FRAMES), fromCache); ramAcc.ping = 0; // v0.4.3 N8: Vess 720. D4 PING: 10 s of double jump; a re-pickup tops it back up to 10 s
           break;
         case 'speed':
-          speedBoostTimer = OVERCLOCK_FRAMES; ramAcc.speed = 0; // OVERCLOCK: world at half speed for 8 seconds (refreshes, no stacking)
+          speedBoostTimer = ramPowerDuration(OVERCLOCK_FRAMES, fromCache); ramAcc.speed = 0; // OVERCLOCK: world at half speed for 8 seconds (refreshes, no stacking)
           break;
       }
       if (pu.type === 'speed') SFX.overclock(); else SFX.powerup();
@@ -9694,26 +9752,26 @@
         if (w.safeTimer > 0) ctx.globalAlpha = ((w.safeTimer >> 1) & 1) ? 0.35 : 0.65;
         if (wReady) {
           // approved art: every cell at scale 0.635, bottom of the cell on the bottom of the (fixed) hitbox; hitbox never follows the frame
-          const dw = 64 * 0.635, dh = 64 * 0.635;
+          const dw = 64 * 0.635 * 1.5, dh = 64 * 0.635 * 1.5;
           const cell = pAnim;
           const sx = cell * 64, sy = w.half ? 64 : 0;
           const dx = w.x + w.width / 2 - dw / 2, dy = w.y + w.height - dh;
           drawSprite(ctx, 'worm', [sx, sy, 64, 64], dx, dy, dw, dh, w.dir < 0);
         } else {
-          const segs = w.half ? 2 : 4, r = w.half ? 8 : 9;
+          const segs = w.half ? 2 : 4, r = (w.half ? 8 : 9) * 1.5;
           for (let si = 0; si < segs; si++) {
             const t = segs === 1 ? 0.5 : si / (segs - 1);
-            const cx = w.x + 8 + t * (w.width - 16);
-            const cy = w.y + w.height - r - 1 + Math.sin(worldClockMs / 120 + si * 1.4) * 2;
+            const cx = w.x + 12 + t * (w.width - 24);
+            const cy = w.y + w.height - r - 1.5 + Math.sin(worldClockMs / 120 + si * 1.4) * 3;
             ctx.fillStyle = si === (w.dir > 0 ? segs - 1 : 0) ? '#7dff7a' : '#2ee59d';
             ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = '#0d3b2e'; ctx.lineWidth = 1.5; ctx.stroke();
           }
-          const ex = w.dir > 0 ? w.x + w.width - 7 : w.x + 7;
-          ctx.fillStyle = '#ff2b5c'; ctx.fillRect(ex - 2, w.y + 6, 4, 4);
+          const ex = w.dir > 0 ? w.x + w.width - 10.5 : w.x + 10.5;
+          ctx.fillStyle = '#ff2b5c'; ctx.fillRect(ex - 3, w.y + 9, 6, 6);
           if (w.half) {
             ctx.fillStyle = '#ff66cc';
-            ctx.fillRect(w.dir > 0 ? w.x : w.x + w.width - 3, w.y + 4, 3, w.height - 8);
+            ctx.fillRect(w.dir > 0 ? w.x : w.x + w.width - 4.5, w.y + 6, 4.5, w.height - 12);
           }
         }
         ctx.restore();
@@ -10083,7 +10141,7 @@
           ctx.fillStyle = '#333';
           ctx.fillRect(120, puHudY + 4, 100, 8);
           ctx.fillStyle = info.col;
-          ctx.fillRect(120, puHudY + 4, 100 * pct, 8);
+          ctx.fillRect(120, puHudY + 4, 100 * Math.min(1, pct), 8);
           ctx.fillText(secs + 's', 226, puHudY + 2);
         }
         puHudY += 22;
@@ -10092,6 +10150,7 @@
       if (shieldActive > 0) puHudRow('shield', PU_INFO.shield, 120, null, 0);
       if (speedBoostTimer > 0) puHudRow('speed', PU_INFO.speed, 80, speedBoostTimer / OVERCLOCK_FRAMES, Math.ceil(speedBoostTimer / 60));
       if (pingTimer > 0) puHudRow('ping', PU_INFO.ping, 90, pingTimer / perk('pingFrames', PING_FRAMES), Math.ceil(pingTimer / 60));   // D4
+      if (ramSeatTimer > 0) puHudRow('ram', { label: 'RAM', col: '#5cf2ff' }, 90, ramSeatTimer / RAM_SEAT_FRAMES, Math.ceil(ramSeatTimer / 60));
       if (ramTimer > 0) puHudRow('ram', PU_INFO.ram, 90, ramTimer / RAM_FRAMES, Math.ceil(ramTimer / 60));                            // v0.4.8
       if (cacheState !== 'none') {
         drawPowerupIcon(ctx, 'cache', 12, puHudY, 18, 18);
@@ -11352,7 +11411,7 @@
       { id: 9, from: 16950, to: 18750, kb: 'Touch the corrupted file to clean it', touch: 'Touch the corrupted file to clean it' },
       { id: 10, from: 18750, to: 20550, kb: 'Press \u2193 or S at the port to buy a power-up for 30 bits', touch: 'Press PORT at the port to buy a power-up for 30 bits' },
       { id: 11, from: 20550, to: 21900, kb: 'Slide over the switch to cool the chip', touch: 'Press SLIDE over the switch to cool the chip' },
-      { id: 12, from: 21900, to: 23700, kb: 'LOOSE RAM: jump onto it to make power-ups last longer', touch: 'LOOSE RAM: jump onto it to make power-ups last longer' },
+      { id: 12, from: 21900, to: 23700, kb: 'LOOSE RAM: jump onto it. For 60 seconds, new power-ups last 1.5x as long', touch: 'LOOSE RAM: jump onto it. For 60 seconds, new power-ups last 1.5x as long' },
       { id: 13, from: 23700, to: 25500, kb: 'PSU: press Z to punch the breaker and turn the sparks into a speed boost', touch: 'PSU: press PUNCH on the breaker and turn the sparks into a speed boost' },
       { id: 14, from: 25500, to: 27300, kb: 'GPU: press C to shoot the reset target for 30 bits. Costs {COST} bits', touch: 'GPU: press ★ to shoot the reset target for 30 bits. Costs {COST} bits' },
       { id: 15, from: 27300, to: 28200, kb: 'Touch the save point to save your progress', touch: 'Touch the save point to save your progress' }

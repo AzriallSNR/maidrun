@@ -36,6 +36,13 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ## What's new
 
+### v0.4.16
+- **Extra USBs.** Picking up a USB while carrying 3 now gives you 10 bits instead of score.
+- **Steady slides.** You keep facing the same way until your slide ends, including through tunnels.
+- **Powered PSU slides.** Step onto a fixed PSU strip to slide at 1.8x running speed. You are invulnerable and defeat ground bugs along the way; jump to end the slide early.
+- **RAM timer.** Fixing RAM starts a 60-second HUD timer. Power-ups picked up during it last 1.5x as long. Passing RAM no longer makes your power-ups shorter.
+- **Bigger worms.** Worms and their halves are 1.5x larger, and shooting a whole worm splits it just like punching it.
+
 ### v0.4.15
 - The GPU target gets first pick of the flat spots before the rest of each folder is generated, so it appears more often. It now appears only after at least 45 bits along the floor, giving you a chance to collect enough bits to use it. It can appear early in a folder once those 45 bits are available.
 - Later folders are longer, growing by 10% of their original length with each folder step: Downloads is 10% longer, Documents 20%, Program Files 30% and System32 40%, with the same density of content. Endless and the tutorial are unchanged.
