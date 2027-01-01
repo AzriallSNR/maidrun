@@ -37,8 +37,8 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 ## What's new
 
 ### v0.4.15
-- The GPU target now appears only after at least 45 bits along the floor, giving you a chance to collect enough bits to use it.
-- Later folders are longer: Downloads is 10% longer, Documents 20%, Program Files 30% and System32 40%, with the same density of content.
+- The GPU target gets first pick of the flat spots before the rest of each folder is generated, so it appears more often. It now appears only after at least 45 bits along the floor, giving you a chance to collect enough bits to use it. It can appear early in a folder once those 45 bits are available.
+- Later folders are longer, growing by 10% of their original length with each folder step: Downloads is 10% longer, Documents 20%, Program Files 30% and System32 40%, with the same density of content. Endless and the tutorial are unchanged.
 
 ### v0.4.14
 - **Loose RAM.** Jump onto a loose memory stick to make timed power-ups last 50% longer for the rest of the folder. Passing it without fixing it makes them run out sooner.
