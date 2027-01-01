@@ -38,6 +38,7 @@ Prefer to download by hand? Use the [Releases](../../releases) page, as describe
 
 ### v0.4.15
 - The GPU target now appears only after at least 45 bits along the floor, giving you a chance to collect enough bits to use it.
+- Later folders are longer: Downloads is 10% longer, Documents 20%, Program Files 30% and System32 40%, with the same density of content.
 
 ### v0.4.14
 - **Loose RAM.** Jump onto a loose memory stick to make timed power-ups last 50% longer for the rest of the folder. Passing it without fixing it makes them run out sooner.

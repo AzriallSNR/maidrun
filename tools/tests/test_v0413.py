@@ -66,12 +66,16 @@ async def main():
             audit = """() => {
               const out = { zips: 0, zipBad: 0, zipOverlap: 0, hills: 0, chips: 0, patches: 0, fans: 0,
                 fanBad: 0, fanSingle: 0, fanFloppy: 0, fallbacks: 0, edgeBad: 0, bitOverlap: 0, bitsDropped: 0,
-                folderFiles: 0, flyersNearClimb: 0, zipPlat: 0, endlessFans: [] };
+                folderFiles: 0, flyersNearClimb: 0, zipPlat: 0, endlessFans: [], length: 0, fanCountBad: 0 };
               for (let fi = 0; fi < 5; fi++) for (let s = 1; s <= 20; s++) {
                 _seedRng(fi * 1000 + s);
                 gameMode = 'folders'; selectedMaid = 0; gameState = 'playing'; tutorialActive = false;
                 resetWorld(0); setupFolder(fi, null);
-                if (zipLines.length !== 2) out.zipBad++;
+                // v0.4.15: longer folders contain proportionally more features.
+                const scale = [1, 1.1, 1.2, 1.3, 1.4][fi];
+                out.length += curFolder().len;
+                if (zipLines.length < 2 || zipLines.length > Math.ceil(2 * scale - 1e-9)) out.zipBad++;
+                if (fans.length < 2 || fans.length > Math.ceil(2 * scale - 1e-9)) out.fanCountBad++;
                 out.zips += zipLines.length;
                 out.hills += hills.length; out.chips += chips.length; out.patches += corrupts.length; out.fans += fans.length;
                 out.folderFiles += cfiles.filter(f => !f.fanExtra).length;
@@ -130,21 +134,22 @@ async def main():
             }"""
             cur = await pg.evaluate(audit)
             old = await bpg.evaluate(audit)
+            density = lambda count, data: count / data['length']
             check(2, '100 folders: every fan platform has one cluster, 2 corrupted + 4 normal, no single fan file or fan floppy',
-                  cur['fans'] == 200 and cur['fanBad'] == 0 and cur['fanSingle'] == 0 and cur['fanFloppy'] == 0,
+                  cur['fans'] >= 200 and cur['fanCountBad'] == 0 and abs(density(cur['fans'], cur) / density(old['fans'], old) - 1) <= 0.15 and cur['fanBad'] == 0 and cur['fanSingle'] == 0 and cur['fanFloppy'] == 0,
                   {k: cur[k] for k in ('fans','fanBad','fanSingle','fanFloppy','fallbacks','edgeBad','bitOverlap','bitsDropped')})
-            check(2, 'Folder file count excluding fan extras matches 0.4.12',
-                  cur['folderFiles'] == old['folderFiles'], {'now': cur['folderFiles'], 'base': old['folderFiles']})
+            check(2, 'Folder file density excluding fan extras matches 0.4.12',
+                  abs(density(cur['folderFiles'], cur) / density(old['folderFiles'], old) - 1) <= 0.15, {'now': cur['folderFiles'], 'base': old['folderFiles']})
             check(2, 'Cluster pieces stay at least 20 from fan platform edges and do not overlap bits',
                   cur['edgeBad'] == 0 and cur['bitOverlap'] == 0, {'edgeBad': cur['edgeBad'], 'bitOverlap': cur['bitOverlap'], 'bitsDropped': cur['bitsDropped']})
             check(2, 'Endless fan platforms unchanged from 0.4.12',
                   cur['endlessFans'] == old['endlessFans'] and all(e['clusters'] == 0 for e in cur['endlessFans']),
                   {'now': cur['endlessFans'], 'base': old['endlessFans']})
             check(1, 'Zip platforms present: 2 per zip line, +80 step and +160 launch, no overlap with platform/hill/tunnel/fan/chip',
-                  cur['zips'] == 200 and cur['zipBad'] == 0 and cur['zipOverlap'] == 0 and cur['zipPlat'] == 400,
+                  cur['zips'] >= 200 and abs(density(cur['zips'], cur) / density(old['zips'], old) - 1) <= 0.15 and cur['zipBad'] == 0 and cur['zipOverlap'] == 0 and cur['zipPlat'] == 2 * cur['zips'],
                   {k: cur[k] for k in ('zips','zipBad','zipOverlap','zipPlat','flyersNearClimb')})
-            check(1, 'Hills, chips, corrupted floors and fans unchanged from 0.4.12',
-                  (cur['hills'], cur['chips'], cur['patches'], cur['fans']) == (old['hills'], old['chips'], old['patches'], old['fans']),
+            check(1, 'Hills, chips, corrupted floors and fans keep the 0.4.12 density',
+                  all(abs(density(cur[k], cur) / density(old[k], old) - 1) <= 0.15 for k in ('hills', 'chips', 'patches', 'fans')),
                   {'now': [cur['hills'], cur['chips'], cur['patches'], cur['fans']], 'base': [old['hills'], old['chips'], old['patches'], old['fans']]})
 
             # Clean both fan files after landing on the platform.

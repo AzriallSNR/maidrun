@@ -285,14 +285,21 @@ def main():
                 return f"{len(gpus)}/100 folders have a GPU; {len(omitted)} omitted and counted"
 
             def other_counts():
-                diff = []
-                for f, base in zip(folders, BASELINE):
-                    if f["counts"] != base:
-                        diff.append({"seed": f["seed"], "fi": f["fi"], "now": f["counts"], "v0414": base})
                 assert len(folders) == len(BASELINE) == 100
-                assert not diff, diff[:5]
-                totals = {k: sum(f["counts"][i] for f in folders) for i, k in enumerate(KEYS)}
-                return f"all 100 folders match v0.4.14: {totals}"
+                base_lengths = [24000, 27000, 30000, 33000, 36000]
+                old_length = 20 * sum(base_lengths)
+                new_length = sum(cur for cur in [b * (1 + i / 10) for b, i in zip(base_lengths, range(5)) for _ in range(20)])
+                ratios = {}
+                for i, k in enumerate(KEYS):
+                    before = sum(row[i] for row in BASELINE)
+                    now = sum(f["counts"][i] for f in folders)
+                    if before == 0:
+                        assert now == 0, (k, now)
+                        continue
+                    ratios[k] = round((now / new_length) / (before / old_length), 3)
+                bad = {k: v for k, v in ratios.items() if not 0.85 <= v <= 1.15}
+                assert not bad, (bad, ratios)
+                return f"density per unit length matches v0.4.14 across 100 folders: {ratios}"
 
             def endless():
                 r = pg.evaluate("""() => {
@@ -312,7 +319,7 @@ def main():
             check("GPU requires at least 45 earlier main-floor bits", bits_rule)
             check("GPU keeps existing placement rules and may appear early after 45 bits", existing_rules)
             check("Folder with no valid spot gets no GPU", no_valid_spot)
-            check("Other objects' placement counts are unchanged", other_counts)
+            check("Other objects' placement densities are unchanged", other_counts)
             check("Endless still has no GPUs", endless)
             if errors:
                 failures.append("page errors")

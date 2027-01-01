@@ -64,6 +64,7 @@ async def main():
               hwPsus = []; hwGpus = [];
               const gy = world.groundY;
               groundSegments = [{ x: 0, width: 6000 }];
+              hills = []; tunnels = []; zipLines = []; fans = []; extraExclusionZones = [];
               patrollers = []; brutes = []; flyers = []; worms = []; spywares = []; corrupts = []; platforms = [];
 
               // 1a. Running and sliding across loose RAM does NOT seat it or slow player
@@ -130,6 +131,7 @@ async def main():
               _seedRng(4142); gameMode = 'folders'; selectedMaid = 0; gameState = 'playing'; tutorialActive = false;
               resetWorld(0); setupFolder(0, null); fadeState.active = false; fadeState.alpha = 0; folderCard = 0;
               groundSegments = [{ x: 0, width: 6000 }];
+              hills = []; tunnels = []; zipLines = []; fans = []; extraExclusionZones = [];
               patrollers = []; brutes = []; flyers = []; worms = []; spywares = []; corrupts = []; platforms = []; rings = [];
               hwRams = []; hwPsus = []; hwGpus = [];
               const g = addGpuObject(2000);
@@ -199,6 +201,7 @@ async def main():
               _seedRng(4143); gameMode = 'folders'; selectedMaid = 0; gameState = 'playing'; tutorialActive = false;
               resetWorld(0); setupFolder(0, null); fadeState.active = false; fadeState.alpha = 0; folderCard = 0;
               groundSegments = [{ x: 0, width: 6000 }];
+              hills = []; tunnels = []; zipLines = []; fans = []; extraExclusionZones = [];
               patrollers = []; brutes = []; flyers = []; worms = []; spywares = []; corrupts = []; platforms = []; rings = [];
               hwRams = []; hwGpus = [];
               const u = { x: 2000, state: 'broken', damaged: false, anim: 0, sparkT: 0 };
@@ -278,6 +281,7 @@ async def main():
               _seedRng(4144); gameMode = 'folders'; selectedMaid = 0; gameState = 'playing'; tutorialActive = false;
               resetWorld(0); setupFolder(0, null); fadeState.active = false; fadeState.alpha = 0; folderCard = 0;
               groundSegments = [{ x: 0, width: 8000 }];
+              hills = []; tunnels = []; zipLines = []; fans = []; extraExclusionZones = [];
               patrollers = []; brutes = []; flyers = []; worms = []; spywares = []; corrupts = []; platforms = []; rings = [];
               hwRams = [{ x: 2000, state: 'broken', anim: 0, popped: null }];
               hwPsus = [{ x: 3000, state: 'broken', damaged: false, anim: 0, sparkT: 0 }];
